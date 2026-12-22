@@ -1,0 +1,54 @@
+extends RefCounted
+
+const Data = preload("res://scripts/data.gd")
+
+var is_building := true
+var id := 0
+var team := 0
+var kind := ""
+var def := {}
+var cell := Vector2i.ZERO
+var size := 1
+var pos := Vector2.ZERO  # centre, in map cells
+var hp := 1
+var max_hp := 1
+var alive := true
+
+var tier := 1
+var upgrading := 0.0
+var target_level := 3
+var trainees: Array = []
+var cooldown := 0.0
+var spawn_timer := 0.0
+
+
+func setup(new_kind: String, at: Vector2i) -> void:
+	kind = new_kind
+	def = Data.BUILDINGS[kind]
+	cell = at
+	size = def.size
+	pos = Vector2(at) + Vector2.ONE * size * 0.5
+	max_hp = def.hp
+	hp = max_hp
+
+
+func ac() -> int:
+	return 10
+
+
+func radius() -> float:
+	return size * 0.5
+
+
+func cap() -> int:
+	return Data.TIER_CAP[tier]
+
+
+## Distance from a point to the edge of the footprint.
+func distance_to(p: Vector2) -> float:
+	var q := p.clamp(Vector2(cell), Vector2(cell) + Vector2.ONE * size)
+	return p.distance_to(q)
+
+
+func title() -> String:
+	return "%s  (Tier %d)" % [def.name, tier] if def.has("teaches") else str(def.name)

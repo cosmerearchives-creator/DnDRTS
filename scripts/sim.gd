@@ -1,0 +1,835 @@
+extends RefCounted
+## The whole game state and rules. Knows nothing about drawing or input.
+
+const Data = preload("res://scripts/data.gd")
+const Unit = preload("res://scripts/unit.gd")
+const Building = preload("res://scripts/building.gd")
+
+const SIZE := 64
+const SIGHT := 7.5
+
+var rng := RandomNumberGenerator.new()
+var units: Array = []
+var buildings: Array = []
+var ore := {}        # Vector2i -> gold left
+var blocked := {}    # Vector2i -> "rock" / "water"
+var astar := AStarGrid2D.new()
+var buckets := {}
+
+var gold := Data.START_GOLD
+var build := {}      # {kind, progress, spent, ready}
+var recruits: Array = []
+var recruit_progress := 0.0
+var recruit_spent := 0
+
+var time := 0.0
+var wave := 0
+var next_raid := 210.0
+var result := ""     # "", "victory", "defeat"
+var effects: Array = []
+var messages: Array = []
+var next_id := 1
+var ticks := 0
+
+
+func _init(seed_value: int = 7) -> void:
+	rng.seed = seed_value
+	astar.region = Rect2i(0, 0, SIZE, SIZE)
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	astar.update()
+
+
+func new_game() -> void:
+	_blob(Vector2i(30, 34), 5, "water")
+	_blob(Vector2i(40, 20), 3, "rock")
+	_blob(Vector2i(20, 24), 3, "rock")
+	_blob(Vector2i(36, 50), 3, "rock")
+	_blob(Vector2i(54, 38), 3, "rock")
+	_ore_field(Vector2i(19, 45), 4)
+	_ore_field(Vector2i(8, 38), 3)
+	_ore_field(Vector2i(44, 42), 4)
+	_ore_field(Vector2i(22, 12), 4)
+	add_building("hall", Data.PLAYER, Vector2i(9, 51))
+	for i in 5:
+		add_unit("commoner", 0, Data.PLAYER, Vector2(13.5 + i % 3, 54.5 + floori(i / 3.0)))
+	add_building("stronghold", Data.ENEMY, Vector2i(52, 9))
+	add_building("hut", Data.ENEMY, Vector2i(47, 9))
+	add_building("hut", Data.ENEMY, Vector2i(53, 15))
+	for p in [Vector2(46, 13), Vector2(47, 14), Vector2(48, 15), Vector2(49, 16), Vector2(51, 18)]:
+		_spawn_guard("goblin", p)
+	for p in [Vector2(49, 13), Vector2(51, 14), Vector2(50, 15)]:
+		_spawn_guard("orc", p)
+	_spawn_guard("ogre", Vector2(50.5, 12.5))
+
+
+func _blob(center: Vector2i, r: int, type: String) -> void:
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			if Vector2(x, y).length() < r - rng.randf() * 1.2:
+				var c := center + Vector2i(x, y)
+				blocked[c] = type
+				astar.set_point_solid(c, true)
+
+
+func _ore_field(center: Vector2i, r: int) -> void:
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			var c := center + Vector2i(x, y)
+			if Vector2(x, y).length() < r - rng.randf() and is_free(c):
+				ore[c] = 800
+
+
+# --- map helpers ---------------------------------------------------------
+
+func is_free(c: Vector2i) -> bool:
+	return astar.is_in_boundsv(c) and not astar.is_point_solid(c)
+
+
+func nearest_free(c: Vector2i, from: Vector2 = Vector2(-1, -1)) -> Vector2i:
+	c = c.clamp(Vector2i.ZERO, Vector2i.ONE * (SIZE - 1))
+	if is_free(c):
+		return c
+	var toward: Vector2 = from if from.x >= 0 else Vector2(c)
+	for r in range(1, 14):
+		var best := Vector2i(-1, -1)
+		var best_d := INF
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				if maxi(absi(x), absi(y)) != r:
+					continue
+				var n := c + Vector2i(x, y)
+				if is_free(n):
+					var d := (Vector2(n) + Vector2(0.5, 0.5)).distance_squared_to(toward)
+					if d < best_d:
+						best_d = d
+						best = n
+		if best.x >= 0:
+			return best
+	return c
+
+
+## Closest walkable cell touching a building.
+func beside(b, from: Vector2) -> Vector2:
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for y in range(-1, b.size + 1):
+		for x in range(-1, b.size + 1):
+			var c: Vector2i = b.cell + Vector2i(x, y)
+			if is_free(c):
+				var d := (Vector2(c) + Vector2(0.5, 0.5)).distance_squared_to(from)
+				if d < best_d:
+					best_d = d
+					best = c
+	if best.x < 0:
+		best = nearest_free(b.cell, from)
+	return Vector2(best) + Vector2(0.5, 0.5)
+
+
+func gap(u, t) -> float:
+	if t.is_building:
+		return t.distance_to(u.pos)
+	return u.pos.distance_to(t.pos)
+
+
+func say(text: String) -> void:
+	messages.append({"text": text, "time": time})
+	if messages.size() > 5:
+		messages.pop_front()
+
+
+# --- creating things -----------------------------------------------------
+
+func add_unit(kind: String, level: int, team: int, at: Vector2):
+	var u := Unit.new()
+	u.id = next_id
+	next_id += 1
+	u.team = team
+	u.setup(kind, level)
+	u.pos = Vector2(nearest_free(Vector2i(at.floor()))) + Vector2(0.5, 0.5)
+	u.home = u.pos
+	u.think = rng.randf() * 0.4
+	if kind == "wagon":
+		u.order = "harvest"
+	units.append(u)
+	return u
+
+
+func _spawn_guard(kind: String, at: Vector2) -> void:
+	add_unit(kind, 0, Data.ENEMY, at).guard = true
+
+
+func add_building(kind: String, team: int, at: Vector2i):
+	var b := Building.new()
+	b.id = next_id
+	next_id += 1
+	b.team = team
+	b.setup(kind, at)
+	b.spawn_timer = 20.0
+	buildings.append(b)
+	for y in b.size:
+		for x in b.size:
+			astar.set_point_solid(at + Vector2i(x, y), true)
+	# Shove anyone standing on the site to the edge.
+	for u in units:
+		if u.inside == null and not is_free(Vector2i(u.pos.floor())):
+			u.pos = Vector2(nearest_free(Vector2i(u.pos.floor()), u.pos)) + Vector2(0.5, 0.5)
+		u.repath = 0.0
+		if u.path.size() > 0:
+			_set_path(u, u.path[-1])
+	return b
+
+
+func has_building(kind: String, team: int = Data.PLAYER) -> bool:
+	return buildings.any(func(b): return b.kind == kind and b.team == team and b.alive)
+
+
+func can_place(kind: String, at: Vector2i) -> bool:
+	var size: int = Data.BUILDINGS[kind].size
+	for y in size:
+		for x in size:
+			var c := at + Vector2i(x, y)
+			if not is_free(c) or ore.has(c):
+				return false
+			for u in units:
+				if u.team == Data.ENEMY and Vector2i(u.pos.floor()) == c:
+					return false
+	var site := Rect2i(at, Vector2i.ONE * size)
+	for b in buildings:
+		if b.team == Data.PLAYER and Rect2i(b.cell, Vector2i.ONE * b.size).grow(Data.BUILD_RADIUS).intersects(site):
+			return true
+	return false
+
+
+# --- player commands -----------------------------------------------------
+
+func unlocked(kind: String) -> bool:
+	for need in Data.BUILDINGS[kind].needs:
+		if not has_building(need):
+			return false
+	return has_building("hall")
+
+
+func start_build(kind: String) -> bool:
+	if not build.is_empty() or not unlocked(kind):
+		return false
+	build = {"kind": kind, "progress": 0.0, "spent": 0, "ready": false}
+	return true
+
+
+func cancel_build() -> void:
+	if not build.is_empty():
+		gold += build.spent
+		build = {}
+
+
+func place_build(at: Vector2i) -> bool:
+	if build.is_empty() or not build.ready or not can_place(build.kind, at):
+		return false
+	var b = add_building(build.kind, Data.PLAYER, at)
+	build = {}
+	if b.kind == "refinery":
+		add_unit("wagon", 0, Data.PLAYER, beside(b, b.pos + Vector2(0, 3)))
+	return true
+
+
+func queue_recruit(kind: String) -> bool:
+	if recruits.size() >= 20 or not has_building(Data.RECRUITS[kind].needs):
+		return false
+	recruits.append(kind)
+	return true
+
+
+func cancel_recruit(kind: String) -> void:
+	var i := recruits.rfind(kind)
+	if i < 0:
+		return
+	if i == 0:
+		gold += recruit_spent
+		recruit_spent = 0
+		recruit_progress = 0.0
+	recruits.remove_at(i)
+
+
+func upgrade(b) -> bool:
+	if not b.def.has("teaches") or b.tier >= 3 or b.upgrading > 0.0 or gold < Data.UPGRADE_COST[b.tier]:
+		return false
+	gold -= Data.UPGRADE_COST[b.tier]
+	b.upgrading = Data.UPGRADE_TIME
+	return true
+
+
+func sell(b) -> void:
+	if b.team != Data.PLAYER or not b.alive:
+		return
+	gold += floori(b.def.cost * 0.5)
+	b.hp = 0
+	_kill(b, null)
+
+
+func eject(b) -> void:
+	for u in b.trainees.duplicate():
+		_leave(u, b)
+
+
+func can_train(u, b) -> bool:
+	return b.alive and b.team == u.team and b.def.has("teaches") and u.level < b.target_level \
+		and (u.kind == "commoner" or u.kind == b.def.teaches)
+
+
+func order_move(group: Array, to: Vector2, attack_move: bool = false) -> void:
+	var spots := _formation(to, group.size())
+	var i := 0
+	for u in group:
+		_clear_orders(u)
+		u.order = "amove" if attack_move and u.kind != "wagon" else "move"
+		u.dest = spots[i]
+		_set_path(u, spots[i])
+		i += 1
+
+
+func order_attack(group: Array, target) -> void:
+	for u in group:
+		if u.stats.attacks == 0:
+			continue
+		_clear_orders(u)
+		u.order = "attack"
+		u.target = target
+
+
+## Returns how many of the group could go and train there.
+func order_train(group: Array, b) -> int:
+	var sent := 0
+	for u in group:
+		if can_train(u, b):
+			_clear_orders(u)
+			u.order = "train"
+			u.goal_building = b
+			_set_path(u, beside(b, u.pos))
+			sent += 1
+	return sent
+
+
+func order_harvest(group: Array) -> void:
+	for u in group:
+		if u.kind == "wagon":
+			_clear_orders(u)
+			u.order = "harvest"
+
+
+func order_stop(group: Array) -> void:
+	for u in group:
+		_clear_orders(u)
+
+
+func _clear_orders(u) -> void:
+	u.order = "idle"
+	u.target = null
+	u.goal_building = null
+	u.path = PackedVector2Array()
+	u.path_i = 0
+	u.stuck = 0.0
+	u.repath = 0.0
+	u.ore_cell = Vector2i(-1, -1)
+
+
+func _formation(to: Vector2, count: int) -> Array:
+	var origin := nearest_free(Vector2i(to.floor()))
+	var spots: Array = []
+	var seen := {origin: true}
+	var open: Array = [origin]
+	while not open.is_empty() and spots.size() < count:
+		var c: Vector2i = open.pop_front()
+		spots.append(Vector2(c) + Vector2(0.5, 0.5))
+		for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not seen.has(n) and is_free(n):
+				seen[n] = true
+				open.append(n)
+	while spots.size() < count:
+		spots.append(Vector2(origin) + Vector2(0.5, 0.5))
+	return spots
+
+
+# --- simulation ----------------------------------------------------------
+
+func mana() -> Vector2i:
+	var made := 0
+	var used := 0
+	for b in buildings:
+		if b.team == Data.PLAYER:
+			if b.def.mana > 0:
+				made += b.def.mana
+			else:
+				used -= b.def.mana
+	return Vector2i(made, used)
+
+
+## Everything you build or train runs at half speed without enough mana.
+func work_rate() -> float:
+	var m := mana()
+	return 1.0 if m.x >= m.y else 0.5
+
+
+func tick(dt: float) -> void:
+	for e in effects:
+		e.t += dt
+	effects = effects.filter(func(e): return e.t < e.dur)
+	if result != "":
+		return
+	time += dt
+	ticks += 1
+	var rate := work_rate()
+	_tick_production(dt * rate)
+	buckets.clear()
+	for u in units:
+		if u.inside == null:
+			var c := Vector2i(u.pos.floor())
+			if not buckets.has(c):
+				buckets[c] = []
+			buckets[c].append(u)
+	for b in buildings.duplicate():
+		if b.alive:
+			_tick_building(b, dt, rate if b.team == Data.PLAYER else 1.0)
+	for u in units.duplicate():
+		if u.alive and u.inside == null:
+			_tick_unit(u, dt)
+	units = units.filter(func(u): return u.alive)
+	buildings = buildings.filter(func(b): return b.alive)
+	_tick_raids()
+	if not buildings.any(func(b): return b.team == Data.ENEMY):
+		result = "victory"
+	elif not buildings.any(func(b): return b.team == Data.PLAYER):
+		result = "defeat"
+
+
+## Red Alert style: the price drains as the work progresses, and stalls when broke.
+func _advance(progress: float, spent: int, cost: int, step: float) -> Array:
+	var wanted := minf(1.0, progress + step)
+	var due := roundi(cost * wanted) - spent
+	if due > gold:
+		return [progress, spent]
+	gold -= due
+	return [wanted, spent + due]
+
+
+func _tick_production(dt: float) -> void:
+	if not build.is_empty() and not build.ready:
+		var def: Dictionary = Data.BUILDINGS[build.kind]
+		var r := _advance(build.progress, build.spent, def.cost, dt / def.time)
+		build.progress = r[0]
+		build.spent = r[1]
+		if build.progress >= 1.0:
+			build.ready = true
+			say("%s ready to place" % def.name)
+	if recruits.is_empty():
+		return
+	var kind: String = recruits[0]
+	var rec: Dictionary = Data.RECRUITS[kind]
+	var source = null
+	for b in buildings:
+		if b.team == Data.PLAYER and b.kind == rec.needs:
+			source = b
+			break
+	if source == null:
+		return
+	var r2 := _advance(recruit_progress, recruit_spent, rec.cost, dt / rec.time)
+	recruit_progress = r2[0]
+	recruit_spent = r2[1]
+	if recruit_progress >= 1.0:
+		recruits.pop_front()
+		recruit_progress = 0.0
+		recruit_spent = 0
+		var out := beside(source, source.pos + Vector2(3, 3))
+		var u = add_unit(kind, 0, Data.PLAYER, out)
+		if kind == "commoner":
+			order_move([u], out + Vector2(rng.randf_range(0, 3), rng.randf_range(0, 3)))
+
+
+func _tick_building(b, dt: float, rate: float) -> void:
+	if b.upgrading > 0.0:
+		b.upgrading -= dt * rate
+		if b.upgrading <= 0.0:
+			var was_max: bool = b.target_level == b.cap()
+			b.tier += 1
+			if was_max:
+				b.target_level = b.cap()
+			say("%s is now tier %d: trains to level %d" % [b.def.name, b.tier, b.cap()])
+	elif not b.trainees.is_empty():
+		for u in b.trainees.duplicate():
+			_tick_trainee(u, b, dt * rate)
+	if b.def.has("weapon"):
+		b.cooldown -= dt
+		if b.cooldown <= 0.0 and rate >= 1.0:
+			var t = _find_target(b, b.def.weapon.range)
+			if t != null:
+				b.cooldown = Data.ROUND
+				_strike(b, t, b.def.weapon, "bolt")
+	if b.kind == "hut":
+		b.spawn_timer -= dt
+		if b.spawn_timer <= 0.0:
+			b.spawn_timer = 25.0
+			var guards := units.filter(func(u): return u.guard).size()
+			if guards < 12:
+				_spawn_guard("orc" if rng.randf() < 0.35 else "goblin", beside(b, b.pos + Vector2(-2, 3)))
+
+
+func _tick_trainee(u, b, dt: float) -> void:
+	if u.level >= b.target_level:
+		_leave(u, b)
+		return
+	var next: int = u.level + 1
+	if u.train_progress <= 0.0:
+		if gold < Data.train_cost(next):
+			return
+		gold -= Data.train_cost(next)
+	u.train_progress += dt / Data.train_time(next)
+	if u.train_progress >= 1.0:
+		u.train_progress = 0.0
+		u.kind = b.def.teaches
+		u.level = next
+		u.xp = 0
+		u.refresh(true)
+		if u.level >= b.target_level:
+			_leave(u, b)
+
+
+func _enter(u, b) -> void:
+	_clear_orders(u)
+	u.inside = b
+	u.pos = b.pos
+	u.train_progress = 0.0
+	b.trainees.append(u)
+
+
+func _leave(u, b) -> void:
+	# Leaving mid-lesson refunds the unfinished level.
+	if u.train_progress > 0.0:
+		gold += Data.train_cost(u.level + 1)
+		u.train_progress = 0.0
+	b.trainees.erase(u)
+	u.inside = null
+	u.pos = beside(b, b.pos + Vector2(rng.randf_range(-3, 3), 3))
+	order_move([u], u.pos + Vector2(rng.randf_range(-1, 2), rng.randf_range(1, 3)))
+
+
+func _tick_raids() -> void:
+	if time < next_raid:
+		return
+	next_raid = time + 100.0
+	var huts := buildings.filter(func(b): return b.kind == "hut")
+	if huts.is_empty() or units.filter(func(u): return u.team == Data.ENEMY).size() > 50:
+		return
+	wave += 1
+	say("Raiders are coming! (wave %d)" % wave)
+	var goal := Vector2(11, 53)
+	for b in buildings:
+		if b.team == Data.PLAYER:
+			goal = b.pos
+			break
+	var raiders: Array = []
+	for i in 2 + wave * 2:
+		var kind := "goblin"
+		if wave >= 4 and i % 6 == 5:
+			kind = "ogre"
+		elif wave >= 2 and i % 3 == 2:
+			kind = "orc"
+		var hut = huts[i % huts.size()]
+		raiders.append(add_unit(kind, 0, Data.ENEMY, hut.pos + Vector2(rng.randf_range(-3, 1), rng.randf_range(2, 4))))
+	order_move(raiders, goal, true)
+
+
+# --- units ---------------------------------------------------------------
+
+func _tick_unit(u, dt: float) -> void:
+	u.cooldown -= dt
+	u.second_wind -= dt
+	u.repath -= dt
+	u.think -= dt
+	if u.kind == "wagon" and u.order == "harvest":
+		_tick_wagon(u, dt)
+		return
+	if u.target != null and (not u.target.alive or (not u.target.is_building and u.target.inside != null)):
+		u.target = null
+		if u.order == "attack":
+			u.order = "idle"
+		elif u.order == "amove":
+			_set_path(u, u.dest)
+
+	if u.order == "train":
+		var b = u.goal_building
+		if b == null or not can_train(u, b):
+			_clear_orders(u)
+		elif b.distance_to(u.pos) < 1.0:
+			if b.trainees.size() < Data.TRAIN_SLOTS:
+				_enter(u, b)
+				return
+		elif u.path_i >= u.path.size() and u.repath <= 0.0:
+			u.repath = 1.0
+			_set_path(u, beside(b, u.pos))
+	elif u.order != "move" and u.stats.attacks > 0:
+		if u.think <= 0.0:
+			u.think = 0.4
+			if u.target == null or (u.order == "amove" and u.target.is_building):
+				var found = _find_target(u, maxf(SIGHT, u.stats.range))
+				if found != null:
+					u.target = found
+			# Guards do not chase forever.
+			if u.guard and u.order == "idle" and u.pos.distance_to(u.home) > 14.0:
+				order_move([u], u.home)
+		if u.target != null:
+			_fight(u, dt)
+			return
+	if _walk(u, dt) and u.order in ["move", "amove"]:
+		u.order = "idle"
+
+
+func _fight(u, dt: float) -> void:
+	if gap(u, u.target) <= u.stats.range:
+		u.path = PackedVector2Array()
+		u.path_i = 0
+		u.facing = (u.target.pos - u.pos).normalized()
+		if u.cooldown <= 0.0:
+			u.cooldown = Data.ROUND * rng.randf_range(0.95, 1.05)
+			_attack(u)
+		_separate(u, dt)
+		return
+	if u.repath <= 0.0:
+		u.repath = 0.6
+		_set_path(u, beside(u.target, u.pos) if u.target.is_building else u.target.pos)
+	_walk(u, dt)
+
+
+## One round of attacks. Each swing or beam rolls separately and may pick a new target.
+func _attack(u) -> void:
+	var style := "melee"
+	if u.kind == "warlock":
+		style = "eldritch"
+	var t = u.target
+	for i in u.stats.attacks:
+		if t == null or not t.alive:
+			t = _find_target(u, u.stats.range)
+			if t == null:
+				return
+			u.target = t
+		_strike(u, t, u.stats, style, i)
+
+
+func roll(dice: Array) -> int:
+	var total := 0
+	for i in dice[0]:
+		total += rng.randi_range(1, dice[1])
+	return total
+
+
+func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0) -> void:
+	var d20 := rng.randi_range(1, 20)
+	var hit: bool = d20 == 20 or (d20 != 1 and d20 + weapon.hit >= t.ac())
+	var offset := Vector2.ZERO if hit else Vector2(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.7))
+	effects.append({"type": style, "from": attacker.pos, "to": t.pos + offset, "tower": attacker.is_building,
+		"t": -0.12 * index, "dur": 0.3})
+	if not hit:
+		return
+	var amount: int = roll(weapon.dice) + weapon.mod
+	if d20 == 20:
+		amount += roll(weapon.dice)
+	effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount), "crit": d20 == 20,
+		"t": -0.12 * index, "dur": 0.8})
+	damage(t, amount, attacker)
+
+
+func damage(t, amount: int, attacker) -> void:
+	if not t.alive:
+		return
+	t.hp -= amount
+	if t.hp <= 0:
+		_kill(t, attacker)
+		return
+	if t.is_building:
+		return
+	if t.kind == "fighter" and t.second_wind <= 0.0 and t.hp * 2 < t.max_hp:
+		t.second_wind = 60.0
+		t.hp = mini(t.max_hp, t.hp + rng.randi_range(1, 10) + t.level)
+	if t.target == null and t.order == "idle" and attacker != null and attacker.alive and t.stats.attacks > 0:
+		t.target = attacker
+
+
+func _kill(t, attacker) -> void:
+	t.alive = false
+	t.hp = 0
+	effects.append({"type": "boom" if t.is_building else "death", "from": t.pos, "to": t.pos, "t": 0.0, "dur": 0.7})
+	if t.is_building:
+		for y in t.size:
+			for x in t.size:
+				astar.set_point_solid(t.cell + Vector2i(x, y), false)
+		for u in t.trainees.duplicate():
+			_leave(u, t)
+			u.hp = maxi(1, floori(u.hp / 2.0))
+		if t.team == Data.PLAYER:
+			say("%s lost" % t.def.name)
+		return
+	if attacker != null and not attacker.is_building:
+		_gain_xp(attacker, t.stats.xp)
+
+
+func _gain_xp(u, amount: int) -> void:
+	if not u.kind in ["fighter", "warlock"]:
+		return
+	u.xp += amount
+	while u.level < Data.MAX_LEVEL and u.xp >= Data.xp_needed(u.level):
+		u.xp -= Data.xp_needed(u.level)
+		u.level += 1
+		u.refresh(false)
+		effects.append({"type": "levelup", "from": u.pos, "to": u.pos, "t": 0.0, "dur": 1.2})
+
+
+## Nearest enemy, preferring units over buildings.
+func _find_target(who, reach: float):
+	var best = null
+	var best_d := reach
+	for o in units:
+		if o.team != who.team and o.alive and o.inside == null:
+			var d: float = who.pos.distance_to(o.pos)
+			if d <= best_d:
+				best_d = d
+				best = o
+	if best != null:
+		return best
+	for b in buildings:
+		if b.team != who.team and b.alive:
+			var d: float = b.distance_to(who.pos)
+			if d <= best_d:
+				best_d = d
+				best = b
+	return best
+
+
+func _tick_wagon(u, dt: float) -> void:
+	if u.cargo > 0 and u.ore_cell.x < 0:
+		var home = null
+		var best := INF
+		for b in buildings:
+			if b.team == u.team and b.kind == "refinery" and b.distance_to(u.pos) < best:
+				best = b.distance_to(u.pos)
+				home = b
+		if home == null:
+			return
+		if best < 1.1:
+			gold += u.cargo
+			effects.append({"type": "gold", "from": home.pos, "to": home.pos, "text": "+%d" % u.cargo, "t": 0.0, "dur": 1.2})
+			u.cargo = 0
+			u.path = PackedVector2Array()
+			u.path_i = 0
+		elif _walk(u, dt) and u.repath <= 0.0:
+			u.repath = 1.0
+			_set_path(u, beside(home, u.pos))
+		return
+	if u.ore_cell.x < 0 or not ore.has(u.ore_cell):
+		u.ore_cell = _pick_ore(u)
+		u.gather = 0.0
+		if u.ore_cell.x < 0:
+			return
+		_set_path(u, Vector2(u.ore_cell) + Vector2(0.5, 0.5))
+	if u.pos.distance_to(Vector2(u.ore_cell) + Vector2(0.5, 0.5)) < 0.8:
+		u.gather += dt
+		if u.gather >= 4.0:
+			var take := mini(Data.WAGON_LOAD, ore[u.ore_cell])
+			ore[u.ore_cell] -= take
+			if ore[u.ore_cell] <= 0:
+				ore.erase(u.ore_cell)
+			u.cargo = take
+			u.ore_cell = Vector2i(-1, -1)
+			u.path = PackedVector2Array()
+			u.path_i = 0
+	elif _walk(u, dt) and u.repath <= 0.0:
+		u.repath = 1.0
+		_set_path(u, Vector2(u.ore_cell) + Vector2(0.5, 0.5))
+
+
+func _pick_ore(u) -> Vector2i:
+	var claimed := {}
+	for o in units:
+		if o != u and o.kind == "wagon":
+			claimed[o.ore_cell] = true
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for c in ore:
+		if claimed.has(c) or not is_free(c):
+			continue
+		var d: float = u.pos.distance_squared_to(Vector2(c))
+		if d < best_d:
+			best_d = d
+			best = c
+	return best
+
+
+func _set_path(u, to: Vector2) -> void:
+	var from := nearest_free(Vector2i(u.pos.floor()), u.pos)
+	var goal := nearest_free(Vector2i(to.floor()), u.pos)
+	var cells := astar.get_id_path(from, goal, true)
+	var points := PackedVector2Array()
+	for i in range(1, cells.size()):
+		points.append(Vector2(cells[i]) + Vector2(0.5, 0.5))
+	if points.is_empty() and is_free(goal) and from == goal:
+		points.append(Vector2(goal) + Vector2(0.5, 0.5))
+	u.path = points
+	u.path_i = 0
+	u.stuck = 0.0
+
+
+## Follow the path. Returns true once there is nowhere left to go.
+func _walk(u, dt: float) -> bool:
+	if u.path_i >= u.path.size():
+		_separate(u, dt)
+		return true
+	var before: Vector2 = u.pos
+	var goal: Vector2 = u.path[u.path_i]
+	var to: Vector2 = goal - u.pos
+	var step: float = u.stats.speed * dt
+	u.facing = to.normalized() if to.length() > 0.01 else u.facing
+	_try_move(u, to.limit_length(step))
+	_separate(u, dt)
+	var last: bool = u.path_i == u.path.size() - 1
+	if u.pos.distance_to(goal) < (0.12 if last else 0.4):
+		u.path_i += 1
+		u.stuck = 0.0
+	elif u.pos.distance_to(before) < step * 0.3:
+		u.stuck += dt
+		if u.stuck > 0.8:
+			if last or u.pos.distance_to(u.path[-1]) < 1.6:
+				u.path_i = u.path.size()  # close enough: someone is standing there
+			else:
+				_set_path(u, u.path[-1])
+	return u.path_i >= u.path.size()
+
+
+## Runs every third tick per unit (staggered) to stay cheap on phones.
+func _separate(u, dt: float) -> void:
+	if (u.id + ticks) % 3 != 0:
+		return
+	dt *= 3.0
+	var push := Vector2.ZERO
+	var c := Vector2i(u.pos.floor())
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			for o in buckets.get(c + Vector2i(x, y), []):
+				if o == u or not o.alive or o.inside != null:
+					continue
+				var away: Vector2 = u.pos - o.pos
+				var room: float = u.radius() + o.radius()
+				var d := away.length()
+				if d < room:
+					if d < 0.01:
+						away = Vector2.from_angle(u.id * 2.4)
+						d = 1.0
+					push += away / d * (room - minf(d, room) + 0.05)
+	if push != Vector2.ZERO:
+		_try_move(u, (push * 5.0).limit_length(1.6) * dt)
+
+
+func _try_move(u, delta: Vector2) -> void:
+	var here := Vector2i(u.pos.floor())
+	for d in [delta, Vector2(delta.x, 0), Vector2(0, delta.y)]:
+		var c := Vector2i((u.pos + d).floor())
+		if is_free(c) or c == here:
+			u.pos += d
+			return

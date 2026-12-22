@@ -1,0 +1,384 @@
+extends Node2D
+## Input, camera and the glue between the simulation, the view and the sidebar.
+
+const Data = preload("res://scripts/data.gd")
+const Sim = preload("res://scripts/sim.gd")
+const View = preload("res://scripts/view.gd")
+const Ground = preload("res://scripts/ground.gd")
+const Hud = preload("res://scripts/hud.gd")
+
+const STEP := 1.0 / 30.0
+
+var sim
+var view
+var hud
+var camera := Camera2D.new()
+
+var selected: Array = []
+var groups := {}
+var placing := false
+var attack_mode := false
+var drag_from := Vector2.ZERO
+var dragging := false
+var pressed := false
+var panning := false
+var paused := false
+var backlog := 0.0
+var box_mode := false     # next one-finger drag draws a selection box
+var touch := false        # the last input came from a finger
+var touches := {}         # finger index -> position, only fingers that began on the map
+var touch_from := Vector2.ZERO
+var touch_moved := false
+var last_tap := Vector2.ZERO
+var last_tap_time := -10.0
+var mouse := Vector2.ZERO  # last pointer position, in viewport pixels
+
+
+func _ready() -> void:
+	touch = OS.has_feature("mobile")
+	if touch:
+		camera.zoom = Vector2(1.25, 1.25)
+	sim = Sim.new(randi())
+	sim.new_game()
+	var ground := Ground.new()
+	ground.setup(sim)
+	add_child(ground)
+	view = View.new()
+	view.main = self
+	add_child(view)
+	add_child(camera)
+	camera.make_current()
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = Hud.new()
+	hud.main = self
+	layer.add_child(hud)
+	look_at_cell(Vector2(13, 51))
+
+
+func look_at_cell(cell: Vector2) -> void:
+	# Offset so the point is centred in the area left of the sidebar.
+	camera.position = View.to_screen(cell) + Vector2(hud.wide * 0.5, 0) / camera.zoom
+
+
+func mouse_world() -> Vector2:
+	return get_viewport().get_canvas_transform().affine_inverse() * mouse
+
+
+func mouse_cell() -> Vector2:
+	return View.to_cell(mouse_world())
+
+
+func placing_cell() -> Vector2i:
+	var size: int = Data.BUILDINGS[sim.build.kind].size
+	return Vector2i((mouse_cell() - Vector2.ONE * (size - 1) * 0.5).floor())
+
+
+func army() -> Array:
+	return selected.filter(func(s): return not s.is_building and s.team == Data.PLAYER)
+
+
+func _process(delta: float) -> void:
+	if not paused:
+		backlog = minf(backlog + delta, 0.2)
+		while backlog >= STEP:
+			backlog -= STEP
+			sim.tick(STEP)
+	selected = selected.filter(func(s): return s.alive and (s.is_building or s.inside == null))
+	if placing and (sim.build.is_empty() or not sim.build.ready):
+		placing = false
+	_scroll(delta)
+	view.queue_redraw()
+
+
+func _scroll(delta: float) -> void:
+	var dir := Vector2.ZERO
+	if Input.is_key_pressed(KEY_LEFT): dir.x -= 1
+	if Input.is_key_pressed(KEY_RIGHT): dir.x += 1
+	if Input.is_key_pressed(KEY_UP): dir.y -= 1
+	if Input.is_key_pressed(KEY_DOWN): dir.y += 1
+	if get_window().has_focus() and not dragging and not touch:
+		var m := get_viewport().get_mouse_position()
+		var area := get_viewport_rect().size
+		if Rect2(Vector2.ZERO, area).has_point(m):
+			if m.x < 6: dir.x -= 1
+			if m.x > area.x - 6: dir.x += 1
+			if m.y < 6: dir.y -= 1
+			if m.y > area.y - 6: dir.y += 1
+	camera.position += dir.limit_length(1.0) * 900.0 * delta / camera.zoom.x
+	var half := Sim.SIZE * View.HALF.x
+	camera.position = camera.position.clamp(Vector2(-half, 0), Vector2(half + hud.wide, Sim.SIZE * View.HALF.y * 2))
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_touch(event)
+	elif event is InputEventScreenDrag:
+		_touch_drag(event)
+	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		mouse = event.position
+		touch = false
+
+
+func _touch(event: InputEventScreenTouch) -> void:
+	touch = true
+	if event.pressed:
+		if hud.covers(event.position):
+			return
+		touches[event.index] = event.position
+		if touches.size() == 1:
+			touch_from = event.position
+			touch_moved = false
+		else:
+			touch_moved = true  # a second finger means pinch, not tap
+			dragging = false
+		return
+	if not touches.has(event.index):
+		return
+	touches.erase(event.index)
+	if event.canceled:
+		dragging = false
+	elif dragging:
+		dragging = false
+		box_mode = false
+		mouse = event.position
+		_box_select(Rect2(drag_from, event.position - drag_from).abs(), false)
+	elif not touch_moved:
+		var now := Time.get_ticks_msec() / 1000.0
+		var twice := now - last_tap_time < 0.35 and event.position.distance_to(last_tap) < 40.0
+		last_tap_time = -10.0 if twice else now
+		last_tap = event.position
+		mouse = event.position
+		if not placing:  # while placing, a tap just moves the building outline
+			_click(twice, false)
+
+
+func _touch_drag(event: InputEventScreenDrag) -> void:
+	if not touches.has(event.index):
+		return
+	var before: Vector2 = touches[event.index]
+	if touches.size() == 1:
+		if not touch_moved and event.position.distance_to(touch_from) < 14.0:
+			return
+		touch_moved = true
+		touches[event.index] = event.position
+		if placing:
+			mouse = (mouse + event.position - before).clamp(Vector2.ZERO, get_viewport_rect().size - Vector2(hud.wide, 0))
+		elif box_mode:
+			drag_from = touch_from
+			mouse = event.position
+			dragging = true
+		else:
+			camera.position -= (event.position - before) / camera.zoom
+	elif touches.size() == 2:
+		var other := Vector2.ZERO
+		for i in touches:
+			if i != event.index:
+				other = touches[i]
+		touches[event.index] = event.position
+		var old_mid := (before + other) * 0.5
+		var new_mid := (event.position + other) * 0.5
+		var center := get_viewport_rect().size * 0.5
+		var anchor := camera.position + (old_mid - center) / camera.zoom
+		_zoom(event.position.distance_to(other) / maxf(before.distance_to(other), 1.0))
+		# Keep the ground between the fingers under the fingers.
+		camera.position = anchor - (new_mid - center) / camera.zoom
+
+
+## Android back button: back out of whatever is active, then pause.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if placing or attack_mode or box_mode:
+			placing = false
+			attack_mode = false
+			box_mode = false
+		elif not selected.is_empty():
+			clear_selection()
+		else:
+			paused = not paused
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		paused = true
+		touches.clear()
+		dragging = false
+
+
+func begin_place() -> void:
+	placing = true
+	attack_mode = false
+	box_mode = false
+	if touch:
+		mouse = hud.field_center()
+
+
+func confirm_place() -> void:
+	if sim.place_build(placing_cell()):
+		placing = false
+	else:
+		sim.say("Cannot build there: needs clear ground near your base")
+
+
+func clear_selection() -> void:
+	selected = []
+	attack_mode = false
+
+
+func select_army() -> void:
+	selected = sim.units.filter(func(u): return u.team == Data.PLAYER and u.inside == null and u.level > 0)
+	if selected.is_empty():
+		sim.say("No trained troops yet")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return  # fingers are handled in _input
+	if event is InputEventMouseMotion:
+		if panning:
+			camera.position -= event.relative / camera.zoom
+		elif pressed and event.position.distance_to(drag_from) > 8.0:
+			dragging = true
+	elif event is InputEventMouseButton:
+		_mouse_button(event)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		_key(event)
+
+
+func _mouse_button(event: InputEventMouseButton) -> void:
+	match event.button_index:
+		MOUSE_BUTTON_WHEEL_UP:
+			if event.pressed:
+				_zoom(1.1)
+		MOUSE_BUTTON_WHEEL_DOWN:
+			if event.pressed:
+				_zoom(1.0 / 1.1)
+		MOUSE_BUTTON_MIDDLE:
+			panning = event.pressed
+		MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				if placing or attack_mode:
+					placing = false
+					attack_mode = false
+				else:
+					selected = []
+		MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				pressed = true
+				drag_from = event.position
+				dragging = false
+			elif pressed:
+				pressed = false
+				if dragging:
+					dragging = false
+					if not placing:
+						_box_select(Rect2(drag_from, event.position - drag_from).abs(), event.shift_pressed)
+				else:
+					_click(event.double_click, event.shift_pressed)
+
+
+func _zoom(factor: float) -> void:
+	camera.zoom = (camera.zoom * factor).clamp(Vector2(0.5, 0.5), Vector2(2.5, 2.5))
+
+
+func _click(twice: bool, add: bool) -> void:
+	if placing:
+		confirm_place()
+		return
+	var hit = view.pick(mouse_world())
+	var troops := army()
+	if attack_mode:
+		attack_mode = false
+		if hit != null and hit.team == Data.ENEMY:
+			sim.order_attack(troops, hit)
+		else:
+			sim.order_move(troops, mouse_cell(), true)
+		return
+	if hit != null and hit.team == Data.ENEMY and not troops.is_empty():
+		sim.order_attack(troops, hit)
+		return
+	if hit != null and hit.team == Data.PLAYER:
+		if hit.is_building and hit.def.has("teaches") and not troops.is_empty():
+			var sent: int = sim.order_train(troops, hit)
+			if sent > 0:
+				sim.say("%d heading to the %s" % [sent, hit.def.name])
+				return
+		if not hit.is_building and twice:
+			select_type(hit)
+		elif add:
+			if hit in selected:
+				selected.erase(hit)
+			else:
+				selected = troops + [hit]
+		else:
+			selected = [hit]
+		return
+	if hit != null:
+		selected = [hit]
+		return
+	if not troops.is_empty():
+		var cell := Vector2i(mouse_cell().floor())
+		if sim.ore.has(cell) and troops.all(func(u): return u.kind == "wagon"):
+			sim.order_harvest(troops)
+		else:
+			sim.order_move(troops, mouse_cell())
+		view.ping(mouse_cell())
+	else:
+		selected = []
+
+
+func _to_view(world: Vector2) -> Vector2:
+	return get_viewport().get_canvas_transform() * world
+
+
+func _box_select(box: Rect2, add: bool) -> void:
+	var found: Array = []
+	for u in sim.units:
+		if u.team == Data.PLAYER and u.inside == null and box.has_point(_to_view(View.to_screen(u.pos) - Vector2(0, 10))):
+			found.append(u)
+	# Leave wagons out of an army selection.
+	var troops := found.filter(func(u): return u.kind != "wagon")
+	if not troops.is_empty():
+		found = troops
+	if add:
+		for u in army():
+			if not u in found:
+				found.append(u)
+	selected = found
+
+
+## All units of the same kind on screen.
+func select_type(like) -> void:
+	var screen := Rect2(Vector2.ZERO, get_viewport_rect().size - Vector2(hud.wide, 0))
+	selected = sim.units.filter(func(u): return u.team == Data.PLAYER and u.inside == null and u.kind == like.kind \
+		and screen.has_point(_to_view(View.to_screen(u.pos))))
+
+
+func _key(event: InputEventKey) -> void:
+	var key := event.keycode
+	if key >= KEY_1 and key <= KEY_9:
+		if event.ctrl_pressed:
+			groups[key] = army()
+		elif groups.has(key):
+			groups[key] = groups[key].filter(func(u): return u.alive)
+			selected = groups[key].filter(func(u): return u.inside == null)
+		return
+	match key:
+		KEY_A:
+			attack_mode = not army().is_empty()
+		KEY_S:
+			sim.order_stop(army())
+		KEY_T:
+			if not army().is_empty():
+				select_type(army()[0])
+		KEY_H:
+			for b in sim.buildings:
+				if b.team == Data.PLAYER:
+					look_at_cell(b.pos)
+					break
+		KEY_P:
+			paused = not paused
+		KEY_ESCAPE:
+			placing = false
+			attack_mode = false
+			selected = []
+		KEY_F5:
+			if sim.result != "":
+				get_tree().reload_current_scene()
