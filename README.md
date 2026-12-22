@@ -35,6 +35,8 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/data.gd`: all costs, stats and balance numbers
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
+- `art/atlas.png`: every sprite, drawn by `tools/atlas.html`; run `python tools/make_atlas.py` after changing it (Windows, uses Edge)
+- `scripts/glow.gd`: torchlight and magic light
 - `scripts/main.gd`: input and camera
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots

@@ -30,9 +30,9 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var sim = main.sim
 	var n: float = sim.SIZE
-	draw_colored_polygon(PackedVector2Array([_to_map(Vector2.ZERO), _to_map(Vector2(n, 0)), _to_map(Vector2(n, n)), _to_map(Vector2(0, n))]), Color("4a5a36"))
+	draw_colored_polygon(PackedVector2Array([_to_map(Vector2.ZERO), _to_map(Vector2(n, 0)), _to_map(Vector2(n, n)), _to_map(Vector2(0, n))]), Color("2c3d33"))
 	for c in sim.blocked:
-		draw_circle(_to_map(Vector2(c)), 1.8, Color("2f5f7d") if sim.blocked[c] == "water" else Color("6b665c"))
+		draw_circle(_to_map(Vector2(c)), 1.8, Color("1d5d85") if sim.blocked[c] == "water" else Color("6d7182"))
 	for c in sim.ore:
 		draw_circle(_to_map(Vector2(c)), 1.5, Color("d9a92e"))
 	for b in sim.buildings:

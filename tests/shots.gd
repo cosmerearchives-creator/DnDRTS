@@ -185,4 +185,28 @@ func _play() -> void:
 		if sim.effects.any(func(e): return e.type == "eldritch" and e.t >= 0.0 and e.t < 0.1):
 			break
 	await shot("3_battle.png")
+	main.camera.zoom = Vector2(2.2, 2.2)
+	main.look_at_cell(army[0].pos + Vector2(3, 0))
+	await shot("4_close.png")
+	main.camera.zoom = Vector2.ONE
+	main.look_at_cell(Vector2(32, 32))
+	await shot("5_lake.png")
+	# Drawing cost with a big fight on screen.
+	for i in 50:
+		sim.add_unit("warlock", 10, 0, Vector2(43 + i % 10, 14 + i * 0.1))
+		sim.add_unit("ogre", 0, 1, Vector2(44 + i % 10, 20 + i * 0.1))
+	main.camera.zoom = Vector2(0.8, 0.8)
+	main.look_at_cell(Vector2(47, 17))
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await frames(10)
+	var start := Time.get_ticks_usec()
+	await frames(120)
+	var total := (Time.get_ticks_usec() - start) / 120000.0
+	main.paused = true
+	await frames(3)
+	start = Time.get_ticks_usec()
+	await frames(120)
+	print("drawing alone: %.1f ms per frame" % ((Time.get_ticks_usec() - start) / 120000.0))
+	print("big fight: %d units, %d draw calls, %.1f ms per frame" % [sim.units.size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), total])
+	await shot("6_big_fight.png")
 	quit()

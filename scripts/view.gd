@@ -1,14 +1,32 @@
 extends Node2D
-## Draws everything that changes. All art is drawn in code for now.
+## Draws everything that changes. Sprites come from art/atlas.png; see tools/make_atlas.py.
 
 const Data = preload("res://scripts/data.gd")
+const Art = preload("res://scripts/art.gd")
+const Glow = preload("res://scripts/glow.gd")
 const HALF := Vector2(32, 16)
-const TEAM := [Color("3d7be0"), Color("c8372d")]
-const SKIN := {"goblin": Color("7fa648"), "orc": Color("5d7d4a"), "ogre": Color("b08d5f")}
+const TEAM := [Color("4a86ff"), Color("ff4a3d")]
+const TALL := {"goblin": 29.0, "ogre": 54.0, "wagon": 34.0, "orc": 41.0, "commoner": 42.0}
 
 var main
 var pings: Array = []
+var decor: Array = []  # rocks and trees: they stand still, but units can walk behind them
+var glow
+var bars: Array = []
+var levels: Array = []
+var shown: Array = []  # what is on screen this frame, for the glow layer
 var font: Font = ThemeDB.fallback_font
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for c in main.sim.blocked:
+		if main.sim.blocked[c] == "rock":
+			var h: int = absi(hash(c))
+			decor.append({"pos": Vector2(c) + Vector2(0.5, 0.5), "name": ("tree%d" if h % 5 < 2 else "rock%d") % (floori(h / 8.0) % 2), "is_decor": true})
+	glow = Glow.new()
+	glow.view = self
+	add_child(glow)
 
 
 static func to_screen(cell: Vector2) -> Vector2:
@@ -61,6 +79,12 @@ func _draw() -> void:
 	var screen := (inv * Rect2(Vector2.ZERO, get_viewport_rect().size)).grow(120)
 	for c in sim.ore:
 		_ore(c, sim.ore[c], screen)
+	for u in sim.units:
+		if u.inside == null and screen.has_point(to_screen(u.pos)):
+			_shadow(u)
+	for u in main.selected:
+		if not u.is_building:
+			_ring(u.pos, u.radius() + 0.12, Color.LIME_GREEN)
 	for p in pings:
 		_ring(p.cell, 0.5 * (1.0 - p.t * 2.0) + 0.1, Color.LIME_GREEN)
 	for s in main.selected:
@@ -70,7 +94,7 @@ func _draw() -> void:
 		var at: Vector2i = main.placing_cell()
 		var ok: bool = sim.can_place(sim.build.kind, at)
 		_footprint(at, Data.BUILDINGS[sim.build.kind].size, Color(0.2, 1, 0.3, 0.5) if ok else Color(1, 0.2, 0.2, 0.5))
-	var things: Array = []
+	var things: Array = decor.filter(func(d): return screen.has_point(to_screen(d.pos)))
 	for b in sim.buildings:
 		if screen.has_point(to_screen(b.pos)):
 			things.append(b)
@@ -78,15 +102,28 @@ func _draw() -> void:
 		if u.inside == null and screen.has_point(to_screen(u.pos)):
 			things.append(u)
 	things.sort_custom(func(a, b): return a.pos.x + a.pos.y < b.pos.x + b.pos.y)
+	shown = things
 	for t in things:
-		if t.is_building:
+		if t is Dictionary:
+			_sprite(t.name, to_screen(t.pos))
+		elif t.is_building:
 			_building(t)
 		else:
 			_unit(t)
+	# Bars and then numbers go last, together, so the sprites draw as one batch.
+	for b in bars:
+		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5 + 1, 1), Vector2(b[1] + 2, 5)), Color(0, 0, 0, 0.75))
+		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5, 0), Vector2(b[1] * clampf(b[2], 0.0, 1.0), 3)), b[3])
+	bars.clear()
+	for l in levels:
+		draw_string_outline(font, l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER, 18, 11, 4, Color.BLACK)
+	for l in levels:
+		draw_string(font, l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER, 18, 11, l[2])
+	levels.clear()
 	for e in sim.effects:
 		if e.t >= 0.0:
 			_effect(e)
-	draw_set_transform(Vector2.ZERO)
+	glow.queue_redraw()
 	if main.dragging and not main.placing:
 		var a: Vector2 = inv * main.drag_from
 		var box := Rect2(a, main.mouse_world() - a).abs()
@@ -114,105 +151,38 @@ func _ore(c: Vector2i, amount: int, screen: Rect2) -> void:
 	var p := to_screen(Vector2(c) + Vector2(0.5, 0.5))
 	if not screen.has_point(p):
 		return
-	var n := 2 + floori(amount / 160.0)
-	for i in n:
-		var h := hash(Vector3i(c.x, c.y, i))
-		var o := p + Vector2(h % 34 - 17, (floori(h / 64.0) % 16) - 8)
-		_poly([o + Vector2(-4, 0), o + Vector2(0, 2.5), o + Vector2(4, 0), o + Vector2(0, -6)], Color("e3b23c"))
-		_poly([o + Vector2(0, 2.5), o + Vector2(4, 0), o + Vector2(0, -6)], Color("a87718"))
+	_sprite("gold%d" % clampi(floori(amount / 160.0), 0, 2), p)
+
+
+## Draws an atlas sprite with its anchor at p, in the current transform.
+func _sprite(sprite: String, p: Vector2) -> void:
+	var a: Array = Art.SPRITES[sprite]
+	draw_texture_rect_region(Art.ATLAS, Rect2(p - a[1] * Art.SCALE, a[0].size * Art.SCALE), a[0])
+
+
+## Soft shadow plus a faint team colour, so both sides are easy to tell apart in the dark.
+func _shadow(u) -> void:
+	var p := to_screen(u.pos)
+	var w: float = 30.0 if u.radius() < 0.4 else 54.0
+	var region: Rect2 = Art.SPRITES.glow[0]
+	draw_texture_rect_region(Art.ATLAS, Rect2(p - Vector2(w, w * 0.5) * 0.75, Vector2(w, w * 0.5) * 1.5), region, Color(TEAM[u.team], 0.55))
+	draw_texture_rect_region(Art.ATLAS, Rect2(p - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), region, Color(0, 0, 0, 0.8))
 
 
 func _bar(at: Vector2, w: float, frac: float, col: Color) -> void:
-	draw_rect(Rect2(at - Vector2(w * 0.5 + 1, 1), Vector2(w + 2, 5)), Color(0, 0, 0, 0.75))
-	draw_rect(Rect2(at - Vector2(w * 0.5, 0), Vector2(w * clampf(frac, 0.0, 1.0), 3)), col)
+	bars.append([at, w, frac, col])
 
 
 func _health_color(f: float) -> Color:
 	return Color.LIME_GREEN if f > 0.5 else (Color.GOLD if f > 0.25 else Color.RED)
 
 
-## Isometric box between two heights, optionally tapering towards the top.
-func _box(c: Vector2, size: Vector2, z0: float, z1: float, col: Color, taper: float = 0.0) -> void:
-	var t := size * taper * 0.5
-	var up0 := Vector2(0, -z0)
-	var up1 := Vector2(0, -z1)
-	var r := c + Vector2(size.x, 0)
-	var f := c + size
-	var l := c + Vector2(0, size.y)
-	var tb := to_screen(c + t) + up1
-	var tr := to_screen(r + Vector2(-t.x, t.y)) + up1
-	var tf := to_screen(f - t) + up1
-	var tl := to_screen(l + Vector2(t.x, -t.y)) + up1
-	_poly([to_screen(l) + up0, to_screen(f) + up0, tf, tl], col)
-	_poly([to_screen(f) + up0, to_screen(r) + up0, tr, tf], col.darkened(0.3))
-	if taper < 0.95:
-		_poly([tb, tr, tf, tl], col.lightened(0.18))
-
-
 func _building(b) -> void:
 	var s: float = b.size
 	var c := Vector2(b.cell)
-	var col: Color = b.def.color
-	var team: Color = TEAM[b.team]
 	var h: float = b.def.height
-	var dark := col.darkened(0.45)
-	_footprint(b.cell, b.size, Color(0, 0, 0, 0.3))
-	var m := Vector2.ONE * 0.12
-	var body := Vector2.ONE * (s - 0.24)
 	var mid := to_screen(b.pos)
-	var pulse := 0.5 + 0.5 * sin(main.sim.time * 3.0 + b.id)
-	match b.kind:
-		"hall":
-			_box(c + m, body, 0, 8, dark)
-			_box(c + Vector2(0.45, 0.45), Vector2(2.1, 2.1), 8, 34, col)
-			_box(c + Vector2(0.35, 0.35), Vector2(2.3, 2.3), 34, h, team, 0.9)
-			for o in [Vector2(0.15, 2.25), Vector2(2.25, 0.15), Vector2(2.25, 2.25)]:
-				_box(c + o, Vector2(0.6, 0.6), 0, 42, col.lightened(0.08))
-				_box(c + o - Vector2(0.05, 0.05), Vector2(0.7, 0.7), 42, 60, team.darkened(0.1), 0.96)
-		"well":
-			_box(c + m, body, 0, 10, col)
-			var p := mid - Vector2(0, 12)
-			draw_set_transform(p, 0, Vector2(1, 0.5))
-			draw_circle(Vector2.ZERO, 27, Color("22344f"))
-			draw_circle(Vector2.ZERO, 22, Color("37c8f0").lerp(Color("9beeff"), pulse))
-			draw_set_transform(Vector2.ZERO)
-			_box(c + Vector2(0.1, 0.1), Vector2(0.3, 0.3), 0, 38, team)
-			_box(c + Vector2(1.6, 1.6), Vector2(0.3, 0.3), 0, 26, team)
-			draw_circle(mid - Vector2(0, 24 + pulse * 8), 5, Color(0.7, 0.95, 1, 0.8))
-		"refinery":
-			_box(c + m, body, 0, 6, dark)
-			_box(c + Vector2(0.2, 0.2), Vector2(1.5, 2.5), 6, 34, col)
-			_box(c + Vector2(0.15, 0.15), Vector2(1.6, 2.6), 34, 50, team, 0.8)
-			_box(c + Vector2(1.95, 0.3), Vector2(0.7, 0.7), 6, 58, Color("6d5a4a"))
-			draw_circle(to_screen(c + Vector2(2.3, 0.65)) - Vector2(0, 66 + pulse * 6), 7 + pulse * 3, Color(0.8, 0.8, 0.8, 0.35))
-			for o in [Vector2(2.1, 1.6), Vector2(2.4, 2.1), Vector2(2.0, 2.4)]:
-				_box(c + o, Vector2(0.35, 0.35), 6, 15, Color("e3b23c"))
-		"barracks":
-			_box(c + m, body, 0, 24, col)
-			_box(c + Vector2(0.02, 0.02), Vector2(1.96, 1.96), 24, h + 6, team, 0.75)
-			var d := to_screen(c + Vector2(1.0, 1.88))
-			draw_rect(Rect2(d + Vector2(-7, -17), Vector2(12, 18)), Color("2c1c12"))
-			_swords(to_screen(c + Vector2(1.88, 1.0)) - Vector2(0, 14))
-		"shrine":
-			_box(c + m, body, 0, 8, dark)
-			for o in [Vector2(0.2, 0.2), Vector2(1.45, 0.2), Vector2(0.2, 1.45)]:
-				_box(c + o, Vector2(0.35, 0.35), 8, h, col, 0.6)
-			var orb := mid - Vector2(0, 30 + pulse * 5)
-			draw_circle(orb, 16, Color(0.5, 1, 0.3, 0.18))
-			draw_circle(orb, 10, Color("6ee03a").lerp(Color("c9ff8f"), pulse))
-			draw_circle(orb, 4, Color("1b0a2e"))
-			_box(c + Vector2(1.45, 1.45), Vector2(0.35, 0.35), 8, h, team, 0.6)
-		"tower":
-			_box(c + m, body, 0, h - 14, col, 0.25)
-			_box(c + Vector2(0.08, 0.08), Vector2(0.84, 0.84), h - 14, h - 4, team)
-			draw_line(mid + Vector2(-12, -h - 2), mid + Vector2(12, -h - 2), Color("3a2a1c"), 3)
-			draw_line(mid + Vector2(0, -h + 4), mid + Vector2(0, -h - 9), Color("3a2a1c"), 3)
-		_:
-			_box(c + m, body, 0, h * 0.5, col)
-			_box(c + Vector2(-0.05, -0.05), Vector2.ONE * (s + 0.1), h * 0.5, h + 10, Color("8f7a4e"), 0.92)
-			var pole := mid - Vector2(0, h + 8)
-			draw_line(pole, pole - Vector2(0, 22), Color("2c1c12"), 2)
-			_poly([pole - Vector2(0, 22), pole + Vector2(16, -17), pole - Vector2(0, 11)], team)
+	_sprite(b.kind, mid)
 	var top := mid - Vector2(0, h + 24)
 	var frac: float = float(b.hp) / b.max_hp
 	if b in main.selected or frac < 1.0:
@@ -229,72 +199,43 @@ func _building(b) -> void:
 			draw_circle(to_screen(c + Vector2(s, s)) + Vector2((i - 1) * 9, -4), 3.2, Color.GOLD)
 
 
-func _swords(p: Vector2) -> void:
-	draw_line(p + Vector2(-6, 6), p + Vector2(6, -8), Color.LIGHT_GRAY, 2)
-	draw_line(p + Vector2(6, 6), p + Vector2(-6, -8), Color.LIGHT_GRAY, 2)
-
-
 func _unit(u) -> void:
 	var p := to_screen(u.pos)
-	var team: Color = TEAM[u.team]
 	var side := 1.0 if to_screen(u.facing).x >= 0.0 else -1.0
 	var moving: bool = u.path_i < u.path.size()
 	var bob := absf(sin(main.sim.time * 9.0 + u.id)) * 2.0 if moving else 0.0
-	if u in main.selected:
-		_ring(u.pos, u.radius() + 0.12, Color.LIME_GREEN)
-	draw_set_transform(p, 0, Vector2(1, 0.5))
-	draw_circle(Vector2.ZERO, 9 if u.radius() < 0.4 else 17, Color(0, 0, 0, 0.35))
-	var big := 1.75 if u.kind == "ogre" else (0.8 if u.kind == "goblin" else 1.0)
-	draw_set_transform(p - Vector2(0, bob), 0, Vector2(side * big, big))
-	match u.kind:
-		"wagon":
-			draw_rect(Rect2(-17, -17, 26, 11), Color("7a5230"))
-			draw_rect(Rect2(-17, -9, 26, 3), team)
-			if u.cargo > 0:
-				_poly([Vector2(-15, -17), Vector2(-4, -25), Vector2(7, -17)], Color("e3b23c"))
-			draw_circle(Vector2(-11, -4), 5, Color("2c1c12"))
-			draw_circle(Vector2(4, -4), 5, Color("2c1c12"))
-			draw_rect(Rect2(10, -13, 11, 7), Color("8c6a4a"))
-			draw_circle(Vector2(21, -15), 3.5, Color("8c6a4a"))
-		"fighter":
-			_body(team, Color("b9c0c9"), Color("e8b98f"))
-			_poly([Vector2(-5, -20), Vector2(0, -28), Vector2(5, -20)], Color("9aa3ad"))
-			draw_line(Vector2(7, -9), Vector2(13, -24), Color.WHITE, 2)
-			draw_circle(Vector2(-5, -10), 5, team.lightened(0.2))
-			draw_circle(Vector2(-5, -10), 2, Color.GOLD)
-		"warlock":
-			_poly([Vector2(-8, 0), Vector2(8, 0), Vector2(4, -17), Vector2(-4, -17)], Color("43265f"))
-			_poly([Vector2(-2, 0), Vector2(2, 0), Vector2(2, -16), Vector2(-2, -16)], team)
-			draw_circle(Vector2(0, -20), 5.5, Color("2c1740"))
-			draw_circle(Vector2(1.5, -19), 3, Color("d9a988"))
-			draw_circle(Vector2(9, -13), 3.5, Color("8dff4f"))
-			draw_circle(Vector2(9, -13), 6, Color(0.5, 1, 0.3, 0.25))
-		"commoner":
-			_body(Color("8a6f4d"), Color("a78b63"), Color("e8b98f"))
-			draw_rect(Rect2(-4, -11, 8, 2), team)
-			draw_line(Vector2(7, 0), Vector2(7, -20), Color("5b4028"), 2)
-		_:
-			var skin: Color = SKIN[u.kind]
-			_body(Color("4b3626"), skin, skin)
-			draw_rect(Rect2(-4, -10, 8, 2.5), team)
-			draw_circle(Vector2(2, -20), 1.2, Color.RED)
-			draw_line(Vector2(6, -8), Vector2(11, -22), Color("6b4a2c") if u.kind == "ogre" else Color("9aa3ad"), 3)
+	# Walking rocks from foot to foot.
+	var lean := sin(main.sim.time * 9.0 + u.id) * 0.07 if moving and u.kind != "wagon" else 0.0
+	draw_set_transform(p - Vector2(0, bob), lean, Vector2(side, 1))
+	_sprite("wagon_full" if u.kind == "wagon" and u.cargo > 0 else u.kind, Vector2.ZERO)
 	draw_set_transform(Vector2.ZERO)
-	var top := p - Vector2(0, 33 if big <= 1.0 else 50)
+	var top := p - Vector2(0, TALL.get(u.kind, 40.0) + 5.0)
 	var frac: float = float(u.hp) / u.max_hp
 	if u in main.selected or frac < 1.0:
 		_bar(top, 20, frac, _health_color(frac))
 	if u.level > 0:
-		draw_string_outline(font, top + Vector2(-9, -3), str(u.level), HORIZONTAL_ALIGNMENT_CENTER, 18, 11, 4, Color.BLACK)
-		draw_string(font, top + Vector2(-9, -3), str(u.level), HORIZONTAL_ALIGNMENT_CENTER, 18, 11, Color.GOLD if u.level >= 10 else Color.WHITE)
+		levels.append([top + Vector2(-9, -3), str(u.level), Color.GOLD if u.level >= 10 else Color.WHITE])
 
 
-func _body(cloth: Color, chest: Color, skin: Color) -> void:
-	draw_rect(Rect2(-4, -7, 3, 7), cloth.darkened(0.4))
-	draw_rect(Rect2(1, -7, 3, 7), cloth.darkened(0.4))
-	draw_rect(Rect2(-5, -16, 10, 10), chest)
-	draw_rect(Rect2(-5, -9, 10, 3), cloth)
-	draw_circle(Vector2(0, -20), 4.5, skin)
+## The jagged path of an Eldritch Blast. It flickers, but both layers must agree within a frame.
+static func beam_points(e: Dictionary) -> PackedVector2Array:
+	var to := to_screen(e.to) - Vector2(0, 14)
+	var from := to_screen(e.from)
+	from += Vector2(13.0 if to.x >= from.x else -13.0, -33)  # the tip of the staff
+	var n := (to - from).orthogonal().normalized()
+	var pts := PackedVector2Array()
+	for i in 9:
+		var off := float(absi(hash(Vector3i(Engine.get_process_frames() >> 1, i, int(from.x + to.y)))) % 100) / 10.0 - 5.0
+		pts.append(from.lerp(to, i / 8.0) + n * (0.0 if i in [0, 8] else off))
+	return pts
+
+
+func _star(p: Vector2, r: float, col: Color) -> void:
+	var pts: Array = []
+	for i in 16:
+		pts.append(p + Vector2.from_angle(TAU * i / 16.0) * (r if i % 2 == 0 else r * 0.4))
+	if r > 0.5:
+		_poly(pts, col)
 
 
 func _effect(e: Dictionary) -> void:
@@ -302,14 +243,10 @@ func _effect(e: Dictionary) -> void:
 	var to := to_screen(e.to) - Vector2(0, 14)
 	match e.type:
 		"eldritch":
-			var from := to_screen(e.from) - Vector2(0, 14)
-			var pts := PackedVector2Array()
-			var n := (to - from).orthogonal().normalized()
-			for i in 9:
-				pts.append(from.lerp(to, i / 8.0) + n * (0.0 if i in [0, 8] else randf_range(-5, 5)))
-			draw_polyline(pts, Color(0.4, 1, 0.25, 0.35 * (1 - f)), 8)
-			draw_polyline(pts, Color(0.75, 1, 0.55, 1 - f), 2.5)
-			draw_circle(to, 8 * (1 - f), Color(0.6, 1, 0.4, 0.7))
+			var pts := beam_points(e)
+			draw_polyline(pts, Color(0.72, 1, 0.55, 1 - f), 3.0)
+			draw_polyline(pts, Color(1, 1, 1, 1 - f), 1.2)
+			_star(to, 9.0 * (1.0 - f * 0.5), Color(0.85, 1, 0.75, 1 - f))
 		"bolt":
 			var from := to_screen(e.from) - Vector2(0, 54 if e.tower else 14)
 			var head := from.lerp(to, f)
