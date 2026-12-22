@@ -119,9 +119,22 @@ func _play() -> void:
 		expect(sim.place_build(step[1]), "place " + step[0])
 
 	var cam: Vector2 = main.camera.position
-	await swipe(Vector2(600, 300), Vector2(500, 260))
-	expect(main.camera.position.distance_to(cam + Vector2(100, 40) / main.camera.zoom.x) < 2.0, "one finger pans")
+	await finger(Vector2(400, 300), true, 0)
+	await finger(Vector2(600, 300), true, 1)
+	for i in range(1, 11):
+		await slide(Vector2(400 + i * 10 - 10, 300), Vector2(400 + i * 10, 300), 0)
+		await slide(Vector2(600 + i * 10 - 10, 300), Vector2(600 + i * 10, 300), 1)
+	expect(main.camera.position.distance_to(cam - Vector2(100, 0) / main.camera.zoom.x) < 5.0, "two fingers move the map")
+	expect(absf(main.camera.zoom.x - 1.0) < 0.03, "without zooming (%.2f)" % main.camera.zoom.x)
+	await finger(Vector2(700, 300), false, 1)
+	var rest: Vector2 = main.camera.position
+	await slide(Vector2(500, 300), Vector2(200, 600), 0)
+	expect(not main.dragging and main.camera.position == rest, "a leftover finger does nothing")
+	await finger(Vector2(200, 600), false, 0)
+	expect(main.selected.is_empty(), "and selects nothing")
+	main.camera.zoom = Vector2.ONE
 	main.camera.position = cam
+	await frames(2)
 	await finger(Vector2(400, 300), true, 0)
 	await finger(Vector2(600, 300), true, 1)
 	await frames(1)
@@ -136,9 +149,12 @@ func _play() -> void:
 	main.look_at_cell(Vector2(13, 52))
 	await frames(2)
 
-	await tap(mid(hud.act.box))
+	cam = main.camera.position
 	await swipe(at(Vector2(9, 55)) - Vector2(150, 40), at(Vector2(15, 57)) + Vector2(100, 40))
-	expect(main.army().size() >= 5 and not main.box_mode, "box select picks up the commoners (%d)" % main.army().size())
+	expect(main.camera.position == cam, "one finger drag leaves the map still")
+	expect(main.army().size() >= 5, "one finger drag picks up the commoners (%d)" % main.army().size())
+	await swipe(Vector2(100, 200), Vector2(200, 260))
+	expect(main.army().size() >= 5, "an empty swipe keeps the selection")
 	var shrine = sim.buildings.filter(func(b): return b.kind == "shrine")[0]
 	await tap(at(shrine.pos) - Vector2(0, 10))
 	expect(sim.units.any(func(u): return u.goal_building == shrine), "tapping the shrine sends them to train")

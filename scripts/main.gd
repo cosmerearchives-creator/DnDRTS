@@ -24,11 +24,11 @@ var pressed := false
 var panning := false
 var paused := false
 var backlog := 0.0
-var box_mode := false     # next one-finger drag draws a selection box
 var touch := false        # the last input came from a finger
 var touches := {}         # finger index -> position, only fingers that began on the map
 var touch_from := Vector2.ZERO
 var touch_moved := false
+var navigating := false   # two fingers were down; ignore the last one until it lifts
 var last_tap := Vector2.ZERO
 var last_tap_time := -10.0
 var mouse := Vector2.ZERO  # last pointer position, in viewport pixels
@@ -129,8 +129,9 @@ func _touch(event: InputEventScreenTouch) -> void:
 		if touches.size() == 1:
 			touch_from = event.position
 			touch_moved = false
+			navigating = false
 		else:
-			touch_moved = true  # a second finger means pinch, not tap
+			navigating = true  # a second finger means move/zoom, not tap or box
 			dragging = false
 		return
 	if not touches.has(event.index):
@@ -140,10 +141,9 @@ func _touch(event: InputEventScreenTouch) -> void:
 		dragging = false
 	elif dragging:
 		dragging = false
-		box_mode = false
 		mouse = event.position
 		_box_select(Rect2(drag_from, event.position - drag_from).abs(), false)
-	elif not touch_moved:
+	elif not touch_moved and not navigating:
 		var now := Time.get_ticks_msec() / 1000.0
 		var twice := now - last_tap_time < 0.35 and event.position.distance_to(last_tap) < 40.0
 		last_tap_time = -10.0 if twice else now
@@ -158,18 +158,19 @@ func _touch_drag(event: InputEventScreenDrag) -> void:
 		return
 	var before: Vector2 = touches[event.index]
 	if touches.size() == 1:
+		if navigating:
+			touches[event.index] = event.position
+			return
 		if not touch_moved and event.position.distance_to(touch_from) < 14.0:
 			return
 		touch_moved = true
 		touches[event.index] = event.position
 		if placing:
 			mouse = (mouse + event.position - before).clamp(Vector2.ZERO, get_viewport_rect().size - Vector2(hud.wide, 0))
-		elif box_mode:
+		else:
 			drag_from = touch_from
 			mouse = event.position
 			dragging = true
-		else:
-			camera.position -= (event.position - before) / camera.zoom
 	elif touches.size() == 2:
 		var other := Vector2.ZERO
 		for i in touches:
@@ -188,10 +189,9 @@ func _touch_drag(event: InputEventScreenDrag) -> void:
 ## Android back button: back out of whatever is active, then pause.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if placing or attack_mode or box_mode:
+		if placing or attack_mode:
 			placing = false
 			attack_mode = false
-			box_mode = false
 		elif not selected.is_empty():
 			clear_selection()
 		else:
@@ -205,7 +205,6 @@ func _notification(what: int) -> void:
 func begin_place() -> void:
 	placing = true
 	attack_mode = false
-	box_mode = false
 	if touch:
 		mouse = hud.field_center()
 
@@ -337,6 +336,8 @@ func _box_select(box: Rect2, add: bool) -> void:
 	var troops := found.filter(func(u): return u.kind != "wagon")
 	if not troops.is_empty():
 		found = troops
+	if found.is_empty() and touch:
+		return  # an empty swipe should not lose your army
 	if add:
 		for u in army():
 			if not u in found:

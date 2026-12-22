@@ -103,9 +103,8 @@ func _ready() -> void:
 	actions.offset_bottom = -14
 	_action("place", "Place here", func(): main.confirm_place())
 	_action("cancel", "Cancel", func(): main.placing = false)
-	_action("box", "Box\nselect", func(): main.box_mode = not main.box_mode; main.attack_mode = false)
 	_action("army", "All\narmy", func(): main.select_army())
-	_action("attack", "Attack\nmove", func(): main.attack_mode = not main.attack_mode; main.box_mode = false)
+	_action("attack", "Attack\nmove", func(): main.attack_mode = not main.attack_mode)
 	_action("stop", "Stop", func(): main.sim.order_stop(main.army()))
 	_action("clear", "Deselect", func(): main.clear_selection())
 
@@ -319,19 +318,15 @@ func _process(delta: float) -> void:
 	act.place.visible = main.placing
 	act.cancel.visible = main.placing
 	act.place.disabled = not main.placing or not sim.can_place(sim.build.kind, main.placing_cell())
-	act.box.visible = not main.placing
 	act.army.visible = not main.placing
 	act.attack.visible = troops and not main.placing
 	act.stop.visible = troops and not main.placing
 	act.clear.visible = not main.selected.is_empty() and not main.placing
-	_lit(act.box, main.box_mode)
 	_lit(act.attack, main.attack_mode)
 
 	messages.text = "\n".join(sim.messages.filter(func(m): return sim.time - m.time < 7.0).map(func(m): return m.text))
 	if main.placing:
 		messages.text = "Drag to position the building"
-	elif main.box_mode:
-		messages.text = "Drag a box around units"
 	elif main.attack_mode:
 		messages.text = "Tap where to attack"
 	banner.text = "PAUSED" if main.paused else ""

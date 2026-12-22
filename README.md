@@ -18,10 +18,10 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 | --- | --- |
 | Tap | Select, move, attack, train |
 | Double tap a unit | Select all of that type on screen |
-| Drag | Move the map (or the building being placed) |
+| One finger drag | Draw a selection box (or move the building being placed) |
+| Two finger drag | Move the map |
 | Pinch | Zoom |
 | Hold a build or recruit button | Cancel and refund |
-| Box select, then drag | Select a group |
 | Attack move, then tap | Advance and fight anything on the way |
 | Android back | Cancel, deselect, then pause |
 
