@@ -1,0 +1,517 @@
+"""3D models for every sprite, built from code. Used by render.py inside Blender."""
+import bpy, math, random
+import numpy as np
+from mathutils import Vector, Matrix, Euler, noise
+R = random.Random(4)
+sc = bpy.context.scene
+LOOKS = {
+    "forest": dict(stone="69665c", roof="3a3d42", wood="3d2b1c", moss=("2f3a18", .45), trees="pine"),
+    "dead": dict(stone="55504c", roof="262326", wood="241a14", moss=("2a2a1c", .2), trees="dead"),
+    "snow": dict(stone="55565b", roof="35322f", wood="38271b", moss=("e6ecf4", .95), trees="pine"),
+}
+import sys
+LOOK = sys.argv[sys.argv.index("--") + 1]
+L = LOOKS.get(LOOK, LOOKS["forest"])
+def rgb(h):
+    c = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(x / 12.92 if x < .04045 else ((x + .055) / 1.055) ** 2.4 for x in c)
+
+# ---------- materials ----------
+def material(name, base, rough=.85, metal=0., scale=9., bump=.5, var=.5, moss=True, stretch=None):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    N, K = m.node_tree.nodes, m.node_tree.links
+    b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+    co = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); K.new(co.outputs['Object'], mp.inputs[0])
+    if stretch: mp.inputs['Scale'].default_value = stretch
+    n1 = N.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = scale; n1.inputs['Detail'].default_value = 9; n1.inputs['Roughness'].default_value = .68
+    K.new(mp.outputs[0], n1.inputs['Vector'])
+    n2 = N.new('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 1.3; n2.inputs['Detail'].default_value = 4; K.new(co.outputs['Object'], n2.inputs['Vector'])
+    at = N.new('ShaderNodeAttribute'); at.attribute_name = "tone"
+    def math_(op, a, b_, c=None):
+        x = N.new('ShaderNodeMath'); x.operation = op
+        for i, v in enumerate((a, b_, c)):
+            if v is None: continue
+            if isinstance(v, (int, float)): x.inputs[i].default_value = v
+            else: K.new(v, x.inputs[i])
+        return x.outputs[0]
+    f = math_('MULTIPLY_ADD', n1.outputs[0], 2 * var, 1 - var)
+    f = math_('MULTIPLY', f, math_('MULTIPLY_ADD', n2.outputs[0], .9, .55))
+    f = math_('MULTIPLY', f, at.outputs['Fac'])
+    col = N.new('ShaderNodeVectorMath'); col.operation = 'SCALE'; col.inputs[0].default_value = rgb(base); K.new(f, col.inputs['Scale'])
+    out = col.outputs[0]
+    if moss:
+        g = N.new('ShaderNodeNewGeometry'); s = N.new('ShaderNodeSeparateXYZ'); K.new(g.outputs['Normal'], s.inputs[0])
+        n3 = N.new('ShaderNodeTexNoise'); n3.inputs['Scale'].default_value = 3.2; n3.inputs['Detail'].default_value = 6; K.new(co.outputs['Object'], n3.inputs['Vector'])
+        amt = L["moss"][1]
+        w = math_('ADD', math_('MULTIPLY', s.outputs[2], .75), n3.outputs[0])
+        w = math_('MULTIPLY', math_('SUBTRACT', w, 1.32 - .55 * amt), 7); w = N.new('ShaderNodeClamp') and w
+        c = N.new('ShaderNodeClamp'); K.new(w, c.inputs[0]); c.inputs['Max'].default_value = min(1, amt + .15)
+        mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; K.new(c.outputs[0], mx.inputs[0]); K.new(out, mx.inputs[6]); mx.inputs[7].default_value = (*rgb(L["moss"][0]), 1)
+        out = mx.outputs[2]
+    K.new(out, b.inputs['Base Color'])
+    b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
+    bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = .03
+    K.new(n1.outputs[0], bp.inputs['Height']); K.new(bp.outputs[0], b.inputs['Normal'])
+    return m
+def glow(name, col, power):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    b.inputs['Base Color'].default_value = (*rgb(col), 1); b.inputs['Emission Color'].default_value = (*rgb(col), 1); b.inputs['Emission Strength'].default_value = power
+    return m
+MAT = dict(
+    stone=material("stone", L["stone"], .9, 0, 7, .9, .6), mortar=material("mortar", "1c1a18", .95, moss=False),
+    wood=material("wood", L["wood"], .8, 0, 6, .8, .7, stretch=(1, 1, .15)), roof=material("roof", L["roof"], .75, 0, 8, .6, .5),
+    iron=material("iron", "6a6a6c", .58, .75, 16, .5, .7, moss=False), gold=material("gold", "c98a1e", .35, 1, 14, .3, .3, moss=False),
+    cloth=material("cloth", "25183a", .95, 0, 30, .5, .3, moss=False), blue=material("blue", "17356e", .9, 0, 24, .5, .35, moss=False),
+    leather=material("leather", "3a2415", .65, 0, 18, .5, .5, moss=False), skin=material("skin", "a8745a", .6, 0, 20, .2, .2, moss=False),
+    needle=material("needle", "2f4526", .8, 0, 4, .1, .5, moss=LOOK == "snow"), bark=material("bark", "2c221b", .95, 0, 14, 1, .6, stretch=(1, 1, .3)),
+    rock=material("rock", L["stone"], .92, 0, 4, 1, .7), dark=material("dark", "070605", 1, moss=False),
+    window=glow("window", "ff9a3c", 5), fire=glow("fire", "ff7a20", 22), eld=glow("eld", "5dff6a", 16),
+)
+
+# ---------- mesh building ----------
+class Model:
+    def __init__(s): s.v, s.f, s.m, s.t, s.mats, s.lights, s.marks = [], [], [], [], [], [], {}
+    def add(s, vs, fs, mat, tone=1.):
+        if mat not in s.mats: s.mats.append(mat)
+        o, i = len(s.v), s.mats.index(mat)
+        s.v += [tuple(v) for v in vs]; s.t += [tone] * len(vs)
+        for f in fs: s.f.append([o + k for k in f]); s.m.append(i)
+    def mesh(s, name):
+        me = bpy.data.meshes.new(name); me.from_pydata(s.v, [], s.f)
+        for m in s.mats: me.materials.append(MAT[m])
+        me.polygons.foreach_set("material_index", s.m)
+        a = me.attributes.new("tone", 'FLOAT', 'POINT'); a.data.foreach_set("value", s.t); me.update(); return me
+def place(me, loc=(0, 0, 0), rot=0, scale=1, bevel=0, smooth=False):
+    o = bpy.data.objects.new(me.name, me); sc.collection.objects.link(o); o.location = loc; o.rotation_euler[2] = rot; o.scale = (scale,) * 3
+    if bevel:
+        b = o.modifiers.new("b", 'BEVEL'); b.width = bevel; b.segments = 2; b.limit_method = 'ANGLE'
+    if smooth: me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    return o
+CUBE = [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]
+CF = [(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]
+def box(M, c, size, mat, rot=None, jit=0., tone=None):
+    h = Vector(size) / 2; vs = []
+    for p in CUBE:
+        v = Vector((p[0] * h.x, p[1] * h.y, p[2] * h.z)) + Vector([R.uniform(-jit, jit) for _ in range(3)])
+        vs.append((rot @ v if rot else v) + Vector(c))
+    M.add(vs, CF, mat, R.uniform(.62, 1.3) if tone is None else tone)
+def rz(a): return Matrix.Rotation(a, 3, 'Z')
+def wall(M, a, b, z0, z1, holes=(), th=.16, course=.135):
+    a, b = Vector((*a, 0)), Vector((*b, 0)); d = b - a; n = d.length; ang = math.atan2(d.y, d.x); rot = rz(ang)
+    box(M, (a + b) / 2 + Vector((0, 0, (z0 + z1) / 2)), (n, th * .7, z1 - z0), "mortar", rot, tone=1)
+    z = z0
+    while z < z1 - .03:
+        h = min(course * R.uniform(.85, 1.15), z1 - z); x = -R.uniform(0, .15)
+        while x < n:
+            w = R.uniform(.17, .36); x0, x1 = max(x, 0), min(x + w, n); x += w
+            if x1 - x0 < .04 or any(x1 > u0 and x0 < u1 and z + h > v0 and z < v1 for u0, u1, v0, v1 in holes): continue
+            p = a + d.normalized() * ((x0 + x1) / 2)
+            box(M, (p.x, p.y, z + h / 2), (x1 - x0 - .014, th * R.uniform(.95, 1.25), h - .014), "stone", rot, .009)
+        z += h
+def rtower(M, c, r, z0, z1, taper=0., crown=True, slits=()):
+    z = z0; k = 0
+    while z < z1:
+        h = R.uniform(.12, .16); rr = r * (1 - taper * (z - z0) / (z1 - z0)); n = max(8, int(2 * math.pi * rr / .25)); off = R.random()
+        for i in range(n):
+            a = (i + off) * 2 * math.pi / n
+            if any(abs((a - s[0] + math.pi) % (2 * math.pi) - math.pi) < .22 and s[1] < z < s[2] for s in slits): continue
+            box(M, (c[0] + math.cos(a) * rr, c[1] + math.sin(a) * rr, z + h / 2), (R.uniform(.13, .18), 2 * math.pi * rr / n - .012, h - .012), "stone", rz(a), .009)
+        z += h
+    cyl(M, (*c, z0), (*c, z1 - .02), r * .97, r * (1 - taper) * .97, "mortar", 24)
+    for s in slits: box(M, (c[0] + math.cos(s[0]) * r * .985, c[1] + math.sin(s[0]) * r * .985, (s[1] + s[2]) / 2 + .06), (.06, .09, s[2] - s[1]), "window", rz(s[0]), tone=1)
+    if crown:
+        rr = r * (1 - taper) + .07; n = max(7, int(2 * math.pi * rr / .36))
+        for i in range(n * 2):
+            a = i * math.pi / n
+            box(M, (c[0] + math.cos(a) * rr, c[1] + math.sin(a) * rr, z1 + (.05 if i % 2 else .14)), (.16, math.pi * rr / n - .01, .14 if i % 2 else .32), "stone", rz(a), .01)
+def cyl(M, a, b, ra, rb, mat, n=10, tone=1.):
+    a, b = Vector(a), Vector(b); q = (b - a).to_track_quat('Z', 'Y'); vs = []
+    for p, r in ((a, ra), (b, rb)): vs += [p + q @ Vector((math.cos(i * 2 * math.pi / n) * r, math.sin(i * 2 * math.pi / n) * r, 0)) for i in range(n)]
+    M.add(vs, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n))[::-1], tuple(range(n, 2 * n))], mat, tone)
+def gable(M, x0, x1, y0, y1, z, rise, over=.16, mat="roof"):
+    """Ridge along x. Every tile is its own slab."""
+    x0 -= over; x1 += over; ym = (y0 + y1) / 2; half = (y1 - y0) / 2 + over; slope = math.atan2(rise, half); ln = math.hypot(rise, half)
+    M.add([(x0+.05, ym-half+.04, z-.05), (x1-.05, ym-half+.04, z-.05), (x1-.05, ym+half-.04, z-.05), (x0+.05, ym+half-.04, z-.05), (x0+.05, ym, z+rise-.06), (x1-.05, ym, z+rise-.06)],
+          [(0,1,5,4), (2,3,4,5), (0,4,3), (1,2,5), (3,2,1,0)], "wood", .6)
+    for s in (-1, 1):
+        rot = Matrix.Rotation(-s * slope, 3, 'X') ; rows = int(ln / .13)
+        for i in range(rows + 1):
+            u = i * ln / rows; x = x0 - R.uniform(0, .1)
+            while x < x1:
+                w = R.uniform(.11, .17); y = ym + s * (half - u * math.cos(slope)); zz = z + u * math.sin(slope)
+                if R.random() > .012: box(M, (x + w / 2, y, zz + .015), (w - .01, .2, .028), mat, rot @ Matrix.Rotation(s * -.1 + R.uniform(-.04, .04), 3, 'X') @ rz(R.uniform(-.04, .04)), .005)
+                x += w
+    x = x0
+    while x < x1: box(M, (x + .1, ym, z + rise + .03), (.19, .16, .07), mat, None, .008); x += .2
+def cone(M, c, r, z, h, mat="roof"):
+    sl = math.atan2(h, r); ln = math.hypot(h, r); rows = int(ln / .12)
+    cyl(M, (*c, z - .02), (*c, z + h - .03), r - .03, .01, "wood", 20, .5)
+    for i in range(rows):
+        u = i / rows; rr = r * (1 - u); n = max(5, int(2 * math.pi * rr / .15)); off = R.random()
+        for k in range(n):
+            a = (k + off) * 2 * math.pi / n
+            box(M, (c[0] + math.cos(a) * rr, c[1] + math.sin(a) * rr, z + h * u + .01), (.2, 2 * math.pi * rr / n * 1.02, .028), mat, rz(a) @ Matrix.Rotation(sl - .1, 3, 'Y'), .005)
+    cyl(M, (*c, z + h - .1), (*c, z + h + .22), .03, .008, "iron", 6)
+def timber(M, a, b, w=.09, tone=None):
+    a, b = Vector(a), Vector(b); q = (b - a).to_track_quat('Z', 'Y').to_matrix(); box(M, (a + b) / 2, (w, w, (b - a).length), "wood", q, .008, tone)
+def door(M, p, ang, w=.42, h=.7):
+    rot = rz(ang); p = Vector(p); f = lambda x, y, z: p + rot @ Vector((x, y, z))
+    for i in range(4): box(M, f((i - 1.5) * w / 4, .0, h / 2), (w / 4 - .01, .07, h), "wood", rot, .004)
+    for z in (.2, .52): box(M, f(0, -.045, z * h / .7), (w * .95, .02, .05), "iron", rot, tone=1)
+    for s in (-1, 1): box(M, f(s * (w / 2 + .05), -.03, h / 2), (.1, .17, h), "stone", rot, .01)
+    box(M, f(0, -.03, h + .06), (w + .3, .2, .13), "stone", rot, .01)
+def window(M, p, ang, w=.2, h=.32):
+    rot = rz(ang); p = Vector(p); f = lambda x, y, z: p + rot @ Vector((x, y, z))
+    box(M, f(0, -.0, 0), (w, .15, h), "window", rot, tone=1); box(M, f(0, -.08, 0), (.022, .03, h), "iron", rot, tone=1); box(M, f(0, -.08, 0), (w, .03, .022), "iron", rot, tone=1)
+    box(M, f(0, -.06, -h / 2 - .04), (w + .14, .16, .07), "stone", rot, .006); box(M, f(0, -.04, h / 2 + .04), (w + .14, .13, .08), "stone", rot, .006)
+def torch(M, p):
+    cyl(M, p, (p[0], p[1], p[2] + .22), .018, .026, "wood", 6); 
+    for i in range(3): cyl(M, (p[0], p[1], p[2] + .2), (p[0] + R.uniform(-.02, .02), p[1] + R.uniform(-.02, .02), p[2] + .36), .035, .002, "fire", 6)
+    M.lights.append(((p[0], p[1], p[2] + .34), "fire", 7))
+def banner(M, p, ang, w=.3, h=.75, mat="blue"):
+    rot = rz(ang); p = Vector(p); vs = []; n = 10
+    for j in range(n + 1):
+        for i in range(5):
+            x = (i / 4 - .5) * w; z = -j / n * h + (.09 * (1 - abs(i - 2) / 2) if j == n else 0) * -1
+            vs.append(p + rot @ Vector((x, -.03 - .022 * math.sin(i * 2.4 + j * .5) * j / n, z)))
+    M.add(vs, [(j*5+i, j*5+i+1, j*5+i+6, j*5+i+5) for j in range(n) for i in range(4)], mat, 1)
+    box(M, p + rot @ Vector((0, -.03, .01)), (w + .1, .035, .035), "wood", rot, tone=1)
+
+def hall():
+    M = Model(); a, b = 1.15, .85
+    # The camera looks at the -y and +x faces.
+    wall(M, (-a, -b), (a, -b), 0, 1.25, [(.95, 1.35, 0, .72), (.3, .52, .55, .87), (1.78, 2.0, .55, .87)])
+    wall(M, (a, -b), (a, b), 0, 1.25, [(.35, .57, .55, .87), (1.13, 1.35, .55, .87)])
+    wall(M, (a, b), (-a, b), 0, 1.25); wall(M, (-a, b), (-a, -b), 0, 1.25)
+    door(M, (0, -b - .04, 0), 0); 
+    for x in (-.74, .74): window(M, (x, -b - .03, .71), 0)
+    for y in (-.39, .39): window(M, (a + .03, y, .71), math.pi / 2)
+    gable(M, -a, a, -b, b, 1.25, 1.0)
+    # gable end in stone
+    for i in range(8):
+        w = 2 * b * (1 - i / 8) - .1; y = -w / 2
+        while y < w / 2 - .03: 
+            d = min(R.uniform(.18, .32), w / 2 - y); box(M, (a + .02, y + d / 2, 1.3 + i * .125), (.14, d - .012, .115), "stone", None, .008); y += d
+    for s in (-1, 1): timber(M, (a + .13, s * (b + .1), 1.2), (a + .13, 0, 2.3), .1)
+    for x, y in ((-a, -b), (a, -b), (a, b), (-a, b)):  # buttresses
+        box(M, (x, y, .5), (.34, .34, 1.0), "stone", None, .012); box(M, (x, y, 1.12), (.26, .26, .3), "stone", None, .012)
+    rtower(M, (-a + .05, b - .1), .5, 0, 2.5, .08, False, [(-1.2, 1.5, 1.85), (-.5, 1.9, 2.25)]); cone(M, (-a + .05, b - .1), .66, 2.47, 1.15)
+    box(M, (.6, .45, 2.1), (.3, .3, .9), "stone", None, .01); box(M, (.6, .45, 2.57), (.38, .38, .09), "stone", None, .01)
+    banner(M, (-.38, -b - .1, 1.12), 0, .24, .62); banner(M, (.38, -b - .1, 1.12), 0, .24, .62)
+    for x in (-.3, .3): torch(M, (x, -b - .2, .55))
+    M.lights += [((a + .25, 0, .7), "fire", 5)]
+    return M
+def watch():
+    M = Model(); rtower(M, (0, 0), .52, 0, 2.2, .16, True, [(-1.0, .9, 1.25), (-.35, 1.45, 1.8)])
+    for i in range(18):
+        a = i * 2 * math.pi / 18; box(M, (math.cos(a) * .58, math.sin(a) * .58, .1), (.24, .19, .2 + R.uniform(0, .1)), "stone", rz(a), .02)
+    banner(M, (.42, -.42, 1.95), math.pi / 4, .26, .7)
+    # ballista, aimed at the camera's right
+    cyl(M, (0, 0, 2.2), (0, 0, 2.5), .06, .05, "wood", 8); timber(M, (-.3, .3, 2.5), (.34, -.34, 2.6), .09)
+    for s in (-1, 1): timber(M, (.24, -.24, 2.58), (.24 + s * .34 - .1, -.24 + s * .34 + .1, 2.58), .05); cyl(M, (.24 + s * .34 - .1, -.24 + s * .34 + .1, 2.58), (-.12, .12, 2.58), .008, .008, "leather", 4)
+    cyl(M, (-.1, .1, 2.62), (.45, -.45, 2.68), .014, .014, "wood", 5); cyl(M, (.45, -.45, 2.68), (.54, -.54, 2.69), .035, .002, "iron", 5)
+    torch(M, (.3, .28, 2.2)); return M
+def barracks():
+    M = Model(); a, b = .85, .7
+    wall(M, (-a, -b), (a, -b), 0, .5); wall(M, (a, -b), (a, b), 0, .5); wall(M, (a, b), (-a, b), 0, .5); wall(M, (-a, b), (-a, -b), 0, .5)
+    box(M, (0, 0, .85), (2 * a, 2 * b, .75), "plaster", None, tone=1)
+    for z in (.52, 1.2):
+        timber(M, (-a, -b - .02, z), (a, -b - .02, z)); timber(M, (a + .02, -b, z), (a + .02, b, z))
+    for x in (-a, -.42, .42, a): timber(M, (x, -b - .02, .5), (x, -b - .02, 1.22))
+    for y in (-b, 0, b): timber(M, (a + .02, y, .5), (a + .02, y, 1.22))
+    timber(M, (-a, -b - .02, .55), (-.42, -b - .02, 1.18), .07); timber(M, (a, -b - .02, .55), (.42, -b - .02, 1.18), .07)
+    timber(M, (a + .02, -b, .55), (a + .02, 0, 1.18), .07); timber(M, (a + .02, b, .55), (a + .02, 0, 1.18), .07)
+    door(M, (0, -b - .06, 0), 0, .44, .76); gable(M, -a, a, -b, b, 1.22, .85)
+    M.add([(a + .03, -b, 1.22), (a + .03, b, 1.22), (a + .03, 0, 2.02)], [(0, 1, 2)], "plaster", .8)
+    timber(M, (a + .06, 0, 1.2), (a + .06, 0, 2.0)); 
+    for s in (-1, 1): timber(M, (a + .13, s * (b + .1), 1.17), (a + .13, 0, 2.1), .09)
+    for i in range(5):  # weapon rack
+        x = a + .24; y = -.45 + i * .2; cyl(M, (x, y, 0), (x - .12, y, .85), .014, .014, "wood", 6); cyl(M, (x - .12, y, .85), (x - .14, y, 1.02), .035, .002, "iron", 4)
+    torch(M, (-.36, -b - .15, .5)); banner(M, (.62, -b - .1, 1.15), 0, .2, .5); return M
+def pillar_shrine():
+    M = Model()
+    for i, r in enumerate((1.0, .86, .72)):
+        n = int(22 - i * 3)
+        for k in range(n): 
+            an = k * 2 * math.pi / n; box(M, (math.cos(an) * (r - .1), math.sin(an) * (r - .1), .06 + i * .11), (.3, 2 * math.pi * r / n - .012, .12), "stone", rz(an), .012)
+        cyl(M, (0, 0, 0), (0, 0, .1 + i * .11), r - .15, r - .15, "stone", 20, .7)
+    for k in range(6):
+        an = k * math.pi / 3 + .2; c = Vector((math.cos(an) * .62, math.sin(an) * .62, .34)); h = R.choice((1.15, 1.3, 1.0, .5))
+        z = 0
+        while z < h: box(M, c + Vector((-c.x * .16 * z / h, -c.y * .16 * z / h, z + .11)), (.2 - .05 * z, .24 - .05 * z, .215), "stone", rz(an), .018); z += .22
+        cyl(M, c + Vector((-c.x * .15, -c.y * .15, h)), c + Vector((-c.x * .4, -c.y * .4, h + .42)), .085, .008, "stone", 5)
+    cyl(M, (0, 0, .33), (0, 0, .62), .2, .15, "stone", 8, .8)
+    cyl(M, (0, 0, .78), (0, 0, 1.12), .11, .01, "eld", 5); cyl(M, (0, 0, .78), (0, 0, .62), .11, .01, "eld", 5)
+    M.lights.append(((0, 0, .95), "eld", 22)); return M
+MAT["plaster"] = material("plaster", "6f6250", .95, 0, 5, .5, .5)
+
+def tube(M, pts, rs, mat, n=7):
+    for i in range(len(pts) - 1): cyl(M, pts[i], pts[i + 1], rs[i], rs[i + 1], mat, n, R.uniform(.8, 1.2))
+def dead_tree(seed):
+    M = Model(); q = random.Random(seed)
+    def grow(p, d, r, ln, depth):
+        pts, rs = [p], [r]
+        for i in range(4):
+            d = (d + Vector([q.uniform(-.28, .28) for _ in range(3)]) + Vector((0, 0, .05))).normalized(); p = p + d * ln / 4; pts.append(p); rs.append(r * (1 - .12 * (i + 1)))
+        tube(M, pts, rs, "bark", max(4, 9 - depth * 2))
+        if depth < 4:
+            for _ in range(3 if depth < 2 else 2):
+                nd = (d + Vector([q.uniform(-.95, .95), q.uniform(-.95, .95), q.uniform(-.2, .5)])).normalized(); grow(p, nd, rs[-1] * .72, ln * q.uniform(.55, .8), depth + 1)
+    grow(Vector((0, 0, -.05)), Vector((q.uniform(-.2, .2), q.uniform(-.2, .2), 1)), .12, .85, 0)
+    for k in range(5): a = k * 1.26 + q.random(); cyl(M, (0, 0, .16), (math.cos(a) * .32, math.sin(a) * .32, -.04), .07, .02, "bark", 5)
+    return M
+def pine(seed):
+    M = Model(); q = random.Random(seed); H = q.uniform(2.3, 2.9); cyl(M, (0, 0, -.05), (0, 0, H), .085, .008, "bark", 8)
+    vs, fs = [], []
+    n = 105
+    for i in range(n):
+        t = i / n; z = .3 + (H - .32) * t; ln = (.78 * (1 - t) ** .8 + .05) * q.uniform(.65, 1.12); a = i * 2.4 + q.uniform(-.4, .4); out = Vector((math.cos(a), math.sin(a), 0)); side = Vector((-out.y, out.x, 0))
+        k = int(ln / .017)
+        for j in range(k):
+            u = j / k; p = Vector((0, 0, z)) + out * ln * u + Vector((0, 0, -.42 * ln * u * u - .06 * u + .04))
+            for s in (-1, 1):
+                w = (.17 * (1 - u) + .06) * q.uniform(.7, 1.2); d = (side * s + out * .75 + Vector((0, 0, q.uniform(-.55, .15)))).normalized() * w; e = out * .013
+                o = len(vs); vs += [p - e, p + e, p + d]; fs.append((o, o + 1, o + 2))
+    M.add(vs, fs, "needle", 1)
+    return M
+def boulder(seed, sub=6):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub); o = bpy.context.object; me = o.data; off = Vector((seed * 7.1, 3, 1)); q = random.Random(seed)
+    cuts = [(Vector([q.gauss(0, 1) for _ in range(3)]).normalized(), q.uniform(.55, .85)) for _ in range(12)]
+    for v in me.vertices:
+        p = v.co.copy()
+        for n, d in cuts:
+            e = p.dot(n) - d
+            if e > 0: p -= n * e * .92
+        p *= 1 + .16 * noise.fractal(p * 1.5 + off, 1, 2, 5) ; p += p.normalized() * .035 * noise.fractal(p * 7 + off, .8, 2, 4); p.z *= .8; v.co = p
+    a = me.attributes.new("tone", 'FLOAT', 'POINT'); a.data.foreach_set("value", [1.] * len(me.vertices)); me.materials.append(MAT["rock"]); bpy.data.objects.remove(o); return me
+
+def lathe(M, prof, mat, folds=0, amp=0., n=48, c=(0, 0), tone=1., squash=.8):
+    vs = []
+    for k, (r, z) in enumerate(prof):
+        for i in range(n):
+            a = i * 2 * math.pi / n; f = 1 + amp * (1 - k / len(prof)) * math.sin(a * folds + .6 * math.sin(a * 3 + k * .3)) if folds else 1
+            vs.append((c[0] + math.cos(a) * r * f, c[1] + math.sin(a) * r * f * squash, z))
+    m = len(prof); M.add(vs, [(k*n+i, k*n+(i+1)%n, (k+1)*n+(i+1)%n, (k+1)*n+i) for k in range(m-1) for i in range(n)] + [tuple((m-1)*n+i for i in range(n))], mat, tone)
+def ball(M, c, r, mat, tone=1., sx=1, sy=1, sz=1, n=16):
+    vs, fs = [], []
+    for j in range(n // 2 + 1):
+        for i in range(n): t, a = math.pi * j / (n // 2), 2 * math.pi * i / n; vs.append((c[0] + r*sx*math.sin(t)*math.cos(a), c[1] + r*sy*math.sin(t)*math.sin(a), c[2] + r*sz*math.cos(t)))
+    for j in range(n // 2):
+        for i in range(n): fs.append((j*n+i, (j+1)*n+i, (j+1)*n+(i+1)%n, j*n+(i+1)%n))
+    M.add(vs, fs, mat, tone)
+
+# ---------- more buildings ----------
+for n_, a_ in dict(mana=("1c7fe0", 2.2), ember=("ff6a18", 3.0), doorway=("ff8a35", 1.1)).items(): MAT[n_] = glow(n_, *a_)
+MAT.update(red=material("red", "6e1712", .9, 0, 24, .5, .35, moss=False), log=material("log", "4a3524", .9, 0, 9, 1, .7, stretch=(1, 1, .2)),
+    straw=material("straw", "6b5530", .95, 0, 6, .2, .5), bone=material("bone", "b8a98a", .7, 0, 12, .4, .4, moss=False), hide=material("hide", "4a3626", .95, 0, 5, .8, .7),
+    orc=material("orc", "5d6b3c", .6, 0, 16, .5, .35, moss=False), goblin=material("goblin", "67812f", .6, 0, 18, .5, .35, moss=False), ogre=material("ogre", "8d7350", .65, 0, 9, .6, .4, moss=False),
+    tan=material("tan", "7d6340", .95, 0, 24, .5, .4, moss=False), hair=material("hair", "2a1a10", .9, 0, 30, .6, .5, moss=False), nugget=material("nugget", "e0a020", .32, 1, 9, .6, .3, moss=False))
+def well():
+    M = Model()
+    for r, z, n in ((.95, .07, 22), (.8, .2, 19), (.78, .35, 19)):
+        for k in range(n): a = (k + z * 3) * 2 * math.pi / n; box(M, (math.cos(a) * r, math.sin(a) * r, z), (.22, 2 * math.pi * r / n - .012, .145), "stone", rz(a), .012)
+    cyl(M, (0, 0, 0), (0, 0, .12), .85, .85, "stone", 24, .6); cyl(M, (0, 0, .12), (0, 0, .33), .68, .68, "mana", 24, 1)
+    for k in range(4):
+        a = k * math.pi / 2; c = Vector((math.cos(a) * .78, math.sin(a) * .78, .42)); z = 0
+        while z < .95: box(M, c + Vector((0, 0, z + .08)), (.19, .19, .155), "stone", rz(a), .012); z += .165
+        box(M, c + Vector((0, 0, 1.04)), (.27, .27, .09), "stone", rz(a), .008); cyl(M, c + Vector((0, 0, 1.08)), c + Vector((0, 0, 1.3)), .06, .005, "mana", 5)
+        timber(M, c + Vector((0, 0, .96)), Vector((0, 0, 1.75)), .06)
+    cyl(M, (0, 0, 1.0), (0, 0, 1.5), .15, .01, "mana", 6); cyl(M, (0, 0, 1.0), (0, 0, .72), .15, .01, "mana", 6)
+    M.lights.append(((0, 0, .62), "mana", 12)); M.lights.append(((.2, -.2, 1.2), "mana", 6)); return M
+def refinery():
+    M = Model(); a, b = .8, .75; o = .35
+    wall(M, (-a - o, -b + .3), (a - o, -b + .3), 0, 1.0, [(.25, .47, .45, .75)]); wall(M, (a - o, -b + .3), (a - o, b + .3), 0, 1.0); wall(M, (a - o, b + .3), (-a - o, b + .3), 0, 1.0); wall(M, (-a - o, b + .3), (-a - o, -b + .3), 0, 1.0)
+    window(M, (-a - o + .36, -b + .27, .6), 0); door(M, (.0 - o + .35, -b + .26, 0), 0, .46, .72); gable(M, -a - o, a - o, -b + .3, b + .3, 1.0, .85)
+    c = (.95, .35); rtower(M, c, .46, 0, 2.7, .38, True, ())   # furnace
+    for an in (-1.1, -.25): box(M, (c[0] + math.cos(an) * .5, c[1] + math.sin(an) * .5, .26), (.12, .24, .36), "ember", rz(an), tone=1); M.lights.append(((c[0] + math.cos(an) * .8, c[1] + math.sin(an) * .8, .35), "fire", 6))
+    cyl(M, (*c, 2.6), (*c, 2.74), .2, .2, "ember", 12)
+    for x, y, n in ((.95, -.85, 34), (-.9, -1.05, 22)):   # ore heaps
+        for _ in range(n): d = R.random() * .32; t = R.random() * 6.3; ball(M, (x + math.cos(t) * d, y + math.sin(t) * d, (.32 - d) * .7), R.uniform(.045, .1), R.choice(("nugget", "nugget", "rock")), R.uniform(.7, 1.2), 1, 1, .8, 6)
+    for i in range(3): cyl(M, (.1 + i * .27, -1.05 + (i % 2) * .1, 0), (.1 + i * .27, -1.05 + (i % 2) * .1, .3), .12, .12, "log", 12, .9)
+    return M
+def logs(M, pts, h, r=.075, spike=.18):
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / (r * 1.95)))
+        for i in range(n): t = i / n; x, y = x0 + (x1 - x0) * t + R.uniform(-.01, .01), y0 + (y1 - y0) * t + R.uniform(-.01, .01); k = h * R.uniform(.92, 1.08); q = r * R.uniform(.85, 1.1); tn = R.uniform(.6, 1.3); cyl(M, (x, y, 0), (x + R.uniform(-.02, .02), y, k), q, q * .9, "log", 8, tn); cyl(M, (x, y, k), (x, y, k + spike), q * .9, .005, "log", 8, tn * 1.3)
+def tusk(M, p, d, ln=.8, r=.07):
+    p = Vector(p); d = Vector(d).normalized()
+    for i in range(6): q = p + d * ln / 6; cyl(M, p, q, r * (1 - i / 6), r * (1 - (i + 1) / 6) + .003, "bone", 8, 1); p = q; d = (d + Vector((0, 0, .22)) - Vector((d.x, d.y, 0)) * .18).normalized()
+def skull(M, p, r=.09): p = Vector(p); ball(M, p, r, "bone", 1, 1, 1, .95); box(M, p + Vector((0, -r * .55, -r * .75)), (r * 1.1, r, r * .7), "bone", tone=.9); [ball(M, p + Vector((s * r * .4, -r * .85, -.005)), r * .27, "dark", 1, 1, 1, 1, 8) for s in (-1, 1)]
+def thatch(M, c, r, z, h, n=9000):
+    vs, fs = [], []; cyl(M, (*c, z), (*c, z + h), r * .96, .02, "straw", 24, .5)
+    for i in range(n):
+        u = 1 - math.sqrt(R.random()); a = R.random() * 6.283; rr = r * (1 - u) + .015; ln = R.uniform(.14, .3); w = .009; out = Vector((math.cos(a), math.sin(a), 0)); sd = Vector((-out.y, out.x, 0)); p = Vector((*c, z + h * u)) + out * rr
+        dn = (out * r - Vector((0, 0, h))).normalized() * ln + sd * R.uniform(-.05, .05) + out * R.uniform(0, .05); k = len(vs); vs += [p - sd * w, p + sd * w, p + dn + sd * w * .5, p + dn - sd * w * .5]; fs.append((k, k + 1, k + 2, k + 3))
+        if i % 6 == 0: M.add(vs, fs, "straw", R.uniform(.45, 1.5)); vs, fs = [], []
+def hut():
+    M = Model(); n = 26; r = .72
+    for i in range(n):
+        a = i * 2 * math.pi / n
+        if abs((a - 5.0 + math.pi) % (2 * math.pi) - math.pi) < .28: continue
+        cyl(M, (math.cos(a) * r, math.sin(a) * r, 0), (math.cos(a) * r, math.sin(a) * r, .72), .088, .082, "log", 8, R.uniform(.6, 1.3))
+    d = Vector((math.cos(5.0), math.sin(5.0), 0)); cyl(M, (0, 0, 0), (0, 0, .7), .66, .66, "dark", 20); box(M, d * .66 + Vector((0, 0, .3)), (.05, .36, .6), "doorway", rz(5.0), tone=.3)
+    thatch(M, (0, 0), 1.0, .62, 1.05); 
+    for i in range(5): a = i * 1.26; cyl(M, (0, 0, 1.5), (math.cos(a) * .16, math.sin(a) * .16, 1.95 + R.uniform(-.08, .08)), .022, .014, "log", 6)
+    skull(M, d * 1.0 + Vector((0, 0, .78)), .1)
+    for s in (-1, 1): p = d * 1.0 + rz(5.0) @ Vector((0, s * .4, 0)); cyl(M, p, p + Vector((0, 0, .5)), .028, .024, "log", 6); torch(M, (p.x, p.y, .42))
+    banner(M, (.72, -.62, 1.12), .8, .24, .55, "red"); cyl(M, (.75, -.65, 0), (.72, -.62, 1.2), .02, .02, "log", 6); return M
+def stronghold():
+    M = Model(); a, b = 1.05, .75
+    logs(M, [(-a, -b), (-.28, -b)], 1.0, .085, .02); logs(M, [(.28, -b), (a, -b), (a, b), (-a, b), (-a, -b)], 1.0, .085, .02)
+    box(M, (0, 0, .5), (2 * a - .05, 2 * b - .05, 1.0), "dark", tone=1); box(M, (0, -b - .0, .4), (.5, .06, .8), "doorway", tone=.3)
+    gable(M, -a, a, -b, b, 1.0, 1.35, .2, "hide")
+    for x in (-a - .16, a + .16): 
+        for s in (-1, 1): timber(M, (x, s * (b + .22), .9), (x, -s * .22, 2.72), .1)
+        skull(M, (x + .05, -.05, 2.15), .13)
+    logs(M, [(a + .02, -b), (a + .02, b)], 1.45, .08, .15)
+    for s in (-1, 1): tusk(M, (s * .42, -b - .2, 0), (s * .55, -.35, 1), 1.15, .085); torch(M, (s * .4, -b - .32, .5)); cyl(M, (s * .4, -b - .32, 0), (s * .4, -b - .32, .55), .03, .025, "log", 6)
+    skull(M, (0, -b - .28, 1.0), .16); banner(M, (-.72, -b - .16, .98), 0, .26, .68, "red"); banner(M, (.72, -b - .16, .98), 0, .26, .68, "red")
+    logs(M, [(-1.42, -.3), (-1.42, 1.38), (1.42, 1.38), (1.42, .2)], .7, .07); logs(M, [(1.42, -.7), (1.42, -1.38), (.75, -1.38)], .55, .07); logs(M, [(-.8, -1.38), (-1.42, -1.38), (-1.42, -.9)], .55, .07)
+    M.lights.append(((0, -b - .3, .4), "fire", 5)); return M
+def gold(n, seed):
+    M = Model(); q = random.Random(seed)
+    for i in range(n):
+        d = .42 * math.sqrt(q.random()); t = q.random() * 6.3; r = q.uniform(.05, .13); p = Vector((math.cos(t) * d, math.sin(t) * d, r * .45 + (.42 - d) * .22 * (n > 14)))
+        kind = "rock" if q.random() < .3 else "nugget"; k = q.randint(4, 6); up = Vector((q.uniform(-.7, .7), q.uniform(-.7, .7), 1)).normalized()
+        cyl(M, p - up * r * .5, p + up * r * .5, r, r * .75, kind, k, q.uniform(.6, 1.2)); cyl(M, p + up * r * .5, p + up * r * 1.15, r * .75, r * .15, kind, k, q.uniform(.7, 1.3))
+    return M
+
+# ---------- people and monsters ----------
+# Frames: 0 stand, 1-6 walk, 7-10 attack (wind up, raise, strike, recover). Figures face -y, about .85 tall.
+FRAMES = 11
+def pose(f):
+    w = (f - 1) * math.pi / 3 if 1 <= f <= 6 else None; at = f - 7 if f >= 7 else None
+    feet = {}
+    for s in (-1, 1):
+        if w is not None: feet[s] = (-s * math.sin(w) * .125, max(0, s * math.cos(w)) * .055)
+        elif at is not None: feet[s] = (s * .06 * (1 + .6 * (at >= 2)), 0)
+        else: feet[s] = (s * .035, 0)
+    return dict(w=w, at=at, feet=feet, sw=math.sin(w) if w is not None else 0, bob=-.014 * abs(math.sin(w)) if w is not None else 0, lean=[.02, -.05, .24, .16][at] if at is not None else (.04 if w is not None else 0))
+def bend(a, b, ln, d):
+    a, b = Vector(a), Vector(b); h = math.sqrt(max(0, (ln / 2) ** 2 - ((b - a).length / 2) ** 2)); return (a + b) / 2 + Vector(d).normalized() * h
+def leg(M, s, P, hip, r, up, low, boot, wide=.062):
+    fy, fz = P["feet"][s]; foot = Vector((s * wide * 1.05, fy, .06 + fz)); h = Vector((s * wide * .85, 0, hip)); k = bend(h, foot, (hip - .05) * 1.03, (0, -1, 0))
+    cyl(M, h, k, r * 1.25, r, up, 10, .9); ball(M, k, r * 1.02, low, .9, 1, 1, 1.1, 10); cyl(M, k, foot, r * .98, r * .72, low, 10, .8); ball(M, foot + Vector((0, -.035, -.025)), r * 1.15, boot, .9, .9, 1.75, .75, 10)
+def arm(M, s, sh, hand, r, up, low, skin, ln=.33):
+    e = bend(sh, hand, ln, (s * .8, .7, -.7)); cyl(M, sh, e, r * 1.1, r * .95, up, 9, .85); ball(M, e, r * .95, up, .85, n=8); cyl(M, e, hand, r * .95, r * .75, low, 9, .9); ball(M, hand, r * .95, skin, 1, n=8)
+def finish(M, P, z0=.4):
+    M.v = [(x, y - P["lean"] * max(0, z - z0), z + P["bob"] * min(1, z / z0)) for x, y, z in M.v]
+    for k, p in M.marks.items(): M.marks[k] = Vector((p[0], p[1] - P["lean"] * max(0, p[2] - z0), p[2] + P["bob"]))
+    return M
+def swing(P, big=False):
+    """Hand position and weapon direction for a one or two handed swing."""
+    if P["at"] is None: h, d = ((.18, -.14 + .05 * P["sw"], .45), (.12, -.35, .55)) if not big else ((.14, -.2, .42 + .015 * P["sw"]), (-.42, -.18, .8))
+    else: h, d = [((.23, -.02, .6), (.15, .1, .9)), ((.17, .03, .76), (.0, .75, .65)), ((.09, -.27, .54), (-.12, -.95, -.12)), ((.0, -.25, .38), (-.55, -.65, -.42))][P["at"]]
+    return Vector(h), Vector(d).normalized()
+def blade(M, h, d, ln=.42, w=.03, mat="iron"):
+    m = d.to_track_quat('Z', 'Y').to_matrix(); box(M, h + d * (ln / 2 + .04), (w, .008, ln), mat, m, tone=1.5); box(M, h + d * .04, (.11, .024, .018), "gold", m, tone=.8); cyl(M, h - d * .06, h + d * .04, .011, .011, "leather", 6)
+
+def staff_pose(P, thrust):
+    at = P["at"]; sw = P["sw"]
+    if at is None: return Vector((-.2, -.18 - .05 * sw, 0 if P["w"] is None else .03)), Vector((-.215, -.2 - .02 * sw, .92))
+    return [(Vector((-.21, -.2, .05)), Vector((-.2, -.02, .95))), (Vector((-.2, -.22, .18)), Vector((-.2, .06, 1.08))), (Vector((-.18, .02, .36)), Vector((-.1, -.6, .42 if thrust else .86))), (Vector((-.2, -.08, .16)), Vector((-.16, -.4, .93)))][at]
+def warlock(f):
+    M, P = Model(), pose(f); sw = P["sw"]
+    prof = [(.2, 0), (.18, .05), (.15, .2), (.118, .36), (.095, .46), (.115, .55), (.118, .61), (.075, .67), (.04, .69)]; o = len(M.v)
+    for s in (-1, 1): fy, fz = P["feet"][s]; ball(M, (s * .06, fy * 1.25 - .06, .03 + fz * .5), .045, "leather", .8, .9, 1.7, .7, 10)
+    n0 = len(M.v); lathe(M, prof, "cloth", 11, .16)
+    for i in range(n0, len(M.v)):   # the hem follows the feet
+        x, y, z = M.v[i]; k = max(0, 1 - z / .42); s = 1 if x > 0 else -1; g = min(1, abs(x) / .1) * s; M.v[i] = (x, y - g * sw * .075 * k * (1 if y < 0 else -.4) + .035 * k * (P["w"] is not None), z)
+    lathe(M, [(.104, .44), (.106, .48)], "leather"); lathe(M, [(.155, .52), (.14, .62), (.055, .7)], "cloth", 7, .1, tone=.65)
+    ball(M, (0, .01, .74), .074, "cloth", .8, 1, 1.1, 1.25); ball(M, (0, .065, .79), .045, "cloth", .8, .8, 1.5, .9); ball(M, (0, -.038, .73), .055, "dark", 1, .82, .9, 1.1)
+    for s in (-1, 1): ball(M, (s * .018, -.086, .738), .005, "eld")
+    a, b = staff_pose(P, False); g = a.lerp(b, .52 if P["at"] != 2 else .3); other = Vector((.19, -.16 + .05 * sw, .44)) if P["at"] is None else [Vector((.17, -.2, .5)), Vector((.16, -.2, .62)), Vector((.14, -.36, .62)), Vector((.17, -.24, .5))][P["at"]]
+    for s, h in ((-1, g), (1, other)): cyl(M, (s * .1, 0, .6), Vector((s * .1, 0, .6)).lerp(h, .93), .05, .07, "cloth", 10, .85); ball(M, h, .028, "skin", n=8)
+    d = (b - a).normalized(); cyl(M, a, b, .014, .018, "wood", 7); m = d.to_track_quat('Z', 'Y')
+    for k in range(3): cyl(M, b - d * .02, b + d * .09 + m @ Vector((.055 * math.cos(k * 2.1), .055 * math.sin(k * 2.1), 0)), .012, .004, "wood", 5)
+    c = b + d * .065; cyl(M, c - d * .05, c + d * .005, .008, .036, "eld", 7); cyl(M, c + d * .005, c + d * .07, .036, .004, "eld", 7); M.marks["tip"] = c; return finish(M, P)
+def fighter(f):
+    M, P = Model(), pose(f)
+    for s in (-1, 1):
+        leg(M, s, P, .4, .043, "leather", "iron", "leather")
+        for k in range(3): ball(M, (s * (.125 + k * .012), 0, .645 - k * .03), .055 - k * .004, "iron", 1.1 - k * .15, 1, 1.1, .62, 12)
+    lathe(M, [(.115, .39), (.1, .46), (.118, .56), (.112, .63), (.045, .67)], "iron", tone=.8, squash=.68)
+    lathe(M, [(.15, .24), (.125, .34), (.106, .44), (.122, .56), (.108, .635)], "blue", 8, .13, squash=.8); lathe(M, [(.112, .425), (.112, .46)], "leather", squash=.82)
+    vs = []; n = 9; back = .1 + .1 * (P["w"] is not None)
+    for j in range(n + 1):
+        for i in range(9): u = i / 8 - .5; t = j / n; vs.append((u * (.2 + .16 * t), .085 + back * t + .02 * math.sin(i * 2.1 + (P["w"] or 0)) * t - .25 * u * u, .64 - .5 * t))
+    M.add(vs, [(j*9+i, j*9+i+1, j*9+i+10, j*9+i+9) for j in range(n) for i in range(8)], "blue", .6)
+    lathe(M, [(.048, .67), (.058, .7), (.06, .76), (.052, .805), (.028, .835), (.004, .85)], "iron", squash=1.1); box(M, (0, -.062, .755), (.075, .02, .014), "dark", tone=1); box(M, (0, -.066, .735), (.014, .02, .07), "iron", tone=1.3)
+    h, d = swing(P); arm(M, 1, (.135, 0, .62), h, .034, "leather", "iron", "leather"); blade(M, h, d)
+    sh = Vector((-.165, -.1 - .03 * P["sw"], .46 + (.05 if P["at"] is not None else 0))); arm(M, -1, (-.135, 0, .62), sh, .034, "leather", "iron", "leather")
+    vs = []; pts = [(-.12, .16), (0, .185), (.12, .16), (.125, .02), (.075, -.13), (0, -.23), (-.075, -.13), (-.125, .02)]; q = rz(-.35); c = sh + Vector((-.02, -.06, .01))
+    for k, y in ((1, 0), (1, -.022), (.86, -.03)): vs += [c + q @ Vector((x * k, y + x * x * 1.6, z * k)) for x, z in pts]
+    f8 = lambda o: [(o+i, o+(i+1)%8, o+8+(i+1)%8, o+8+i) for i in range(8)]
+    M.add(vs, f8(0) + f8(8) + [tuple(range(8))], "iron", .9); M.add([Vector(v) + q @ Vector((0, -.002, 0)) for v in vs[16:]], [tuple(range(8))[::-1]], "blue", 1.1); ball(M, c + q @ Vector((0, -.035, .02)), .03, "iron", 1.2, 1, .7, 1, 10)
+    return finish(M, P)
+def commoner(f):
+    M, P = Model(), pose(f)
+    for s in (-1, 1): leg(M, s, P, .4, .037, "leather", "leather", "leather")
+    lathe(M, [(.135, .25), (.115, .34), (.095, .45), (.112, .56), (.105, .63), (.04, .67)], "tan", 9, .13, squash=.75); lathe(M, [(.1, .43), (.1, .455)], "leather", squash=.8)
+    ball(M, (0, -.005, .74), .056, "skin", 1, .95, 1, 1.2); ball(M, (0, .014, .76), .06, "hair", 1, 1, 1, 1.05); ball(M, (0, -.062, .733), .01, "skin", 1, n=8)
+    lathe(M, [(.12, .782), (.115, .79), (.05, .8), (.045, .85), (.01, .862)], "straw", squash=1)
+    a, b = staff_pose(P, True); b = b + (b - a).normalized() * -.03; g = a.lerp(b, .5 if P["at"] != 2 else .28); d = (b - a).normalized(); m = d.to_track_quat('Z', 'Y')
+    arm(M, -1, (-.12, 0, .61), g, .03, "tan", "tan", "skin"); o = Vector((.16, -.08 + .09 * P["sw"], .4)) if P["at"] is None else a.lerp(b, .62 if P["at"] == 2 else .75); arm(M, 1, (.12, 0, .61), o, .03, "tan", "tan", "skin")
+    cyl(M, a, b, .012, .012, "wood", 6)
+    for k in (-1, 0, 1): cyl(M, b, b + d * .04 + m @ Vector((k * .045, 0, 0)), .008, .007, "iron", 5); cyl(M, b + d * .04 + m @ Vector((k * .045, 0, 0)), b + d * .17 + m @ Vector((k * .045, 0, 0)), .007, .002, "iron", 5)
+    return finish(M, P)
+def goblin(f):
+    M, P = Model(), pose(f); P["lean"] += .22
+    for s in (-1, 1): leg(M, s, P, .33, .034, "goblin", "goblin", "leather", .075)
+    lathe(M, [(.14, .2), (.115, .3), (.1, .38), (.125, .48), (.115, .55), (.04, .6)], "leather", 7, .2, squash=.8); lathe(M, [(.11, .35), (.11, .38)], "iron", squash=.85, tone=.5)
+    ball(M, (0, -.03, .67), .088, "goblin", 1, 1.05, 1, .95); cyl(M, (0, -.1, .665), (0, -.19, .635), .024, .006, "goblin", 7, 1.1); box(M, (0, -.105, .622), (.09, .03, .012), "dark", tone=1)
+    for s in (-1, 1): cyl(M, (s * .07, -.02, .68), (s * .26, .04, .75), .036, .003, "goblin", 6, .9); ball(M, (s * .035, -.112, .69), .012, "window", n=6); ball(M, (s * .12, 0, .54), .05, "iron", .6, 1, 1, .7, 10)
+    h, d = swing(P); h.z -= .06; arm(M, 1, (.12, 0, .53), h, .028, "goblin", "goblin", "goblin", .36); blade(M, h, d, .32, .045); arm(M, -1, (-.12, 0, .53), (-.18, -.1 - .07 * P["sw"], .36), .028, "goblin", "goblin", "goblin", .34)
+    c = Vector((-.2, -.15 - .07 * P["sw"], .37)); cyl(M, c, c + Vector((-.01, -.022, 0)), .13, .125, "wood", 16, 1.3); cyl(M, c + Vector((-.01, -.022, 0)), c + Vector((-.012, -.045, 0)), .035, .02, "iron", 10); return finish(M, P, .3)
+def orc(f):
+    M, P = Model(), pose(f); P["lean"] += .08
+    for s in (-1, 1): leg(M, s, P, .4, .056, "hide", "orc", "leather", .078)
+    lathe(M, [(.15, .25), (.14, .34), (.13, .42), (.165, .53), (.17, .61), (.1, .68)], "orc", squash=.72); lathe(M, [(.165, .22), (.15, .34), (.138, .42)], "hide", 9, .15, squash=.78); lathe(M, [(.142, .41), (.142, .455)], "leather", squash=.78)
+    timber(M, (-.13, -.115, .62), (.11, -.115, .44), .03, .6)
+    ball(M, (0, -.045, .75), .072, "orc", 1, 1, 1.05, 1.1); ball(M, (0, -.085, .712), .05, "orc", 1, 1.15, .8, .7); box(M, (0, -.115, .77), (.085, .02, .014), "dark", tone=1)
+    for s in (-1, 1):
+        cyl(M, (s * .032, -.115, .705), (s * .038, -.135, .75), .011, .002, "bone", 6); cyl(M, (s * .06, -.02, .75), (s * .12, .02, .78), .022, .003, "orc", 5); ball(M, (s * .175, 0, .635), .085, "iron" if s > 0 else "hide", .7, 1, 1, .85, 12)
+        for k in range(3): cyl(M, (s * .19, (k - 1) * .05, .68), (s * .25, (k - 1) * .07, .75), .016, .002, "bone", 5)
+    ball(M, (0, .02, .8), .05, "hair", 1, .8, 1.3, .8); cyl(M, (0, .03, .84), (0, .13, .72), .025, .008, "hair", 6)
+    h, d = swing(P, True); o = h - d * .2; arm(M, 1, (.17, 0, .61), h, .045, "orc", "orc", "orc", .36); arm(M, -1, (-.17, 0, .61), o + Vector((-.03, 0, 0)), .045, "orc", "leather", "orc", .42)
+    cyl(M, h - d * .3, h + d * .42, .016, .016, "wood", 7); m = d.to_track_quat('Z', 'Y').to_matrix(); c = h + d * .34
+    for s in (-1, 1): M.add([c + m @ Vector(v) for v in ((0, s * .015, -.05), (0, s * .015, .05), (0, s * .15, .12), (0, s * .18, 0), (0, s * .15, -.12), (.018, s * .015, 0), (-.018, s * .015, 0))], [(5, 1, 2, 3), (5, 3, 4, 0), (6, 3, 2, 1), (6, 0, 4, 3)], "iron", 1.3)
+    return finish(M, P)
+def ogre(f):
+    M, P = Model(), pose(f); P["lean"] += .06
+    for s in (-1, 1): leg(M, s, P, .34, .072, "ogre", "ogre", "ogre", .1)
+    lathe(M, [(.17, .24), (.205, .34), (.21, .43), (.19, .54), (.175, .63), (.09, .7)], "ogre", squash=.88); lathe(M, [(.2, .16), (.215, .3), (.212, .36)], "hide", 8, .18, squash=.9); lathe(M, [(.218, .35), (.218, .39)], "leather", squash=.9); skull(M, (0, -.2, .36), .045)
+    ball(M, (0, -.05, .77), .078, "ogre", 1, 1, 1, 1.05); ball(M, (0, -.085, .735), .058, "ogre", .95, 1.15, .85, .65); box(M, (0, -.122, .79), (.1, .025, .018), "ogre", tone=.5); box(M, (0, -.128, .73), (.07, .02, .01), "dark", tone=1); ball(M, (0, -.128, .765), .017, "ogre", n=8)
+    for s in (-1, 1): ball(M, (s * .19, 0, .64), .082, "ogre", 1, 1, 1, .95, 12); ball(M, (s * .032, -.125, .783), .007, "window", n=6); cyl(M, (s * .035, -.13, .725), (s * .037, -.14, .755), .01, .002, "bone", 5); cyl(M, (s * .07, -.03, .77), (s * .115, -.01, .785), .02, .006, "ogre", 6)
+    cyl(M, (.19, -.13, .62), (-.15, -.17, .42), .018, .018, "leather", 6); ball(M, (-.19, .02, .67), .1, "hide", 1, 1, 1, .7, 14)
+    h, d = swing(P); h = Vector((h.x * 1.35, h.y * 1.15, h.z)); arm(M, 1, (.2, 0, .63), h, .058, "ogre", "ogre", "ogre", .4); arm(M, -1, (-.2, 0, .63), (-.27, -.1 - .1 * P["sw"], .38), .058, "ogre", "leather", "ogre", .38)
+    cyl(M, h - d * .1, h + d * .15, .024, .035, "log", 8); cyl(M, h + d * .15, h + d * .5, .035, .075, "log", 9); m = d.to_track_quat('Z', 'Y')
+    for k in range(8): c = h + d * (.28 + .06 * (k % 4)); e = m @ Vector((math.cos(k * 2.4), math.sin(k * 2.4), 0)); cyl(M, c + e * .04, c + e * .13, .015, .002, "iron", 5)
+    return finish(M, P)
+def wagon(f, full):
+    """f 0-3: a pony pulling a cart, one step of the walk."""
+    M = Model(); w = f * math.pi / 2; turn = f * math.pi / 12
+    box(M, (0, .28, .3), (.44, .72, .05), "wood", None, .004, .8)
+    for s in (-1, 1):
+        for k in range(3): box(M, (s * .23, .28, .36 + k * .075), (.03, .74, .068), "wood", None, .006)
+        for y in (.05, .5):
+            c = Vector((s * .29, y, .2))
+            for k in range(14): a = k * math.pi / 7 + turn; box(M, c + Vector((0, math.cos(a) * .18, math.sin(a) * .18)), (.035, .035, .085), "wood", Matrix.Rotation(a, 3, 'X'), .002, .7)
+            for k in range(6): a = k * math.pi / 3 + turn; cyl(M, c, c + Vector((0, math.cos(a) * .17, math.sin(a) * .17)), .012, .01, "wood", 5)
+            cyl(M, c - Vector((.03, 0, 0)), c + Vector((.03, 0, 0)), .035, .035, "iron", 8)
+        timber(M, (s * .12, -.06, .3), (s * .13, -.62, .36), .025)
+    for y in (-.08, .64): 
+        for k in range(3): box(M, (0, y, .36 + k * .075), (.45, .03, .068), "wood", None, .006)
+    for k in range(3): cyl(M, (.24, .0 + k * .28, .3), (.24, .0 + k * .28, .6), .016, .016, "iron", 5); cyl(M, (-.24, .0 + k * .28, .3), (-.24, .0 + k * .28, .6), .016, .016, "iron", 5)
+    if full:
+        q = random.Random(2)
+        for _ in range(60): x, y = q.uniform(-.18, .18), q.uniform(-.02, .58); ball(M, (x, y, .46 + .18 * (1 - (x / .2) ** 2) * (1 - ((y - .28) / .34) ** 2)), q.uniform(.035, .065), "nugget", q.uniform(.7, 1.3), 1, 1, .8, 6)
+    ball(M, (0, -.42, .43), .13, "leather", 1.7, .85, 1.75, 1); ball(M, (0, -.58, .44), .115, "leather", 1.7, .85, 1, 1.05)
+    cyl(M, (0, -.62, .47), (0, -.76, .66), .085, .055, "leather", 10, 1.7); ball(M, (0, -.8, .67), .058, "leather", 1.7, .85, 1.2, 1); cyl(M, (0, -.82, .67), (0, -.93, .585), .048, .034, "leather", 9, 1.6)
+    for s in (-1, 1): cyl(M, (s * .03, -.77, .71), (s * .04, -.77, .79), .02, .003, "leather", 5, 1.5)
+    for k in range(6): t = k / 5; ball(M, (0, -.585 - .16 * t, .56 + .17 * t), .034, "hair", 1, .5, 1, 1.2, 8)
+    cyl(M, (0, -.2, .5), (0, -.13, .25), .03, .012, "hair", 6); lathe(M, [(0, 0), (.001, .001)], "hair", n=3)
+    for i, (s, y) in enumerate(((-1, -.6), (1, -.6), (1, -.26), (-1, -.26))):
+        ph = w + (0 if i % 2 else math.pi); fy = y + .09 * math.sin(ph); fz = .03 + max(0, math.cos(ph)) * .04; h = Vector((s * .065, y, .38)); k = bend(h, (s * .065, fy, fz), .37, (0, -1 if y < -.4 else 1, 0)); cyl(M, h, k, .045, .028, "leather", 8, 1.6); cyl(M, k, (s * .065, fy, fz), .028, .022, "leather", 8, 1.4); cyl(M, (s * .065, fy, fz + .02), (s * .065, fy - .01, fz - .03), .028, .034, "dark", 8)
+    return M

@@ -15,14 +15,14 @@ const WAGON_LOAD := 400
 const BUILD_RADIUS := 4                # new buildings must be this close to your base
 
 const BUILDINGS := {
-	"hall": {"name": "Town Hall", "size": 3, "hp": 600, "cost": 0, "time": 1.0, "mana": 50, "needs": [], "height": 62.0, "color": Color("8d99ae")},
-	"well": {"name": "Mana Well", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "mana": 100, "needs": ["hall"], "height": 26.0, "color": Color("5f7fa8")},
-	"refinery": {"name": "Gold Refinery", "size": 3, "hp": 300, "cost": 1000, "time": 10.0, "mana": -30, "needs": ["well"], "height": 40.0, "color": Color("a58a56")},
-	"barracks": {"name": "Barracks", "size": 2, "hp": 300, "cost": 500, "time": 8.0, "mana": -20, "needs": ["well"], "height": 38.0, "color": Color("9c6644"), "teaches": "fighter"},
-	"shrine": {"name": "Pact Shrine", "size": 2, "hp": 250, "cost": 800, "time": 12.0, "mana": -40, "needs": ["barracks"], "height": 48.0, "color": Color("5a4080"), "teaches": "warlock"},
-	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "mana": -15, "needs": ["barracks"], "height": 58.0, "color": Color("8a8478"), "weapon": {"hit": 6, "dice": [2, 8], "mod": 3, "range": 7.5}},
-	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 500, "mana": 0, "height": 54.0, "color": Color("6b4a35")},
-	"hut": {"name": "War Hut", "size": 2, "hp": 220, "mana": 0, "height": 32.0, "color": Color("7a5a3c")},
+	"hall": {"name": "Town Hall", "size": 3, "hp": 600, "cost": 0, "time": 1.0, "mana": 50, "needs": [], "height": 100.0, "color": Color("8d99ae")},
+	"well": {"name": "Mana Well", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "mana": 100, "needs": ["hall"], "height": 52.0, "color": Color("5f7fa8")},
+	"refinery": {"name": "Gold Refinery", "size": 3, "hp": 300, "cost": 1000, "time": 10.0, "mana": -30, "needs": ["well"], "height": 95.0, "color": Color("a58a56")},
+	"barracks": {"name": "Barracks", "size": 2, "hp": 300, "cost": 500, "time": 8.0, "mana": -20, "needs": ["well"], "height": 62.0, "color": Color("9c6644"), "teaches": "fighter"},
+	"shrine": {"name": "Pact Shrine", "size": 2, "hp": 250, "cost": 800, "time": 12.0, "mana": -40, "needs": ["barracks"], "height": 62.0, "color": Color("5a4080"), "teaches": "warlock"},
+	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "mana": -15, "needs": ["barracks"], "height": 84.0, "color": Color("8a8478"), "weapon": {"hit": 6, "dice": [2, 8], "mod": 3, "range": 7.5}},
+	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 500, "mana": 0, "height": 104.0, "color": Color("6b4a35")},
+	"hut": {"name": "War Hut", "size": 2, "hp": 220, "mana": 0, "height": 66.0, "color": Color("7a5a3c")},
 }
 const BUILD_MENU := ["well", "refinery", "barracks", "shrine", "tower"]
 

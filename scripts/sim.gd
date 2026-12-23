@@ -5,14 +5,20 @@ const Data = preload("res://scripts/data.gd")
 const Unit = preload("res://scripts/unit.gd")
 const Building = preload("res://scripts/building.gd")
 
-const SIZE := 64
+const SIZE := 128
+const HOME := Vector2i(14, 108)     # your town hall
+const LAIR := Vector2i(110, 14)     # the warchief's hall
+const OUTPOST := Vector2i(44, 36)   # a goblin camp in the snow
+# Centres of each kind of land: x, y, 0 forest / 1 dead / 2 snow.
+const LANDS := [[18, 104, 0], [58, 100, 0], [92, 96, 0], [116, 118, 0], [108, 18, 1], [94, 48, 1], [120, 60, 1], [24, 30, 2], [54, 28, 2], [26, 58, 2]]
 const SIGHT := 7.5
 
 var rng := RandomNumberGenerator.new()
 var units: Array = []
 var buildings: Array = []
 var ore := {}        # Vector2i -> gold left
-var blocked := {}    # Vector2i -> "rock" / "water"
+var blocked := {}    # Vector2i -> "tree" / "rock" / "water"
+var borders := FastNoiseLite.new()
 var astar := AStarGrid2D.new()
 var buckets := {}
 
@@ -34,32 +40,62 @@ var ticks := 0
 
 func _init(seed_value: int = 7) -> void:
 	rng.seed = seed_value
+	borders.seed = 11
+	borders.frequency = 0.035
 	astar.region = Rect2i(0, 0, SIZE, SIZE)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()
 
 
 func new_game() -> void:
-	_blob(Vector2i(30, 34), 5, "water")
-	_blob(Vector2i(40, 20), 3, "rock")
-	_blob(Vector2i(20, 24), 3, "rock")
-	_blob(Vector2i(36, 50), 3, "rock")
-	_blob(Vector2i(54, 38), 3, "rock")
-	_ore_field(Vector2i(19, 45), 4)
-	_ore_field(Vector2i(8, 38), 3)
-	_ore_field(Vector2i(44, 42), 4)
-	_ore_field(Vector2i(22, 12), 4)
-	add_building("hall", Data.PLAYER, Vector2i(9, 51))
+	for lake in [[38, 90, 6], [66, 78, 7], [73, 73, 5], [29, 52, 5], [93, 60, 6], [100, 112, 6], [60, 17, 5], [118, 72, 4]]:
+		_blob(Vector2i(lake[0], lake[1]), lake[2], "water")
+	for field in [[24, 102, 4], [13, 94, 3], [52, 108, 4], [40, 70, 4], [84, 92, 4], [64, 56, 4], [50, 28, 4], [22, 28, 4], [104, 44, 4], [84, 20, 4], [114, 100, 4]]:
+		_ore_field(Vector2i(field[0], field[1]), field[2])
+	_grow_scenery()
+	add_building("hall", Data.PLAYER, HOME)
 	for i in 5:
-		add_unit("commoner", 0, Data.PLAYER, Vector2(13.5 + i % 3, 54.5 + floori(i / 3.0)))
-	add_building("stronghold", Data.ENEMY, Vector2i(52, 9))
-	add_building("hut", Data.ENEMY, Vector2i(47, 9))
-	add_building("hut", Data.ENEMY, Vector2i(53, 15))
-	for p in [Vector2(46, 13), Vector2(47, 14), Vector2(48, 15), Vector2(49, 16), Vector2(51, 18)]:
-		_spawn_guard("goblin", p)
-	for p in [Vector2(49, 13), Vector2(51, 14), Vector2(50, 15)]:
-		_spawn_guard("orc", p)
-	_spawn_guard("ogre", Vector2(50.5, 12.5))
+		add_unit("commoner", 0, Data.PLAYER, Vector2(HOME) + Vector2(4.5 + i % 3, 3.5 + floori(i / 3.0)))
+	add_building("stronghold", Data.ENEMY, LAIR)
+	add_building("hut", Data.ENEMY, LAIR + Vector2i(-5, 0))
+	add_building("hut", Data.ENEMY, LAIR + Vector2i(1, 6))
+	for p in [Vector2(-6, 4), Vector2(-5, 5), Vector2(-4, 6), Vector2(-3, 7), Vector2(-1, 9)]:
+		_spawn_guard("goblin", Vector2(LAIR) + p)
+	for p in [Vector2(-3, 4), Vector2(-1, 5), Vector2(-2, 6)]:
+		_spawn_guard("orc", Vector2(LAIR) + p)
+	_spawn_guard("ogre", Vector2(LAIR) + Vector2(-1.5, 3.5))
+	add_building("hut", Data.ENEMY, OUTPOST)
+	for p in [Vector2(-1, 3), Vector2(1, 3), Vector2(3, 2)]:
+		_spawn_guard("goblin", Vector2(OUTPOST) + p)
+	_spawn_guard("orc", Vector2(OUTPOST) + Vector2(3, 0))
+
+
+## How dead (x) and how snowy (y) the land is here, 0 to 1. Neither means forest.
+func land(p: Vector2) -> Vector2:
+	var near := [INF, INF, INF]
+	for s in LANDS:
+		near[s[2]] = minf(near[s[2]], p.distance_to(Vector2(s[0], s[1])))
+	var wobble := borders.get_noise_2dv(p) * 14.0
+	return Vector2(smoothstep(3.0, -3.0, near[1] - minf(near[0], near[2]) + wobble),
+		smoothstep(3.0, -3.0, near[2] - minf(near[0], near[1]) + wobble))
+
+
+## Groves and boulder fields, thin enough to see through but not to walk straight through.
+func _grow_scenery() -> void:
+	for i in 380:
+		var at := Vector2i(rng.randi_range(1, SIZE - 2), rng.randi_range(1, SIZE - 2))
+		var grove := i < 90
+		var clear := 13.0 if grove else 9.0
+		if Vector2(at - HOME).length() < clear or Vector2(at - LAIR).length() < clear or Vector2(at - OUTPOST).length() < clear:
+			continue
+		var r := rng.randi_range(2, 4) if grove else 0
+		var type := "rock" if rng.randf() < 0.25 else "tree"
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var c := at + Vector2i(x, y)
+				if Vector2(x, y).length() <= r and rng.randf() < 0.62 and is_free(c) and not ore.has(c):
+					blocked[c] = type
+					astar.set_point_solid(c, true)
 
 
 func _blob(center: Vector2i, r: int, type: String) -> void:
@@ -469,7 +505,7 @@ func _tick_building(b, dt: float, rate: float) -> void:
 		if b.spawn_timer <= 0.0:
 			b.spawn_timer = 25.0
 			var guards := units.filter(func(u): return u.guard).size()
-			if guards < 12:
+			if guards < 18:
 				_spawn_guard("orc" if rng.randf() < 0.35 else "goblin", beside(b, b.pos + Vector2(-2, 3)))
 
 
@@ -521,7 +557,7 @@ func _tick_raids() -> void:
 		return
 	wave += 1
 	say("Raiders are coming! (wave %d)" % wave)
-	var goal := Vector2(11, 53)
+	var goal := Vector2(HOME)
 	for b in buildings:
 		if b.team == Data.PLAYER:
 			goal = b.pos
@@ -554,6 +590,11 @@ func _tick_unit(u, dt: float) -> void:
 			u.order = "idle"
 		elif u.order == "amove":
 			_set_path(u, u.dest)
+
+	# Finish the swing or spell before stepping off, unless told to move.
+	if u.order != "move" and u.order != "train" and time - u.struck < 0.45:
+		_separate(u, dt)
+		return
 
 	if u.order == "train":
 		var b = u.goal_building
@@ -601,6 +642,7 @@ func _fight(u, dt: float) -> void:
 
 ## One round of attacks. Each swing or beam rolls separately and may pick a new target.
 func _attack(u) -> void:
+	u.struck = time
 	var style := "melee"
 	if u.kind == "warlock":
 		style = "eldritch"
@@ -626,6 +668,7 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0) -> 
 	var hit: bool = d20 == 20 or (d20 != 1 and d20 + weapon.hit >= t.ac())
 	var offset := Vector2.ZERO if hit else Vector2(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.7))
 	effects.append({"type": style, "from": attacker.pos, "to": t.pos + offset, "tower": attacker.is_building,
+		"facing": Vector2.ZERO if attacker.is_building else attacker.facing,
 		"t": -0.12 * index, "dur": 0.3})
 	if not hit:
 		return

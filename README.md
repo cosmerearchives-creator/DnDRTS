@@ -10,7 +10,9 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 2. Build a Barracks (fighters), then a Pact Shrine (warlocks).
 3. Recruit commoners, select them and click a school to train them.
 4. Upgrade schools to raise the level cap: 3, then 6, then 10. Units can go back for more training.
-5. Destroy all three buildings in the enemy camp. Raids start after about 3.5 minutes.
+5. Destroy the warchief's camp in the dead lands and the goblin outpost in the snow. Raids start after about 3.5 minutes.
+
+The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
 
 ## Touch controls
 
@@ -35,7 +37,7 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/data.gd`: all costs, stats and balance numbers
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
-- `art/atlas.png`: every sprite, drawn by `tools/atlas.html`; run `python tools/make_atlas.py` after changing it (Windows, uses Edge)
+- `art/`: every picture, rendered from 3D models. `tools/models.py` builds the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
 - `scripts/glow.gd`: torchlight and magic light
 - `scripts/main.gd`: input and camera
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)

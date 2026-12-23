@@ -1,16 +1,20 @@
 extends Node2D
-## Draws everything that changes. Sprites come from art/atlas.png; see tools/make_atlas.py.
+## Draws everything that changes. Sprites come from art/atlas.png; see tools/render.py.
 
 const Data = preload("res://scripts/data.gd")
 const Art = preload("res://scripts/art.gd")
 const Glow = preload("res://scripts/glow.gd")
 const HALF := Vector2(32, 16)
 const TEAM := [Color("4a86ff"), Color("ff4a3d")]
-const TALL := {"goblin": 29.0, "ogre": 54.0, "wagon": 34.0, "orc": 41.0, "commoner": 42.0}
+const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0}
+const FRAMES := 11  # stand, six of walking, four of attacking
 
 var main
 var pings: Array = []
-var decor: Array = []  # rocks and trees: they stand still, but units can walk behind them
+var decor := {}        # rocks and trees by 8x8 block of cells; units can walk behind them
+var near_decor: Array = []  # the ones around the camera, back to front
+var near_area := Rect2i()
+var snowy := {}        # building id -> true if its roof is white
 var glow
 var bars: Array = []
 var levels: Array = []
@@ -21,9 +25,16 @@ var font: Font = ThemeDB.fallback_font
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for c in main.sim.blocked:
-		if main.sim.blocked[c] == "rock":
+		var type: String = main.sim.blocked[c]
+		if type != "water":
 			var h: int = absi(hash(c))
-			decor.append({"pos": Vector2(c) + Vector2(0.5, 0.5), "name": ("tree%d" if h % 5 < 2 else "rock%d") % (floori(h / 8.0) % 2), "is_decor": true})
+			var land: Vector2 = main.sim.land(Vector2(c))
+			var place := "snow" if land.y > 0.5 else ("dead" if land.x > 0.5 else "forest")
+			var at := Vector2(c) + Vector2(0.3 + (h % 41) / 100.0, 0.3 + (floori(h / 41.0) % 41) / 100.0)
+			var block := Vector2i((at / 8.0).floor())
+			if not decor.has(block):
+				decor[block] = []
+			decor[block].append({"pos": at, "name": "%s_%s%d" % [place, type, floori(h / 2000.0) % (4 if type == "tree" else 3)]})
 	glow = Glow.new()
 	glow.view = self
 	add_child(glow)
@@ -67,6 +78,40 @@ func pick(p: Vector2):
 	return best
 
 
+## Which of the eight pictures faces this way on the map.
+static func direction(facing: Vector2) -> int:
+	return posmod(roundi(facing.angle() / (PI / 4.0)), 8)
+
+
+## The animation frame a person or monster should show now.
+func frame(u) -> int:
+	var since: float = main.sim.time - u.struck
+	if since < 0.45:
+		return 9
+	if u.path_i < u.path.size():
+		return 1 + int(main.sim.time * 13.0 + u.id * 1.7) % 6
+	if since < 0.7:
+		return 10
+	if u.target != null and u.cooldown < 0.32:
+		return 7 if u.cooldown > 0.14 else 8
+	return 0
+
+
+func _find_decor(screen: Rect2) -> void:
+	var area := Rect2i(Vector2i((screen.position / 200.0).floor()), Vector2i((screen.size / 200.0).ceil()) + Vector2i.ONE)
+	if area == near_area:
+		return
+	near_area = area
+	near_decor.clear()
+	var box := Rect2(Vector2(area.position) * 200.0, Vector2(area.size) * 200.0)
+	for block in decor:
+		if box.grow(260).has_point(to_screen(Vector2(block) * 8.0 + Vector2(4, 4))):
+			for d in decor[block]:
+				if box.has_point(to_screen(d.pos)):
+					near_decor.append(d)
+	near_decor.sort_custom(func(a, b): return a.pos.x + a.pos.y < b.pos.x + b.pos.y)
+
+
 func _process(delta: float) -> void:
 	for p in pings:
 		p.t += delta
@@ -76,7 +121,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var sim = main.sim
 	var inv := get_viewport().get_canvas_transform().affine_inverse()
-	var screen := (inv * Rect2(Vector2.ZERO, get_viewport_rect().size)).grow(120)
+	var screen := (inv * Rect2(Vector2.ZERO, get_viewport_rect().size)).grow(150)
 	for c in sim.ore:
 		_ore(c, sim.ore[c], screen)
 	for u in sim.units:
@@ -94,7 +139,7 @@ func _draw() -> void:
 		var at: Vector2i = main.placing_cell()
 		var ok: bool = sim.can_place(sim.build.kind, at)
 		_footprint(at, Data.BUILDINGS[sim.build.kind].size, Color(0.2, 1, 0.3, 0.5) if ok else Color(1, 0.2, 0.2, 0.5))
-	var things: Array = decor.filter(func(d): return screen.has_point(to_screen(d.pos)))
+	var things: Array = []
 	for b in sim.buildings:
 		if screen.has_point(to_screen(b.pos)):
 			things.append(b)
@@ -103,13 +148,18 @@ func _draw() -> void:
 			things.append(u)
 	things.sort_custom(func(a, b): return a.pos.x + a.pos.y < b.pos.x + b.pos.y)
 	shown = things
+	_find_decor(screen)
+	var next := 0
 	for t in things:
-		if t is Dictionary:
-			_sprite(t.name, to_screen(t.pos))
-		elif t.is_building:
+		while next < near_decor.size() and near_decor[next].pos.x + near_decor[next].pos.y < t.pos.x + t.pos.y:
+			_sprite(near_decor[next].name, to_screen(near_decor[next].pos))
+			next += 1
+		if t.is_building:
 			_building(t)
 		else:
 			_unit(t)
+	for i in range(next, near_decor.size()):
+		_sprite(near_decor[i].name, to_screen(near_decor[i].pos))
 	# Bars and then numbers go last, together, so the sprites draw as one batch.
 	for b in bars:
 		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5 + 1, 1), Vector2(b[1] + 2, 5)), Color(0, 0, 0, 0.75))
@@ -151,22 +201,32 @@ func _ore(c: Vector2i, amount: int, screen: Rect2) -> void:
 	var p := to_screen(Vector2(c) + Vector2(0.5, 0.5))
 	if not screen.has_point(p):
 		return
-	_sprite("gold%d" % clampi(floori(amount / 160.0), 0, 2), p)
+	# Mix the pictures, mirror some and nudge them all, so a field does not look stamped.
+	var h: int = absi(hash(c))
+	var size := clampi(floori(amount / 270.0), 0, 2)
+	var a: Array = Art.SPRITES["gold%d" % (size if h % 3 > 0 else maxi(size - 1, 0))]
+	var flip := -1.0 if h % 2 == 0 else 1.0
+	p += Vector2(floori(h / 8.0) % 15 - 7, floori(h / 128.0) % 9 - 4)
+	var grow: float = a[2] * (0.8 + (floori(h / 2048.0) % 5) * 0.08)
+	draw_texture_rect_region(Art.ATLAS, Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
 
 
 ## Draws an atlas sprite with its anchor at p, in the current transform.
 func _sprite(sprite: String, p: Vector2) -> void:
-	var a: Array = Art.SPRITES[sprite]
-	draw_texture_rect_region(Art.ATLAS, Rect2(p - a[1] * Art.SCALE, a[0].size * Art.SCALE), a[0])
+	_draw_art(Art.SPRITES[sprite], p)
 
 
-## Soft shadow plus a faint team colour, so both sides are easy to tell apart in the dark.
+func _draw_art(a: Array, p: Vector2) -> void:
+	draw_texture_rect_region(Art.ATLAS, Rect2(p - a[1] * a[2], a[0].size * a[2]), a[0])
+
+
+## A little contact shadow plus a faint team colour, so both sides are easy to tell apart in the dark.
 func _shadow(u) -> void:
 	var p := to_screen(u.pos)
 	var w: float = 30.0 if u.radius() < 0.4 else 54.0
 	var region: Rect2 = Art.SPRITES.glow[0]
 	draw_texture_rect_region(Art.ATLAS, Rect2(p - Vector2(w, w * 0.5) * 0.75, Vector2(w, w * 0.5) * 1.5), region, Color(TEAM[u.team], 0.55))
-	draw_texture_rect_region(Art.ATLAS, Rect2(p - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), region, Color(0, 0, 0, 0.8))
+	draw_texture_rect_region(Art.ATLAS, Rect2(p - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), region, Color(0, 0, 0, 0.45))
 
 
 func _bar(at: Vector2, w: float, frac: float, col: Color) -> void:
@@ -182,7 +242,9 @@ func _building(b) -> void:
 	var c := Vector2(b.cell)
 	var h: float = b.def.height
 	var mid := to_screen(b.pos)
-	_sprite(b.kind, mid)
+	if not snowy.has(b.id):
+		snowy[b.id] = main.sim.land(b.pos).y > 0.5
+	_sprite(b.kind + "_snow" if snowy[b.id] else b.kind, mid)
 	var top := mid - Vector2(0, h + 24)
 	var frac: float = float(b.hp) / b.max_hp
 	if b in main.selected or frac < 1.0:
@@ -201,15 +263,13 @@ func _building(b) -> void:
 
 func _unit(u) -> void:
 	var p := to_screen(u.pos)
-	var side := 1.0 if to_screen(u.facing).x >= 0.0 else -1.0
-	var moving: bool = u.path_i < u.path.size()
-	var bob := absf(sin(main.sim.time * 9.0 + u.id)) * 2.0 if moving else 0.0
-	# Walking rocks from foot to foot.
-	var lean := sin(main.sim.time * 9.0 + u.id) * 0.07 if moving and u.kind != "wagon" else 0.0
-	draw_set_transform(p - Vector2(0, bob), lean, Vector2(side, 1))
-	_sprite("wagon_full" if u.kind == "wagon" and u.cargo > 0 else u.kind, Vector2.ZERO)
-	draw_set_transform(Vector2.ZERO)
-	var top := p - Vector2(0, TALL.get(u.kind, 40.0) + 5.0)
+	var i := direction(u.facing)
+	if u.kind == "wagon":
+		i = i * 8 + (4 if u.cargo > 0 else 0) + (int(main.sim.time * 8.0) % 4 if u.path_i < u.path.size() else 0)
+	else:
+		i = i * FRAMES + frame(u)
+	_draw_art(Art.UNITS[u.kind][i], p)
+	var top := p - Vector2(0, TALL.get(u.kind, 41.0) + 5.0)
 	var frac: float = float(u.hp) / u.max_hp
 	if u in main.selected or frac < 1.0:
 		_bar(top, 20, frac, _health_color(frac))
@@ -221,7 +281,7 @@ func _unit(u) -> void:
 static func beam_points(e: Dictionary) -> PackedVector2Array:
 	var to := to_screen(e.to) - Vector2(0, 14)
 	var from := to_screen(e.from)
-	from += Vector2(13.0 if to.x >= from.x else -13.0, -33)  # the tip of the staff
+	from += Art.TIPS[direction(e.facing) * FRAMES + 9]  # the tip of the staff
 	var n := (to - from).orthogonal().normalized()
 	var pts := PackedVector2Array()
 	for i in 9:
@@ -248,7 +308,7 @@ func _effect(e: Dictionary) -> void:
 			draw_polyline(pts, Color(1, 1, 1, 1 - f), 1.2)
 			_star(to, 9.0 * (1.0 - f * 0.5), Color(0.85, 1, 0.75, 1 - f))
 		"bolt":
-			var from := to_screen(e.from) - Vector2(0, 54 if e.tower else 14)
+			var from := to_screen(e.from) - Vector2(0, 80 if e.tower else 14)
 			var head := from.lerp(to, f)
 			draw_line(head, head - (to - from).normalized() * 16, Color("d9c7a0"), 2.5)
 		"melee":

@@ -28,6 +28,7 @@ var path_i := 0
 var repath := 0.0
 var stuck := 0.0
 var cooldown := 0.0
+var struck := -9.0            # when the last attack began
 var think := 0.0
 var second_wind := 0.0
 var train_progress := 0.0

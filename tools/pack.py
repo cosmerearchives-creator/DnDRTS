@@ -1,0 +1,61 @@
+"""Trims the rendered sheets and packs them into art/atlas.png, plus scripts/art.gd and the ground pictures.
+blender -b -P tools/pack.py   (from the project folder; Blender is only used for its numpy and image library)"""
+import glob, json, os
+import numpy as np, OpenImageIO as oiio
+SRC = "build/render/out"; K = 2.5; W = 4096
+def load(p): return oiio.ImageBuf(p).get_pixels(oiio.UINT8)
+def save(p, a):
+    o = oiio.ImageOutput.create(p); s = oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], oiio.UINT8); s.attribute("oiio:UnassociatedAlpha", 1); s.attribute("png:compressionLevel", 9)
+    o.open(p, s); o.write_image(a); o.close()
+def load_raw(p):
+    c = oiio.ImageSpec(); c.attribute("oiio:UnassociatedAlpha", 1); i = oiio.ImageInput.open(p, c); a = i.read_image(oiio.UINT8); i.close(); return a
+def tint(a, c): a[..., :3] = np.clip(a[..., :3] * np.array(c), 0, 255).astype(np.uint8); return a
+# Dusk: snow must not outshine the units standing on it.
+TINT = {"forest": (.80, .82, .88), "dead": (.92, .95, 1.0), "snow": (.62, .67, .77), "dirt": (.62, .68, .76)}
+# Units are kept smaller than buildings, so the sheet stays within the 4096 that every phone can load.
+KEEP = {"ogre": .66, "wagon": .76, "orc": .76}
+def shrink(a, f):
+    h, w = a.shape[:2]; nh, nw = max(1, round(h * f)), max(1, round(w * f)); p = a.astype(np.float32) / 255; p[..., :3] *= p[..., 3:]
+    b = oiio.ImageBufAlgo.resize(oiio.ImageBuf(p), filtername="lanczos3", roi=oiio.ROI(0, nw, 0, nh, 0, 1, 0, 4)).get_pixels(oiio.FLOAT); b = np.clip(b, 0, 1)
+    b[..., :3] = np.where(b[..., 3:] > 0, b[..., :3] / np.maximum(b[..., 3:], 1e-4), 0); return (np.clip(b, 0, 1) * 255 + .5).astype(np.uint8), nw / w, nh / h
+sprites, marks, lights = {}, {}, {}
+for f in sorted(glob.glob(SRC + "/*.json")):
+    look, sheet = os.path.basename(f)[:-5].split("_"); d = json.load(open(f))
+    if sheet == "ground": continue
+    img = load_raw(f[:-5] + ".png")
+    if look == "snow": img = tint(img, (.74, .79, .88))
+    if sheet == "ogre": img = tint(img, (.74, .72, .70))
+    if sheet == "commoner": img = tint(img, (.86, .86, .90))
+    if sheet in ("goblin", "orc"): c = img[..., :3]; img[..., :3] = np.clip((c * .68 + c.mean(-1, keepdims=True) * .32) * .86, 0, 255)
+    # Drop the faintest haze of shadow, which would only make every sprite bigger.
+    dark = img[..., :3].max(-1) < 12; img[..., 3] = np.where(dark, np.clip((img[..., 3].astype(int) - 62) * 1.45, 0, 255), img[..., 3])
+    marks.update(d["marks"])
+    for name, x, y, w, h, ax, ay in d["sprites"]:
+        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
+        a = img[round(y * K):round((y + h) * K), round(x * K):round((x + w) * K)].copy(); a[a[..., 3] < 5] = 0
+        r, c = np.nonzero(a[..., 3].max(1))[0], np.nonzero(a[..., 3].max(0))[0]; r0, r1, c0, c1 = r[0], r[-1] + 1, c[0], c[-1] + 1
+        if r0 == 0 or c0 == 0 or r1 == a.shape[0] or c1 == a.shape[1]: print("touches the edge of its box:", full, r0, a.shape[0] - r1, c0, a.shape[1] - c1)
+        a, ox, oy, k = a[r0:r1, c0:c1], (ax - x) * K - c0, (ay - y) * K - r0, 1 / K
+        if "/" in name: f = KEEP.get(sheet, .78); a, fx, fy = shrink(a, f); ox, oy, k = ox * fx, oy * fy, k / f
+        sprites[full] = (a, ox, oy, k)
+        if name in d["lights"] and look == "forest": lights[name] = d["lights"][name]
+g = np.linspace(-1, 1, 256); gx, gy = np.meshgrid(g, g); v = np.clip(1 - np.hypot(gx, gy), 0, 1); glow = np.full((256, 256, 4), 255, np.uint8); glow[..., 3] = (v * v * (3 - 2 * v) * 255).astype(np.uint8)
+sprites["glow"] = (glow, 128, 128, 1)
+# Tallest first, each in the lowest gap it fits.
+at, top = {}, np.zeros(W // 4, int)
+for n in sorted(sprites, key=lambda n: -sprites[n][0].shape[0]):
+    h, w = sprites[n][0].shape[:2]; c = -(-(w + 4) // 4); y = np.lib.stride_tricks.sliding_window_view(top, c).max(1); i = int(y.argmin()); at[n] = (i * 4 + 2, int(y[i]) + 2); top[i:i + c] = y[i] + h + 4
+H = -(-int(top.max()) // 4) * 4; sheet = np.zeros((H, W, 4), np.uint8)
+for n, (x, y) in at.items(): a = sprites[n][0]; sheet[y:y + a.shape[0], x:x + a.shape[1]] = a
+os.makedirs("art", exist_ok=True); save("art/atlas.png", sheet)
+for k in ("forest", "dead", "snow", "dirt"): save("art/ground_%s.png" % k, tint(load_raw("%s/%s_ground.png" % (SRC, k))[..., :3].copy(), TINT[k]))
+def entry(n): a, ax, ay, k = sprites[n]; x, y = at[n]; return "[Rect2(%d, %d, %d, %d), Vector2(%g, %g), %.4f]" % (x, y, a.shape[1], a.shape[0], ax, ay, k)
+units = {}
+for n in sprites:
+    if "/" in n: k, d, f = n.split("/"); units.setdefault(k, {})[(int(d), int(f))] = n
+out = "extends RefCounted\n## Made by tools/pack.py. Do not edit by hand.\n\nconst ATLAS = preload(\"res://art/atlas.png\")\n\n# name: [region in the atlas, point that sits on the map position, world pixels per picture pixel]\nconst SPRITES := {\n"
+out += "".join('\t"%s": %s,\n' % (n, entry(n)) for n in sorted(sprites) if "/" not in n) + "}\n\n# Eight directions, clockwise on screen from map +x, each with every frame in turn.\nconst UNITS := {\n"
+for k, fr in sorted(units.items()): out += '\t"%s": [\n' % k + "".join("\t\t%s,\n" % entry(fr[i]) for i in sorted(fr)) + "\t],\n"
+out += "}\n\n# Where the tip of a warlock's staff is in each of those frames.\nconst TIPS := [\n" + "".join("\tVector2(%g, %g),\n" % tuple(marks["warlock/%d/%d" % (d, f)]) for d in range(8) for f in range(11)) + "]\n\n# Building lights: offset, size, kind, strength.\nconst LIGHTS := {\n"
+for k, l in sorted(lights.items()): out += '\t"%s": [%s],\n' % (k, ", ".join('[Vector2(%g, %g), %d, "%s", %g]' % (x, y, 24 + 8 * p ** .5, c, .4 if c == "fire" else .5) for x, y, c, p in l))
+open("scripts/art.gd", "w", newline="\n").write(out + "}\n"); print("PACKED", len(sprites), "sprites", W, H)

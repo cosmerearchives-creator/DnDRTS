@@ -53,7 +53,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.main = self
 	layer.add_child(hud)
-	look_at_cell(Vector2(13, 51))
+	look_at_cell(Vector2(sim.HOME) + Vector2(4, 0))
 
 
 func look_at_cell(cell: Vector2) -> void:

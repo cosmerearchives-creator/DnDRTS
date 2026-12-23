@@ -83,11 +83,11 @@ func test_economy() -> void:
 	check(s.start_build("well"), "well starts")
 	run(s, 7.0)
 	check(s.build.ready and s.gold == Data.START_GOLD - 300, "price drained exactly")
-	check(not s.place_build(Vector2i(40, 50)), "cannot build away from base")
-	check(s.place_build(Vector2i(13, 50)), "place well")
+	check(not s.place_build(Vector2i(60, 64)), "cannot build away from base")
+	check(s.place_build(s.HOME + Vector2i(4, -1)), "place well")
 	s.start_build("refinery")
 	run(s, 11.0)
-	check(s.place_build(Vector2i(12, 45)), "place refinery")
+	check(s.place_build(s.HOME + Vector2i(3, -6)), "place refinery")
 	var before: int = s.gold
 	run(s, 60.0)
 	check(s.gold >= before + 800, "wagon brings gold, got %d" % (s.gold - before))
@@ -136,9 +136,9 @@ func test_victory() -> void:
 	s.next_raid = INF
 	var army: Array = []
 	for i in 12:
-		army.append(s.add_unit("warlock" if i % 2 else "fighter", 10, 0, Vector2(38 + i % 4, 14 + floori(i / 4.0))))
-	s.order_move(army, Vector2(50, 13), true)
-	for i in 8:
+		army.append(s.add_unit("warlock" if i % 2 else "fighter", 10, 0, Vector2(s.LAIR) + Vector2(-14 + i % 4, 5 + floori(i / 4.0))))
+	s.order_move(army, Vector2(s.LAIR) + Vector2(-2, 4), true)
+	for i in 12:
 		run(s, 20.0, func(): return s.result != "")
 		if s.result != "":
 			break
@@ -153,6 +153,26 @@ func test_raids_can_defeat_you() -> void:
 	run(s, 700.0, func(): return s.result != "")
 	check(s.wave >= 1, "raids launched")
 	check(s.result == "defeat", "undefended base falls (wave %d, result '%s')" % [s.wave, s.result])
+
+
+## Maps are random, so check that a good few of them can actually be played.
+func test_maps() -> void:
+	for seed_value in 12:
+		var s = Sim.new(seed_value)
+		s.new_game()
+		var home := Vector2i(s.beside(s.buildings[0], Vector2(s.HOME)).floor())
+		for b in s.buildings:
+			var there := Vector2i(s.beside(b, Vector2(home)).floor())
+			check(there == home or not s.astar.get_id_path(home, there).is_empty(), "seed %d: can walk to the %s" % [seed_value, b.kind])
+		var cut := 0
+		for c in s.ore:
+			if (c.x + c.y) % 5 == 0 and s.astar.get_id_path(home, c).is_empty():
+				cut += 1
+		check(cut == 0, "seed %d: %d gold cells out of reach" % [seed_value, cut])
+		check(s.ore.size() > 250, "seed %d: enough gold (%d)" % [seed_value, s.ore.size()])
+	var t = Sim.new()
+	check(t.land(Vector2(t.HOME)) == Vector2.ZERO, "you start in the forest")
+	check(t.land(Vector2(t.LAIR)).x > 0.9 and t.land(Vector2(t.OUTPOST)).y > 0.9, "the lair is in the dead lands, the outpost in the snow")
 
 
 func test_losing_a_school_frees_trainees() -> void:

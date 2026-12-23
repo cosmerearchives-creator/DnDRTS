@@ -3,6 +3,8 @@ extends SceneTree
 ## godot --path . --windowed --resolution 1600x720 -s tests/shots.gd -- <output folder>
 
 const Data = preload("res://scripts/data.gd")
+const HOME := Vector2(14, 108)
+const LAIR := Vector2(110, 14)
 var main
 var out := ""
 
@@ -108,15 +110,15 @@ func _play() -> void:
 	await tap(tile("well"))
 	expect(main.placing and hud.act.place.visible, "tapping a ready tile starts placement")
 	var from: Vector2 = main.mouse
-	var goal := at(Vector2(14, 51))
+	var goal := at(HOME + Vector2(5, 0))
 	await swipe(Vector2(300, 400), Vector2(300, 400) + goal - from)
 	await shot("1_placing.png")
 	await tap(mid(hud.act.place))
 	expect(sim.has_building("well") and not main.placing, "drag, then Place here, builds it")
-	for step in [["refinery", Vector2i(13, 45)], ["barracks", Vector2i(16, 50)], ["shrine", Vector2i(16, 54)], ["tower", Vector2i(19, 53)], ["well", Vector2i(10, 47)]]:
+	for step in [["refinery", Vector2i(4, -6)], ["barracks", Vector2i(7, -1)], ["shrine", Vector2i(7, 3)], ["tower", Vector2i(10, 2)], ["well", Vector2i(1, -4)]]:
 		sim.start_build(step[0])
 		skip(13)
-		expect(sim.place_build(step[1]), "place " + step[0])
+		expect(sim.place_build(sim.HOME + step[1]), "place " + step[0])
 
 	var cam: Vector2 = main.camera.position
 	await finger(Vector2(400, 300), true, 0)
@@ -146,11 +148,11 @@ func _play() -> void:
 	await finger(Vector2(400, 300), false, 0)
 	expect(main.selected.is_empty(), "pinching selects nothing")
 	main.camera.zoom = Vector2.ONE
-	main.look_at_cell(Vector2(13, 52))
+	main.look_at_cell(HOME + Vector2(4, 1))
 	await frames(2)
 
 	cam = main.camera.position
-	await swipe(at(Vector2(9, 55)) - Vector2(150, 40), at(Vector2(15, 57)) + Vector2(100, 40))
+	await swipe(at(HOME + Vector2(0, 4)) - Vector2(150, 40), at(HOME + Vector2(6, 6)) + Vector2(100, 40))
 	expect(main.camera.position == cam, "one finger drag leaves the map still")
 	expect(main.army().size() >= 5, "one finger drag picks up the commoners (%d)" % main.army().size())
 	await swipe(Vector2(100, 200), Vector2(200, 260))
@@ -170,15 +172,15 @@ func _play() -> void:
 
 	var army: Array = []
 	for i in 10:
-		army.append(sim.add_unit("warlock", 10, 0, Vector2(41 + i % 2, 13 + i * 0.5)))
+		army.append(sim.add_unit("warlock", 10, 0, LAIR + Vector2(-11 + i % 2, 4 + i * 0.5)))
 	for i in 6:
-		army.append(sim.add_unit("fighter", 6, 0, Vector2(43, 12 + i)))
-	main.look_at_cell(Vector2(47, 14))
+		army.append(sim.add_unit("fighter", 6, 0, LAIR + Vector2(-9, 3 + i)))
+	main.look_at_cell(LAIR + Vector2(-5, 5))
 	await frames(2)
 	await tap(mid(hud.act.army))
 	expect(main.army().size() >= 16, "All army selects trained troops")
 	await tap(mid(hud.act.attack))
-	await tap(at(Vector2(45, 17)))
+	await tap(at(LAIR + Vector2(-7, 8)))
 	expect(army.all(func(u): return u.order == "amove"), "Attack move then tap sends them")
 	for i in 80:
 		skip(0.1)
@@ -189,14 +191,22 @@ func _play() -> void:
 	main.look_at_cell(army[0].pos + Vector2(3, 0))
 	await shot("4_close.png")
 	main.camera.zoom = Vector2.ONE
-	main.look_at_cell(Vector2(32, 32))
-	await shot("5_lake.png")
+	main.look_at_cell(Vector2(sim.OUTPOST) + Vector2(3, 3))
+	await shot("5_snow.png")
+	main.look_at_cell(Vector2(66, 84))
+	await shot("7_lake.png")
+	main.camera.zoom = Vector2(0.5, 0.5)
+	main.look_at_cell(Vector2(70, 58))
+	await shot("8_borders.png")
+	main.camera.zoom = Vector2(1.25, 1.25)
+	main.look_at_cell(HOME + Vector2(5, 0))
+	await shot("9_base.png")
 	# Drawing cost with a big fight on screen.
 	for i in 50:
-		sim.add_unit("warlock", 10, 0, Vector2(43 + i % 10, 14 + i * 0.1))
-		sim.add_unit("ogre", 0, 1, Vector2(44 + i % 10, 20 + i * 0.1))
+		sim.add_unit("warlock", 10, 0, LAIR + Vector2(-9 + i % 10, 5 + i * 0.1))
+		sim.add_unit("ogre", 0, 1, LAIR + Vector2(-8 + i % 10, 11 + i * 0.1))
 	main.camera.zoom = Vector2(0.8, 0.8)
-	main.look_at_cell(Vector2(47, 17))
+	main.look_at_cell(LAIR + Vector2(-5, 8))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await frames(10)
 	var start := Time.get_ticks_usec()
