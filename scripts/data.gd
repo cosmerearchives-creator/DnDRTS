@@ -3,12 +3,12 @@ extends RefCounted
 
 const PLAYER := 0
 const ENEMY := 1
-const MAX_LEVEL := 10
+const MAX_LEVEL := 20
 const ROUND := 2.0  # seconds per D&D "round" of attacks
 
 const START_GOLD := 4000
-const TIER_CAP := [0, 3, 6, 10]        # highest level each building tier can teach
-const UPGRADE_COST := [0, 800, 1600]   # cost to leave tier 1, tier 2
+const TIER_CAP := [0, 3, 6, 10, 15, 20]        # highest level each building tier can teach
+const UPGRADE_COST := [0, 800, 1600, 3000, 5000]   # cost to leave tier 1, tier 2...
 const UPGRADE_TIME := 15.0
 const TRAIN_SLOTS := 5
 const WAGON_LOAD := 400
@@ -89,6 +89,28 @@ static func ability(level: int) -> int:
 	return 3 + (1 if level >= 4 else 0) + (1 if level >= 8 else 0)
 
 
+## Cantrips roll more dice at levels 5, 11 and 17.
+static func growth(level: int) -> int:
+	return 1 + (1 if level >= 5 else 0) + (1 if level >= 11 else 0) + (1 if level >= 17 else 0)
+
+
+static func attacks(kind: String, level: int) -> int:
+	if kind == "warlock":
+		return growth(level)
+	var n: int = CLASSES[kind].attacks[1 if level >= 5 else 0]
+	if kind == "fighter":
+		n += (1 if level >= 11 else 0) + (1 if level >= 20 else 0)
+	return n
+
+
+## The building that teaches a class.
+static func school_of(kind: String) -> String:
+	for b in BUILDINGS:
+		if kind in BUILDINGS[b].get("teaches", []):
+			return b
+	return ""
+
+
 ## Combat stats for any unit kind at a given class level.
 static func stats(kind: String, level: int) -> Dictionary:
 	if CLASSES.has(kind):
@@ -98,8 +120,8 @@ static func stats(kind: String, level: int) -> Dictionary:
 		if kind == "warlock" and level < 2:
 			mod = 0  # Agonizing Blast adds Charisma to every beam from level 2
 		return {"hp": c.hp[0] + c.hp[1] * (level - 1), "ac": c.ac[step], "hit": proficiency(level) + ability(level),
-			"dice": [c.dice[0] * 2, c.dice[1]] if c.has("grows") and level >= 5 else c.dice, "mod": mod,
-			"attacks": c.attacks[1 if level >= 5 else 0], "range": c.range, "speed": c.speed, "xp": 50 * level}
+			"dice": [c.dice[0] * growth(level), c.dice[1]] if c.has("grows") else c.dice, "mod": mod,
+			"attacks": attacks(kind, level), "range": c.range, "speed": c.speed, "xp": 50 * level}
 	match kind:
 		"commoner":
 			return {"hp": 4, "ac": 10, "hit": 2, "dice": [1, 4], "mod": 0, "attacks": 1, "range": 1.3, "speed": 2.3, "xp": 10}

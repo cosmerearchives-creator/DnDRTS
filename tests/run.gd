@@ -3,6 +3,8 @@ extends SceneTree
 
 const Data = preload("res://scripts/data.gd")
 const Sim = preload("res://scripts/sim.gd")
+const Builds = preload("res://scripts/builds.gd")
+const Skills = preload("res://scripts/skills.gd")
 const DT := 1.0 / 30.0
 
 var failures := 0
@@ -135,6 +137,98 @@ func test_classes() -> void:
 		check(seen.has(tricks.get(kind, "rage" if kind == "barbarian" else "melee")), kind + " uses its ability")
 
 
+func a_build(kind: String, attack: String, from: int, level: int = 20) -> Dictionary:
+	return Builds.parse({"format": "character-creator-rts-unit", "schema": 1, "stats": {"HP": 8 * level, "AC": 13, "Attack": 11, "Damage": 5, "Spell attack": 11, "Speed": 30, "Proficiency": 6},
+		"unit": {"id": "hero_test", "name": "Test", "choices": {"class": kind, "level": level, "gear": "blade"}, "progression": [{"level": from, "tier": 1, "attack": attack}]}}).build
+
+
+func test_builds() -> void:
+	var r := Builds.read("res://builds/hero_d023f40a2006284dd751.zip")
+	check(r.error == "", "the exported ZIP opens: " + r.error)
+	var b: Dictionary = r.build
+	check(b.name == "Missile Wizard" and b.kind == "wizard" and b.max_level == 20 and b.portrait != null, "name, class, level and portrait")
+	var top := Builds.stats(b, 20)
+	check(top.hp == 142 and top.ac == 10 and top.spell_hit == 8, "level 20 matches the creator (hp %d, ac %d, spell %d)" % [top.hp, top.ac, top.spell_hit])
+	check(Builds.stats(b, 1).hp == 9, "level 1 health is a d6 plus 3 (%d)" % Builds.stats(b, 1).hp)
+	check(Builds.stats(b, 1).skill.name == "Magic Missile" and Builds.stats(b, 1).skill.count == 3, "three missiles at level 1")
+	check(Builds.stats(b, 16).skill.count == 10 and top.skill.name == "Meteor Swarm", "ten at level 16, then Meteor Swarm")
+	var folder := "user://test_builds"
+	check(Builds.add("res://builds/hero_d023f40a2006284dd751.zip", folder).error == "", "import saves it")
+	check(Builds.load_all(folder).has(b.id), "and it is there next time")
+	Builds.remove(b.id, folder)
+	check(Builds.load_all(folder).is_empty(), "until removed")
+	check(Builds.add("res://project.godot", folder).error != "", "other files are refused")
+	check(DirAccess.get_files_at(folder).is_empty(), "and leave nothing behind")
+	DirAccess.remove_absolute(folder)
+	for bad in [null, [], {}, {"format": "character-creator-rts-unit", "schema": 1}, {"format": "character-creator-rts-unit", "schema": 1, "unit": {"id": "../x", "choices": {"class": "wizard"}}},
+			{"format": "character-creator-rts-unit", "schema": 1, "unit": {"id": "x", "choices": {"class": "pirate"}}}]:
+		check(Builds.parse(bad).error != "", "refuses %s" % str(bad).left(60))
+	var odd := Builds.parse({"format": "character-creator-rts-unit", "schema": 1, "stats": "no", "unit": {"id": "x", "choices": {"class": "monk", "level": "9"}, "progression": [3, {"attack": "spell_new"}]}})
+	check(odd.error == "" and odd.build.unknown == ["spell_new"] and Builds.stats(odd.build, 1).hp > 0, "unknown attacks are reported, not fatal")
+
+
+func test_buying_builds() -> void:
+	var s = arena()
+	s.gold = 100000
+	var b: Dictionary = Builds.read("res://builds/hero_d023f40a2006284dd751.zip").build
+	s.builds[b.id] = b
+	check(not s.queue_recruit(b.id), "a wizard needs an Arcane Circle")
+	var school = s.add_building("shrine", 0, Vector2i(12, 5))
+	s.add_building("house", 0, Vector2i(5, 12))
+	for i in 3:
+		check(s.queue_recruit(b.id), "buy one")
+	run(s, 60.0, func(): return s.units.size() == 3 and s.units.all(func(u): return u.level == 3))
+	check(s.units.size() == 3 and s.units.all(func(u): return u.kind == "wizard" and u.level == 3 and u.build.id == b.id), "three Missile Wizards walk in and train by themselves")
+	check(s.units[0].title() == "Missile Wizard  Lv 3", "and carry its name")
+	for i in 4:
+		s.upgrade(school)
+		run(s, 16.0)
+	check(school.cap() == 20, "the top school teaches to level 20")
+	s.order_train([s.units[0]], school)
+	run(s, 280.0, func(): return s.units[0].level == 20)
+	check(s.units[0].level == 20 and s.units[0].max_hp == 142 and s.units[0].stats.skill.name == "Meteor Swarm", "level 20 swaps in Meteor Swarm")
+	var short = s.add_unit("commoner", 0, 0, Vector2(12, 12))
+	short.build = a_build("wizard", "spell_fireball", 5, 6)
+	s.order_train([short], school)
+	run(s, 120.0, func(): return short.level == 6 and short.inside == null)
+	check(short.level == 6 and not s.can_train(short, school), "a build exported at level 6 stops there")
+
+
+## Four of each attack's users, at the level they get it, against ten orcs and a very tough ogre.
+func test_skills() -> void:
+	for id in Skills.ROWS:
+		var row: Array = Skills.ROWS[id]
+		var kind := "paladin" if row[2] == "weapon" else "wizard"
+		var level := 1
+		while Skills.slot(kind, level) < row[1]:
+			level += 1
+		var s = arena()
+		for i in 4:
+			var u = s.add_unit("commoner", 0, 0, Vector2(20, 20 + i))
+			u.build = a_build(kind, id, 1)
+			u.level = level
+			u.kind = kind
+			u.refresh(true)
+		for i in 10:
+			s.add_unit("orc", 0, 1, Vector2(30 + i % 2, 19 + floori(i / 2.0)))
+		var brute = s.add_unit("ogre", 0, 1, Vector2(30, 23))
+		brute.max_hp = 900
+		brute.hp = 900
+		s.order_move(s.units.filter(func(u): return u.team == 0), Vector2(30, 21), true)
+		var hurt := false
+		var held := false
+		var took := 0.0
+		while took < 30.0 and not (hurt and held and not s.units.any(func(u): return u.build.is_empty() and u != brute)) and s.units.any(func(u): return u.team == 0 and not u.build.is_empty()):
+			s.tick(DT)
+			took += DT
+			for u in s.units:
+				if u.build.is_empty():
+					hurt = hurt or u.hp < u.max_hp
+					held = held or (s._afflicted(u, row[8]) if not row[8] in ["", "push", "mark", "turn"] else true)
+		check(hurt, row[0] + " does damage")
+		check(held or row[8] == "", "%s: %s" % [row[0], row[8]])
+
+
 func test_economy() -> void:
 	var s = Sim.new()
 	s.new_game()
@@ -229,6 +323,12 @@ func test_maps() -> void:
 			if (c.x + c.y) % 5 == 0 and s.astar.get_id_path(home, c).is_empty():
 				cut += 1
 		check(cut == 0, "seed %d: %d gold cells out of reach" % [seed_value, cut])
+		var stuck := 0
+		for y in s.SIZE:
+			for x in s.SIZE:
+				if s.is_free(Vector2i(x, y)) and [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)].all(func(d): return not s.is_free(Vector2i(x, y) + d)):
+					stuck += 1
+		check(stuck == 0, "seed %d: %d closed-in cells" % [seed_value, stuck])
 		check(s.ore.size() > 250, "seed %d: enough gold (%d)" % [seed_value, s.ore.size()])
 	var t = Sim.new()
 	check(t.land(Vector2(t.HOME)) == Vector2.ZERO, "you start in the forest")

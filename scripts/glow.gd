@@ -36,6 +36,9 @@ func _draw() -> void:
 		elif CARRIED.has(t.kind):
 			var c: Array = CARRIED[t.kind]
 			light(p + Art.TIPS[t.kind][view.direction(t.facing) * 11 + view.frame(t)], c[1], c[0], c[2])
+	for z in view.main.sim.zones:
+		var left: float = minf(1.0, (z.until - time) * 2.0)
+		light(view.to_screen(z.pos) - Vector2(0, 8), 30.0 + z.skill.r * 42.0, view.Skills.COLORS[z.skill.col], 0.35 * left)
 	for e in view.main.sim.effects:
 		if e.t < 0.0:
 			continue
@@ -48,7 +51,11 @@ func _draw() -> void:
 				draw_polyline(pts, Color(ELDRITCH, 0.4 * f), 7)
 				light(to, 34, ELDRITCH, 0.5 * f)
 			"shot":
-				light((view.to_screen(e.from) + view.tip(e)).lerp(to, 1.0 - f), 20, SPELLS.get(e.kind, Color.WHITE), 0.8)
+				light((view.to_screen(e.from) + view.tip(e)).lerp(to, 1.0 - f), 20, view.tint(e), 0.8)
+			"beam", "line", "cone", "flash":
+				light(to, 44, view.tint(e), 0.6 * f)
+			"blast", "burst":
+				light(to, 40 + e.r * 45, view.tint(e), 0.9 * f)
 			"fireball":
 				light(to, 60 + e.r * 45, FIRE, f)
 				light(to, 25 + e.r * 25, Color("ffe08a"), f)

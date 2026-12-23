@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Data = preload("res://scripts/data.gd")
+const Builds = preload("res://scripts/builds.gd")
 
 var is_building := false
 var id := 0
@@ -32,6 +33,7 @@ var struck := -9.0            # when the last attack began
 var think := 0.0
 var second_wind := 0.0
 var train_progress := 0.0
+var build := {}                # what the Character Creator made of them, if anything
 var learn := ""                # the class a commoner is on the way to learn
 
 # Spells and conditions: the game time at which each ends, or is ready again.
@@ -43,6 +45,12 @@ var rooted := 0.0
 var stunned := 0.0
 var slowed := 0.0
 var sneaked := -9.0
+var asleep := 0.0
+var hexed := 0.0               # rolls twice and takes the worse
+var weak := 0.0                # deals half damage
+var feared := 0.0
+var turned := 0.0              # fights for the other side until then
+var marked := false            # the next attack against it rolls twice and takes the better
 var mocked := false            # rolls its next attack twice and takes the worse
 var inspired := false          # adds 1d6 to its next attack roll
 
@@ -59,7 +67,7 @@ func setup(new_kind: String, new_level: int) -> void:
 
 func refresh(full_heal: bool) -> void:
 	var missing := max_hp - hp
-	stats = Data.stats(kind, level)
+	stats = Builds.stats(build, level) if not build.is_empty() and level > 0 else Data.stats(kind, level)
 	max_hp = stats.hp
 	hp = max_hp if full_heal else maxi(1, max_hp - missing)
 
@@ -72,5 +80,12 @@ func ac() -> int:
 	return stats.ac
 
 
+## The highest level this unit can ever reach.
+func cap() -> int:
+	return build.max_level if not build.is_empty() else Data.MAX_LEVEL
+
+
 func title() -> String:
+	if not build.is_empty():
+		return "%s  Lv %d" % [build.name, level]
 	return "%s  Lv %d" % [kind.capitalize(), level] if level > 0 else kind.capitalize()

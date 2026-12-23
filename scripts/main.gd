@@ -5,6 +5,7 @@ const Data = preload("res://scripts/data.gd")
 const Sim = preload("res://scripts/sim.gd")
 const View = preload("res://scripts/view.gd")
 const Ground = preload("res://scripts/ground.gd")
+const Builds = preload("res://scripts/builds.gd")
 const Hud = preload("res://scripts/hud.gd")
 
 const STEP := 1.0 / 30.0
@@ -41,6 +42,7 @@ func _ready() -> void:
 		camera.zoom = Vector2(1.25, 1.25)
 	sim = Sim.new(randi())
 	sim.new_game()
+	sim.builds = Builds.load_all()
 	var ground := Ground.new()
 	ground.setup(sim)
 	add_child(ground)
@@ -236,7 +238,49 @@ func learn(school, kind: String) -> void:
 		sim.say("No free commoners: recruit some first")
 		return
 	var sent: int = sim.order_train(group, school, kind)
-	sim.say("%d will train as %s" % [sent, Data.CLASSES[kind].name])
+	sim.say("%d will train as %s" % [sent, sim.builds[kind].name if sim.builds.has(kind) else Data.CLASSES[kind].name])
+
+
+## Lets the player pick a ZIP saved by the Character Creator.
+func pick_build() -> void:
+	var was_paused := paused  # Android pauses the game while its picker is open
+	var dialog := FileDialog.new()
+	dialog.use_native_dialog = true
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dialog.filters = PackedStringArray(["*.zip ; ZIP"])
+	dialog.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+	add_child(dialog)
+	dialog.file_selected.connect(func(path):
+		paused = was_paused
+		import_build(path)
+		dialog.queue_free())
+	dialog.canceled.connect(func():
+		paused = was_paused
+		dialog.queue_free())
+	dialog.popup_centered_ratio(0.9)
+
+
+func import_build(path: String) -> void:
+	var r := Builds.add(path)
+	if r.error != "":
+		sim.say(r.error)
+		return
+	sim.builds[r.build.id] = r.build
+	hud.refresh_builds()
+	hud.show_page("recruit")
+	sim.say("%s added: %s to level %d" % [r.build.name, Data.CLASSES[r.build.kind].name, r.build.max_level])
+	if not r.build.unknown.is_empty():
+		sim.say("Attacks this version does not know: " + ", ".join(r.build.unknown).left(60))
+
+
+func remove_build(id: String) -> void:
+	Builds.remove(id)
+	sim.say("%s removed from the list" % sim.builds[id].name)
+	while id in sim.recruits:
+		sim.cancel_recruit(id)
+	sim.builds.erase(id)
+	hud.refresh_builds.call_deferred()
 
 
 func select_army() -> void:
@@ -371,7 +415,7 @@ func _box_select(box: Rect2, add: bool) -> void:
 ## All units of the same kind on screen.
 func select_type(like) -> void:
 	var screen := Rect2(Vector2.ZERO, get_viewport_rect().size - Vector2(hud.wide, 0))
-	selected = sim.units.filter(func(u): return u.team == Data.PLAYER and u.inside == null and u.kind == like.kind \
+	selected = sim.units.filter(func(u): return u.team == Data.PLAYER and u.inside == null and u.kind == like.kind and u.build == like.build \
 		and screen.has_point(_to_view(View.to_screen(u.pos))))
 
 

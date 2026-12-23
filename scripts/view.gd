@@ -3,6 +3,7 @@ extends Node2D
 
 const Data = preload("res://scripts/data.gd")
 const Art = preload("res://scripts/art.gd")
+const Skills = preload("res://scripts/skills.gd")
 const Glow = preload("res://scripts/glow.gd")
 const HALF := Vector2(32, 16)
 const TEAM := [Color("4a86ff"), Color("ff4a3d")]
@@ -127,6 +128,9 @@ func _draw() -> void:
 	for u in sim.units:
 		if u.inside == null and screen.has_point(to_screen(u.pos)):
 			_shadow(u)
+	for z in sim.zones:
+		if z.skill.shape == "zone" and screen.has_point(to_screen(z.pos)):
+			_zone(z)
 	for u in main.selected:
 		if not u.is_building:
 			_ring(u.pos, u.radius() + 0.12, Color.LIME_GREEN)
@@ -160,6 +164,9 @@ func _draw() -> void:
 			_unit(t)
 	for i in range(next, near_decor.size()):
 		_sprite(near_decor[i].name, to_screen(near_decor[i].pos))
+	for z in sim.zones:
+		if z.skill.shape == "spirit":
+			_zone(z)
 	# Bars and then numbers go last, together, so the sprites draw as one batch.
 	for b in bars:
 		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5 + 1, 1), Vector2(b[1] + 2, 5)), Color(0, 0, 0, 0.75))
@@ -258,7 +265,7 @@ func _building(b) -> void:
 			x += 14
 	if b.def.has("teaches"):
 		for i in b.tier:
-			draw_circle(to_screen(c + Vector2(s, s)) + Vector2((i - 1) * 9, -4), 3.2, Color.GOLD)
+			draw_circle(to_screen(c + Vector2(s, s)) + Vector2((i - (b.tier - 1) * 0.5) * 9, -4), 3.2, Color.GOLD)
 
 
 func _unit(u) -> void:
@@ -325,31 +332,22 @@ func _effect(e: Dictionary) -> void:
 		"shot":
 			var from := to_screen(e.from) + tip(e)
 			var head := from.lerp(to, f)
-			var col: Color = Glow.SPELLS.get(e.kind, Color.WHITE)
+			var col := tint(e)
 			draw_line(head, head - (to - from) * minf(f, 0.25), Color(col, 0.7), 3.0)
 			draw_circle(head, 2.6, col.lightened(0.6))
 		"lightning":
-			var pts := PackedVector2Array()
-			for i in 9:
-				var off := float(absi(hash(Vector3i(Engine.get_process_frames() >> 1, i, int(to.x)))) % 100) / 5.0 - 10.0
-				pts.append(to + Vector2(0.0 if i == 8 else off, 12 - (8 - i) * 34))
-			draw_polyline(pts, Color(0.75, 0.88, 1, 1 - f), 3.5)
-			draw_polyline(pts, Color(1, 1, 1, 1 - f), 1.4)
+			_bolt_down(to, Color(0.75, 0.88, 1, 1 - f))
 		"roots":
 			# Thorny vines around everyone caught.
-			var fade := minf(1.0, (1.0 - f) * 4.0)
-			for i in 26:
-				var a := i * 2.4
-				var root: Vector2 = to_screen(e.to + Vector2.from_angle(a) * e.r * sqrt((i + 0.5) / 26.0))
-				var tall := (9.0 + i * 7 % 8) * minf(1.0, f * 14.0)
-				var curl := cos(a) * 7.0
-				var pts := PackedVector2Array()
-				for k in 7:
-					var h := k / 6.0
-					pts.append(root + Vector2(curl * sin(h * 4.2), -tall * sin(h * 2.2)))
-				draw_polyline(pts, Color(0.1, 0.13, 0.04, fade), 3.4)
-				draw_polyline(pts, Color(0.27, 0.36, 0.12, fade), 1.8)
+			_vines(e.to, e.r, minf(1.0, (1.0 - f) * 4.0), minf(1.0, f * 14.0))
 		"stun":
+			if e.has("unit"):
+				if not e.unit.alive or (e.sleep and e.unit.asleep <= 0.0):
+					return
+				to = to_screen(e.unit.pos) - Vector2(0, 14)
+				if e.sleep:
+					_label(to - Vector2(-8, 26 + fmod(e.t, 1.0) * 8), "z", Color("c9b8ff"), 1.0 - fmod(e.t, 1.0), 14)
+					return
 			for i in 3:
 				_star(to - Vector2(0, 24) + Vector2(cos(e.t * 6.0 + i * TAU / 3.0) * 9.0, sin(e.t * 6.0 + i * TAU / 3.0) * 4.0), 3.5, Color(1, 0.9, 0.4, 1 - f * f))
 		"smite":
@@ -360,7 +358,39 @@ func _effect(e: Dictionary) -> void:
 			_label(to - Vector2(0, 18 + f * 18), e.text, Color("8dff9a"), 1 - f, 13)
 		"melee":
 			var a := (to - to_screen(e.from)).angle()
-			draw_arc(to, 9, a - 1.2 + f, a + 1.2 + f, 8, Color(1, 1, 1, 1 - f), 2.5)
+			draw_arc(to, 9, a - 1.2 + f, a + 1.2 + f, 8, Color(tint(e), 1 - f), 2.5)
+		"beam":
+			var pts := beam_points(e)
+			draw_polyline(pts, Color(tint(e), 1 - f), 3.0)
+			draw_polyline(pts, Color(1, 1, 1, 1 - f), 1.2)
+			_star(to, 8.0 * (1.0 - f * 0.5), Color(tint(e).lightened(0.4), 1 - f))
+		"flash":
+			_disc(e.to, e.r * minf(1.0, 0.3 + f * 2.0), Color(tint(e), 0.4 * (1 - f)))
+		"burst":
+			_disc(e.to, e.r * minf(1.0, f * 2.0), Color(tint(e), 0.35 * (1 - f)))
+			_ring(e.to, e.r * minf(1.0, f * 2.0), Color(tint(e).lightened(0.4), 1 - f))
+		"blast":
+			_disc(e.to, e.r * minf(1.0, 0.4 + f * 2.0), Color(tint(e), 0.75 * (1 - f)))
+			_ring(e.to, e.r * minf(1.0, 0.4 + f * 2.0), Color(tint(e).lightened(0.3), 0.6 * (1 - f)))
+			match e.falls:
+				"lightning":
+					_bolt_down(to, Color(tint(e), 1 - f))
+				"meteors", "arrows":
+					for i in 8 if e.falls == "meteors" else 14:
+						var p: Vector2 = to_screen(e.to + Vector2.from_angle(i * 2.4) * e.r * sqrt((i + 0.5) / 14.0))
+						var drop := maxf(0.0, 1.0 - f * 3.0 + i * 0.05) * 190.0
+						if drop > 0.0:
+							var size := 5.0 if e.falls == "meteors" else 1.4
+							draw_line(p - Vector2(-drop * 0.4, drop), p - Vector2(-drop * 0.4, drop) + Vector2(16, -40), Color(tint(e), 0.8), size)
+							draw_circle(p - Vector2(-drop * 0.4, drop), size, tint(e).lightened(0.6))
+		"cone":
+			var along: Vector2 = e.to - e.from
+			var reach: Vector2 = along * minf(1.0, f * 2.5)
+			_poly([to_screen(e.from), to_screen(e.from + reach + reach.orthogonal() * 0.6), to_screen(e.from + reach * 1.1), to_screen(e.from + reach - reach.orthogonal() * 0.6)], Color(tint(e), 0.5 * (1 - f)) if f > 0.02 else Color.TRANSPARENT)
+		"line":
+			var a: Vector2 = to_screen(e.from) + tip(e)
+			draw_line(a, to, Color(tint(e), 1 - f), 7.0 * (1 - f) + 2.0)
+			draw_line(a, to, Color(1, 1, 1, 1 - f), 2.0)
 		"number":
 			_label(to - Vector2(0, 14 + f * 18), e.text, Color.ORANGE if e.crit else Color.WHITE, 1 - f, 17 if e.crit else 12)
 		"gold":
@@ -373,6 +403,73 @@ func _effect(e: Dictionary) -> void:
 		"boom":
 			draw_circle(to, 20 + f * 60, Color(1, 0.55, 0.15, 0.7 * (1 - f)))
 			draw_circle(to, 10 + f * 35, Color(1, 0.9, 0.5, 1 - f))
+
+
+func tint(e: Dictionary) -> Color:
+	return Skills.COLORS[e.col] if e.get("col", "") != "" else (Glow.SPELLS.get(e.kind, Color.WHITE) if e.type == "shot" else Color.WHITE)
+
+
+func _disc(cell: Vector2, r: float, col: Color) -> void:
+	if r < 0.05:
+		return
+	var pts := PackedVector2Array()
+	for i in 20:
+		pts.append(to_screen(cell + Vector2.from_angle(TAU * i / 20.0) * r))
+	pts.append(pts[0])
+	# Bright in the middle and soft at the rim.
+	var mid := to_screen(cell)
+	var rim := Color(col, col.a * 0.12)
+	for i in 20:
+		draw_primitive(PackedVector2Array([mid, pts[i], pts[i + 1]]), PackedColorArray([col, rim, rim]), PackedVector2Array())
+
+
+func _bolt_down(to: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 9:
+		var off := float(absi(hash(Vector3i(Engine.get_process_frames() >> 1, i, int(to.x)))) % 100) / 5.0 - 10.0
+		pts.append(to + Vector2(0.0 if i == 8 else off, 12 - (8 - i) * 34))
+	draw_polyline(pts, col, 3.5)
+	draw_polyline(pts, Color(1, 1, 1, col.a), 1.4)
+
+
+## Thorny vines around everyone caught.
+func _vines(at: Vector2, r: float, fade: float, grown: float) -> void:
+	for i in 26:
+		var a := i * 2.4
+		var root: Vector2 = to_screen(at + Vector2.from_angle(a) * r * sqrt((i + 0.5) / 26.0))
+		var tall := (9.0 + i * 7 % 8) * grown
+		var curl := cos(a) * 7.0
+		var pts := PackedVector2Array()
+		for k in 7:
+			var h := k / 6.0
+			pts.append(root + Vector2(curl * sin(h * 4.2), -tall * sin(h * 2.2)))
+		draw_polyline(pts, Color(0.1, 0.13, 0.04, fade), 3.4)
+		draw_polyline(pts, Color(0.27, 0.36, 0.12, fade), 1.8)
+
+
+## A lasting spell on the ground. Its motes rise, so it reads as alive.
+func _zone(z: Dictionary) -> void:
+	var s: Dictionary = z.skill
+	var col: Color = Skills.COLORS[s.col]
+	var age: float = main.sim.time - z.from
+	var fade: float = minf(1.0, minf(age * 4.0, (z.until - main.sim.time) * 2.0))
+	if s.shape == "spirit":
+		var p := to_screen(z.pos) - Vector2(0, 26 + sin(age * 4.0) * 4.0)
+		var swing := sin(age * 7.0) * 0.7
+		draw_line(p + Vector2(0, 7).rotated(swing), p + Vector2(0, -24).rotated(swing), Color(col, fade), 6.0)
+		draw_line(p + Vector2(0, 7).rotated(swing), p + Vector2(0, -24).rotated(swing), Color(col.lightened(0.7), fade), 2.5)
+		draw_line(p + Vector2(-7, 0).rotated(swing), p + Vector2(7, 0).rotated(swing), Color(col.lightened(0.4), fade), 3.0)
+		return
+	_disc(z.pos, s.r, Color(col, 0.35 * fade))
+	_ring(z.pos, s.r, Color(col, 0.5 * fade))
+	if s.col == "wild":
+		_vines(z.pos, s.r, fade, minf(1.0, age * 3.0))
+		return
+	for i in 18:
+		var a := i * 2.4 + age * 0.5
+		var rise := fmod(age * 0.8 + i * 0.37, 1.0)
+		var p: Vector2 = to_screen(z.pos + Vector2.from_angle(a) * s.r * sqrt((i + 0.5) / 18.0)) - Vector2(0, rise * 22.0)
+		draw_circle(p, 2.6 * (1.0 - rise) + 0.6, Color(col.lightened(0.3), fade * (1.0 - rise)))
 
 
 func _label(p: Vector2, text: String, col: Color, alpha: float, size: int) -> void:

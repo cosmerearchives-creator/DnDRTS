@@ -162,6 +162,12 @@ func _play() -> void:
 	expect(main.pupils.size() >= 5 and hud.page == "info", "tapping the circle asks which class")
 	await shot("2_classes.png")
 	fits("info")
+	var list = hud.class_grid.get_parent().get_parent()
+	await swipe(mid(list) + Vector2(0, 50), mid(list) - Vector2(0, 60))
+	expect(list.scroll_vertical > 0, "swiping scrolls the class list")
+	expect(main.pupils.size() >= 5, "and picks nobody by accident")
+	list.ensure_control_visible(hud.class_buttons.wizard)
+	await frames(2)
 	await tap(mid(hud.class_buttons.wizard))
 	expect(sim.units.filter(func(u): return (u.goal_building == shrine or u.inside == shrine) and u.learn == "wizard").size() >= 5, "picking wizard sends them to train")
 	skip(9)
@@ -173,6 +179,23 @@ func _play() -> void:
 	fits("school")
 	await tap(mid(hud.upgrade_button))
 	expect(shrine.upgrading > 0.0, "upgrade button works")
+
+	var id: String = sim.builds.keys()[0]
+	await tap(mid(hud.tabs.recruit))
+	await shot("6_recruit.png")
+	fits("recruit")
+	await tap(tile(id))
+	await tap(tile(id))
+	expect(sim.recruits.count(id) == 2, "tapping a portrait twice buys two")
+	await finger(tile(id), true)
+	await create_timer(0.7).timeout
+	await finger(tile(id), false)
+	expect(sim.recruits.count(id) == 1, "holding it cancels one")
+	skip(4)
+	expect(sim.units.any(func(u): return not u.build.is_empty() and u.order == "train"), "the new recruit heads for school alone")
+	main.import_build("res://builds/%s.zip" % id)
+	await frames(3)
+	expect(sim.builds.size() == 1 and hud.tiles.has(id), "importing the same build again replaces it")
 
 	var army: Array = []
 	for i in 10:

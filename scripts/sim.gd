@@ -3,6 +3,7 @@ extends RefCounted
 
 const Data = preload("res://scripts/data.gd")
 const Unit = preload("res://scripts/unit.gd")
+const Skills = preload("res://scripts/skills.gd")
 const Building = preload("res://scripts/building.gd")
 
 const SIZE := 128
@@ -24,6 +25,8 @@ var buckets := {}
 
 var gold := Data.START_GOLD
 var build := {}      # {kind, progress, spent, ready}
+var builds := {}     # id -> what the Character Creator made; see builds.gd
+var zones: Array = []   # spells that stay for a while
 var recruits: Array = []
 var recruit_progress := 0.0
 var recruit_spent := 0
@@ -53,6 +56,7 @@ func new_game() -> void:
 	for field in [[24, 102, 4], [13, 94, 3], [52, 108, 4], [40, 70, 4], [84, 92, 4], [64, 56, 4], [50, 28, 4], [22, 28, 4], [104, 44, 4], [84, 20, 4], [114, 100, 4]]:
 		_ore_field(Vector2i(field[0], field[1]), field[2])
 	_grow_scenery()
+	_fill_pockets()
 	add_building("hall", Data.PLAYER, HOME)
 	for i in 5:
 		add_unit("commoner", 0, Data.PLAYER, Vector2(HOME) + Vector2(4.5 + i % 3, 3.5 + floori(i / 3.0)))
@@ -96,6 +100,25 @@ func _grow_scenery() -> void:
 				if Vector2(x, y).length() <= r and rng.randf() < 0.62 and is_free(c) and not ore.has(c):
 					blocked[c] = type
 					astar.set_point_solid(c, true)
+
+
+## Closes clearings that scenery has cut off, so that nobody can end up stuck in one.
+func _fill_pockets() -> void:
+	var reached := {HOME: true}
+	var open: Array = [HOME]
+	while not open.is_empty():
+		var c: Vector2i = open.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not reached.has(n) and is_free(n):
+				reached[n] = true
+				open.append(n)
+	for y in SIZE:
+		for x in SIZE:
+			var c := Vector2i(x, y)
+			if is_free(c) and not reached.has(c) and not ore.has(c):
+				blocked[c] = "tree" if blocked.get(c + Vector2i(0, 1), "tree") == "tree" else "rock"
+				astar.set_point_solid(c, true)
 
 
 func _blob(center: Vector2i, r: int, type: String) -> void:
@@ -268,8 +291,21 @@ func place_build(at: Vector2i) -> bool:
 	return true
 
 
+## What the recruit menu needs to know about a commoner, a wagon or a build.
+func recruit_def(kind: String) -> Dictionary:
+	if builds.has(kind):
+		var c: Dictionary = Data.RECRUITS.commoner
+		return {"name": builds[kind].name, "cost": c.cost, "time": c.time, "needs": c.needs, "school": Data.school_of(builds[kind].kind)}
+	return Data.RECRUITS[kind]
+
+
+func can_recruit(kind: String) -> bool:
+	var def := recruit_def(kind)
+	return has_building(def.needs) and (not def.has("school") or has_building(def.school))
+
+
 func queue_recruit(kind: String) -> bool:
-	if recruits.size() >= 20 or not has_building(Data.RECRUITS[kind].needs):
+	if recruits.size() >= 20 or not can_recruit(kind):
 		return false
 	recruits.append(kind)
 	return true
@@ -287,7 +323,7 @@ func cancel_recruit(kind: String) -> void:
 
 
 func upgrade(b) -> bool:
-	if not b.def.has("teaches") or b.tier >= 3 or b.upgrading > 0.0 or gold < Data.UPGRADE_COST[b.tier]:
+	if not b.def.has("teaches") or b.tier >= Data.TIER_CAP.size() - 1 or b.upgrading > 0.0 or gold < Data.UPGRADE_COST[b.tier]:
 		return false
 	gold -= Data.UPGRADE_COST[b.tier]
 	b.upgrading = Data.UPGRADE_TIME
@@ -308,8 +344,8 @@ func eject(b) -> void:
 
 
 func can_train(u, b) -> bool:
-	return b.alive and b.team == u.team and b.def.has("teaches") and u.level < b.target_level \
-		and (u.kind == "commoner" or u.kind in b.def.teaches)
+	return b.alive and b.team == u.team and b.def.has("teaches") and u.level < mini(b.target_level, u.cap()) \
+		and (u.kind in b.def.teaches or (u.kind == "commoner" and (u.build.is_empty() or u.build.kind in b.def.teaches)))
 
 
 func order_move(group: Array, to: Vector2, attack_move: bool = false) -> void:
@@ -332,15 +368,20 @@ func order_attack(group: Array, target) -> void:
 		u.target = target
 
 
-## Commoners learn the given class. Returns how many of the group could go and train there.
+## Commoners learn the given class or build. Returns how many of the group could go and train there.
 func order_train(group: Array, b, learn: String = "") -> int:
 	var sent := 0
 	for u in group:
+		if builds.has(learn) and u.kind == "commoner":
+			u.build = builds[learn]
 		if can_train(u, b):
 			_clear_orders(u)
 			u.order = "train"
 			u.goal_building = b
-			u.learn = learn if learn in b.def.teaches else b.def.teaches[0]
+			if not u.build.is_empty():
+				u.learn = u.build.kind
+			else:
+				u.learn = learn if learn in b.def.teaches else b.def.teaches[0]
 			_set_path(u, beside(b, u.pos))
 			sent += 1
 	return sent
@@ -431,6 +472,7 @@ func tick(dt: float) -> void:
 	for u in units.duplicate():
 		if u.alive and u.inside == null:
 			_tick_unit(u, dt)
+	_tick_zones()
 	units = units.filter(func(u): return u.alive)
 	buildings = buildings.filter(func(b): return b.alive)
 	_tick_raids()
@@ -462,7 +504,7 @@ func _tick_production(dt: float) -> void:
 	if recruits.is_empty():
 		return
 	var kind: String = recruits[0]
-	var rec: Dictionary = Data.RECRUITS[kind]
+	var rec := recruit_def(kind)
 	var source = null
 	for b in buildings:
 		if b.team == Data.PLAYER and b.kind == rec.needs:
@@ -478,8 +520,16 @@ func _tick_production(dt: float) -> void:
 		recruit_progress = 0.0
 		recruit_spent = 0
 		var out := beside(source, source.pos + Vector2(3, 3))
-		var u = add_unit(kind, 0, Data.PLAYER, out)
-		if kind == "commoner":
+		var u = add_unit("commoner" if builds.has(kind) else kind, 0, Data.PLAYER, out)
+		if builds.has(kind):
+			u.build = builds[kind]
+			var school = null
+			for b in buildings:
+				if b.team == Data.PLAYER and b.alive and b.kind == rec.school and (school == null or b.trainees.size() < school.trainees.size()):
+					school = b
+			if school != null and order_train([u], school) > 0:
+				return
+		if u.kind == "commoner":
 			order_move([u], out + Vector2(rng.randf_range(0, 3), rng.randf_range(0, 3)))
 
 
@@ -512,7 +562,7 @@ func _tick_building(b, dt: float, rate: float) -> void:
 
 
 func _tick_trainee(u, b, dt: float) -> void:
-	if u.level >= b.target_level:
+	if u.level >= mini(b.target_level, u.cap()):
 		_leave(u, b)
 		return
 	var next: int = u.level + 1
@@ -528,7 +578,7 @@ func _tick_trainee(u, b, dt: float) -> void:
 		u.level = next
 		u.xp = 0
 		u.refresh(true)
-		if u.level >= b.target_level:
+		if u.level >= mini(b.target_level, u.cap()):
 			_leave(u, b)
 
 
@@ -580,8 +630,17 @@ func _tick_raids() -> void:
 # --- units ---------------------------------------------------------------
 
 func _tick_unit(u, dt: float) -> void:
-	if u.stunned > time:
+	if u.turned > 0.0 and time >= u.turned:
+		_turn(u, 0.0)
+	if u.stunned > time or u.asleep > time:
 		return
+	if u.feared > 0.0:
+		if time < u.feared:
+			_walk(u, dt)
+			return
+		u.feared = 0.0
+		if u.order in ["move", "amove"]:
+			_set_path(u, u.dest)
 	u.cooldown -= dt
 	u.second_wind -= dt
 	u.repath -= dt
@@ -589,14 +648,14 @@ func _tick_unit(u, dt: float) -> void:
 	if u.kind == "wagon" and u.order == "harvest":
 		_tick_wagon(u, dt)
 		return
-	if u.target != null and (not u.target.alive or (not u.target.is_building and u.target.inside != null)):
+	if u.target != null and (not u.target.alive or u.target.team == u.team or (not u.target.is_building and u.target.inside != null)):
 		u.target = null
 		if u.order == "attack":
 			u.order = "idle"
 		elif u.order == "amove":
 			_set_path(u, u.dest)
 
-	if u.kind in ["cleric", "paladin"] and u.mend_ready <= time and (u.id + ticks) % 8 == 0:
+	if (u.kind == "paladin" or (u.kind == "cleric" and u.build.is_empty())) and u.mend_ready <= time and (u.id + ticks) % 8 == 0:
 		_mend(u)
 	# Finish the swing or spell before stepping off, unless told to move.
 	if u.order != "move" and u.order != "train" and time - u.struck < 0.45:
@@ -637,7 +696,7 @@ func _fight(u, dt: float) -> void:
 		u.path_i = 0
 		u.facing = (u.target.pos - u.pos).normalized()
 		if u.cooldown <= 0.0:
-			u.cooldown = Data.ROUND * rng.randf_range(0.95, 1.05)
+			u.cooldown = u.stats.get("every", Data.ROUND) * rng.randf_range(0.95, 1.05)
 			_attack(u)
 		_separate(u, dt)
 		return
@@ -655,7 +714,12 @@ func _attack(u) -> void:
 		u.second_ready = time + 35.0
 	if _cast(u):
 		return
+	if not u.stats.get("skill", {}).is_empty():
+		_use(u, u.stats.skill)
+		return
 	var style: String = Data.CLASSES[u.kind].style if Data.CLASSES.has(u.kind) else "melee"
+	if not u.build.is_empty():
+		style = "arrow" if u.stats.range > 2.0 else "melee"
 	var t = u.target
 	for i in u.stats.attacks:
 		if t == null or not t.alive:
@@ -673,23 +737,28 @@ func roll(dice: Array) -> int:
 	return total
 
 
-func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0) -> void:
+func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col: String = "") -> bool:
 	var d20 := rng.randi_range(1, 20)
 	var to_hit: int = weapon.hit
 	if not attacker.is_building:
 		if attacker.mocked:
 			d20 = mini(d20, rng.randi_range(1, 20))
 			attacker.mocked = false
+		elif attacker.hexed > time:
+			d20 = mini(d20, rng.randi_range(1, 20))
 		if attacker.inspired:
 			to_hit += rng.randi_range(1, 6)
 			attacker.inspired = false
+	if not t.is_building and (t.marked or t.stunned > time or t.asleep > time):
+		d20 = maxi(d20, rng.randi_range(1, 20))
+		t.marked = false
 	var hit: bool = d20 == 20 or (d20 != 1 and d20 + to_hit >= t.ac())
 	var offset := Vector2.ZERO if hit else Vector2(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.7))
-	effects.append({"type": style, "kind": attacker.kind, "from": attacker.pos, "to": t.pos + offset, "tower": attacker.is_building,
+	effects.append({"type": style, "col": col, "kind": attacker.kind, "from": attacker.pos, "to": t.pos + offset, "tower": attacker.is_building,
 		"facing": Vector2.ZERO if attacker.is_building else attacker.facing,
 		"t": -0.12 * index, "dur": 0.3})
 	if not hit:
-		return
+		return false
 	var amount: int = roll(weapon.dice) + weapon.mod
 	if d20 == 20:
 		amount += roll(weapon.dice)
@@ -698,11 +767,14 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0) -> 
 	effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount), "crit": d20 == 20,
 		"t": -0.12 * index, "dur": 0.8})
 	damage(t, amount, attacker)
+	return true
 
 
 ## What a class adds to a hit: extra dice, and conditions on the target.
 func _extra_damage(u, t) -> int:
 	var extra := 0
+	if not u.build.is_empty() and u.kind in ["ranger", "bard", "wizard"]:
+		return 0  # their chosen attack takes the place of these spells
 	match u.kind:
 		"barbarian":
 			if u.raging > time:
@@ -734,6 +806,194 @@ func _extra_damage(u, t) -> int:
 	return extra
 
 
+## Carries out an attack chosen in the Character Creator. See skills.gd for what the shapes mean.
+func _use(u, s: Dictionary) -> void:
+	var t = u.target
+	# Attacks that do no harm themselves are cast when ready, with a simple cantrip in between.
+	# Buildings cannot be held, cursed or frightened, so they get the cantrip as well.
+	if s.shape != "weapon" and s.dice[0] == 0 and s.kill == 0 or (t.is_building and s.shape == "curse"):
+		if t.is_building or u.spell_ready > time:
+			_strike(u, t, {"hit": u.stats.spell_hit, "dice": [Data.growth(u.level), 8], "mod": 0}, "shot", 0, s.col)
+			return
+		u.spell_ready = time + s.every
+	match s.shape:
+		"weapon":
+			var style := "arrow" if u.stats.range > 2.0 else "melee"
+			for i in u.stats.attacks:
+				if not t.alive:
+					t = _find_target(u, u.stats.range)
+					if t == null:
+						return
+					u.target = t
+				if _strike(u, t, u.stats, style, i, s.col) and (i == 0 or s.each):
+					effects.append({"type": "flash", "col": s.col, "from": t.pos, "to": t.pos, "r": maxf(s.r, 0.6), "t": 0.0, "dur": 0.4})
+					var extra := roll(s.dice)
+					for o in _around(u, t.pos, s.r) if s.r > 0.0 else [t]:
+						_hurt(u, o, extra if o == t else ceili(extra / 2.0), 0.15)
+						_afflict(u, o, s.does, s.secs)
+		"bolts":
+			for i in s.count:
+				if not t.alive:
+					t = _find_target(u, u.stats.range)
+					if t == null:
+						return
+					u.target = t
+				var style := "melee" if s.range < 2.0 else "shot"
+				var before: int = t.hp
+				var hit := true
+				if s.sure:
+					effects.append({"type": "shot", "col": s.col, "kind": u.kind, "from": u.pos, "to": t.pos, "facing": u.facing, "t": -0.07 * i, "dur": 0.3})
+					_hurt(u, t, roll(s.dice) + s.plus, 0.07 * i)
+				else:
+					hit = _strike(u, t, {"hit": u.stats.spell_hit, "dice": s.dice, "mod": s.plus}, style, i, s.col)
+				if hit:
+					_afflict(u, t, s.does, s.secs)
+					if s.drain:
+						u.hp = mini(u.max_hp, u.hp + ceili((before - maxi(t.hp, 0)) / 2.0))
+		"curse":
+			var picked: Array = [t]
+			if s.dice[0] == 0 or s.count > 1:
+				# Prefer foes who are not already held, and spread out.
+				picked = _foes(u, u.pos, u.stats.range + 0.5).filter(func(o): return not _afflicted(o, s.does))
+				picked.sort_custom(func(a, b): return a.pos.distance_squared_to(t.pos) < b.pos.distance_squared_to(t.pos))
+				picked = picked.slice(0, s.count)
+			for o in picked:
+				effects.append({"type": "beam", "col": s.col, "kind": u.kind, "from": u.pos, "to": o.pos, "facing": u.facing, "t": 0.0, "dur": 0.4})
+				_afflict_or_hurt(u, o, s, roll(s.dice) + s.plus)
+		"chain":
+			var hit: Array = [t]
+			while hit.size() < s.count:
+				var near := _foes(u, hit[-1].pos, s.r).filter(func(o): return not o in hit)
+				if near.is_empty():
+					break
+				hit.append(near[0])
+			for i in hit.size():
+				var from: Vector2 = u.pos if i == 0 else hit[i - 1].pos
+				effects.append({"type": "beam", "col": s.col, "kind": u.kind if i == 0 else "", "from": from, "to": hit[i].pos, "facing": u.facing, "t": -0.06 * i, "dur": 0.4})
+				_afflict_or_hurt(u, hit[i], s, roll(s.dice) + s.plus)
+		"zone", "spirit":
+			zones.append({"by": u, "team": u.team, "pos": t.pos, "skill": s, "dc": 8 + u.stats.spell_hit, "from": time, "until": time + s.lasts, "next": time, "facing": u.facing})
+		_:
+			var at: Vector2 = u.pos if s.shape in ["burst", "cone", "line"] else t.pos
+			var long: float = u.stats.range + 0.6
+			effects.append({"type": s.shape, "falls": s.falls, "col": s.col, "kind": u.kind, "from": u.pos, "to": at if s.shape in ["blast", "burst"] else u.pos + u.facing * long,
+				"facing": u.facing, "r": s.r, "t": 0.0, "dur": 0.7})
+			var amount: int = roll(s.dice) + s.plus
+			var struck: Array = []
+			if s.shape in ["blast", "burst"]:
+				struck = _around(u, at, s.r)
+			else:
+				for o in _around(u, u.pos, long + 0.4):
+					var to: Vector2 = o.pos - u.pos
+					var side: float = absf(to.cross(u.facing))
+					if to.dot(u.facing) > 0.0 and side < (0.7 if s.shape == "line" else maxf(0.7, to.dot(u.facing) * 0.6)) + o.radius():
+						struck.append(o)
+			if not t in struck and t.alive:
+				struck.append(t)
+			for o in struck:
+				_afflict_or_hurt(u, o, s, amount)
+
+
+## Enemy units and buildings of u that a circle touches.
+func _around(u, at: Vector2, r: float) -> Array:
+	return _foes(u, at, r + 0.3) + buildings.filter(func(b): return b.team != u.team and b.alive and b.distance_to(at) <= r)
+
+
+## One foe caught by a spell: a saving throw, then damage and the spell's condition.
+func _afflict_or_hurt(u, o, s: Dictionary, amount: int, dc: int = 0) -> void:
+	if dc == 0:
+		dc = 8 + u.stats.spell_hit
+	if s.kill > 0 and not o.is_building and o.hp <= s.kill:
+		_hurt(u, o, o.hp, 0.2)
+		return
+	var saved: bool = not o.is_building and not s.sure and rng.randi_range(1, 20) + 2 + floori(o.level / 4.0) >= dc
+	if amount > 0 and not (saved and s.none):
+		_hurt(u, o, ceili(amount / 2.0) if saved else amount, 0.2)
+	if not saved:
+		_afflict(u, o, s.does, s.secs)
+
+
+func _afflicted(o, what: String) -> bool:
+	match what:
+		"stun": return o.stunned > time + 0.5
+		"sleep": return o.asleep > time + 0.5 or o.stunned > time + 0.5
+		"root": return o.rooted > time
+		"slow": return o.slowed > time
+		"hex": return o.hexed > time
+		"weak": return o.weak > time
+		"fear": return o.feared > time
+	return false
+
+
+func _afflict(u, o, what: String, secs: float) -> void:
+	if what == "" or o.is_building or not o.alive:
+		return
+	match what:
+		"stun", "sleep":
+			if what == "stun":
+				o.stunned = maxf(o.stunned, time + secs)
+			else:
+				o.asleep = maxf(o.asleep, time + secs)
+			effects.append({"type": "stun", "unit": o, "sleep": what == "sleep", "from": o.pos, "to": o.pos, "t": 0.0, "dur": secs})
+		"root": o.rooted = maxf(o.rooted, time + secs)
+		"slow": o.slowed = maxf(o.slowed, time + secs)
+		"hex": o.hexed = maxf(o.hexed, time + secs)
+		"weak": o.weak = maxf(o.weak, time + secs)
+		"mark": o.marked = true
+		"push":
+			for i in 4:
+				_try_move(o, (o.pos - u.pos).normalized() * secs * 0.25)
+		"fear":
+			o.feared = time + secs
+			o.target = null
+			_set_path(o, (o.pos + (o.pos - u.pos).normalized() * 7.0).clamp(Vector2.ONE, Vector2.ONE * (SIZE - 2)))
+		"turn":
+			if o.turned <= time:
+				_turn(o, time + secs)
+
+
+## Changes sides until the given time, or back again.
+func _turn(o, until: float) -> void:
+	o.turned = until
+	o.team = Data.ENEMY if o.team == Data.PLAYER else Data.PLAYER
+	o.target = null
+	o.think = 0.0
+	effects.append({"type": "flash", "col": "mind", "from": o.pos, "to": o.pos, "r": 0.8, "t": 0.0, "dur": 0.5})
+
+
+func _tick_zones() -> void:
+	for z in zones:
+		var s: Dictionary = z.skill
+		if s.follow:
+			if not z.by.alive or z.by.inside != null:
+				z.until = 0.0
+				continue
+			z.pos = z.by.pos
+		if time < z.next:
+			continue
+		z.next = time + Data.ROUND
+		var caught := _foes_of(z.team, z.pos, s.r)
+		if s.shape == "spirit":
+			if caught.is_empty():
+				continue
+			var o = caught[0]
+			for c in caught:
+				if c.pos.distance_squared_to(z.pos) < o.pos.distance_squared_to(z.pos):
+					o = c
+			z.pos = o.pos
+			caught = [o]
+		var amount: int = roll(s.dice) + s.plus
+		for o in caught:
+			_afflict_or_hurt(z.by, o, s, amount, z.dc)
+	zones = zones.filter(func(z): return z.until > time)
+
+
+## As _around, for a spell whose caster may have fallen or changed sides since.
+func _foes_of(side: int, at: Vector2, r: float) -> Array:
+	return units.filter(func(o): return o.team != side and o.alive and o.inside == null and o.pos.distance_to(at) <= r + 0.3) \
+		+ buildings.filter(func(b): return b.team != side and b.alive and b.distance_to(at) <= r)
+
+
 ## Living friends of u around a point, not counting u.
 func _allies(u, at: Vector2, reach: float) -> Array:
 	return units.filter(func(o): return o != u and o.team == u.team and o.alive and o.inside == null and o.pos.distance_to(at) <= reach)
@@ -746,6 +1006,8 @@ func _foes(u, at: Vector2, reach: float) -> Array:
 ## Classes cast by themselves when a spell is ready and worth it. True if it took the place of the attack.
 func _cast(u) -> bool:
 	var t = u.target
+	if not u.build.is_empty() and u.kind != "bard":
+		return false
 	match u.kind:
 		"wizard":
 			if u.level >= 5 and u.spell_ready <= time and (t.hp > 25 or _foes(u, t.pos, 2.0).size() >= 2):
@@ -835,7 +1097,11 @@ func _mend(u) -> void:
 func damage(t, amount: int, attacker) -> void:
 	if not t.alive:
 		return
-	if not t.is_building and t.raging > time:
+	if not t.is_building:
+		t.asleep = 0.0
+		if t.raging > time:
+			amount = ceili(amount / 2.0)
+	if attacker != null and not attacker.is_building and attacker.weak > time:
 		amount = ceili(amount / 2.0)
 	t.hp -= amount
 	if t.hp <= 0:
@@ -872,7 +1138,7 @@ func _gain_xp(u, amount: int) -> void:
 	if not Data.CLASSES.has(u.kind):
 		return
 	u.xp += amount
-	while u.level < Data.MAX_LEVEL and u.xp >= Data.xp_needed(u.level):
+	while u.level < u.cap() and u.xp >= Data.xp_needed(u.level):
 		u.xp -= Data.xp_needed(u.level)
 		u.level += 1
 		u.refresh(false)

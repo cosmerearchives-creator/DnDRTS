@@ -3,6 +3,7 @@ extends Control
 ## and thumb buttons for army commands at the bottom left.
 
 const Data = preload("res://scripts/data.gd")
+const Skills = preload("res://scripts/skills.gd")
 const Minimap = preload("res://scripts/minimap.gd")
 const WIDTH := 280.0
 const HOLD := 0.5          # seconds to hold a tile to cancel it
@@ -23,6 +24,11 @@ var school := VBoxContainer.new()
 var level_label := Label.new()
 var class_grid: GridContainer
 var class_buttons := {}
+var recruit_grid: GridContainer
+var build_ids: Array = []     # the builds that have tiles now
+var face := TextureRect.new() # portrait of the one selected
+var doomed := ""              # build that one more hold will remove
+var doomed_at := -10.0
 var upgrade_button: Button
 var eject_button: Button
 var sell_button: Button
@@ -82,9 +88,18 @@ func _ready() -> void:
 	pages.build = _grid(col)
 	for kind in Data.BUILD_MENU:
 		_tile(pages.build, kind, Data.BUILDINGS[kind])
-	pages.recruit = _grid(col)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	var first := _grid(list)
 	for kind in Data.RECRUITS:
-		_tile(pages.recruit, kind, Data.RECRUITS[kind])
+		_tile(first, kind, Data.RECRUITS[kind])
+	var bring := _button("Import build", func(): main.pick_build(), Vector2(0, 50))
+	list.add_child(bring)
+	recruit_grid = _grid(list)
+	recruit_grid.add_theme_constant_override("h_separation", 6)
+	pages.recruit = _scroller(list, 0)
+	pages.recruit.size_flags_vertical = SIZE_EXPAND_FILL
+	col.add_child(pages.recruit)
 	pages.info = _info_page()
 	col.add_child(pages.info)
 
@@ -123,6 +138,7 @@ func _ready() -> void:
 	again.set_anchors_and_offsets_preset(PRESET_CENTER)
 	again.position += Vector2(-wide * 0.5, 90)
 	shown_gold = main.sim.gold
+	refresh_builds()
 	show_page("build")
 
 
@@ -206,10 +222,72 @@ func _grid(parent: Control) -> GridContainer:
 	return g
 
 
-func _tile(parent: Control, kind: String, def: Dictionary) -> void:
+func _scroller(inside: Control, tall: float) -> ScrollContainer:
+	var s := ScrollContainer.new()
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.scroll_deadzone = 12
+	s.custom_minimum_size = Vector2(0, tall)
+	s.add_child(inside)
+	return s
+
+
+func _picture(texture: Texture2D, size_: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = texture
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(size_, size_)
+	t.mouse_filter = MOUSE_FILTER_IGNORE
+	return t
+
+
+## Makes the portrait tiles and the school buttons match the saved builds.
+func refresh_builds() -> void:
+	held = ""
+	for id in build_ids:
+		tiles[id].button.queue_free()
+		tiles.erase(id)
+		class_buttons[id].queue_free()
+		class_buttons.erase(id)
+	build_ids = main.sim.builds.keys()
+	build_ids.sort_custom(func(a, b): return main.sim.builds[a].name.naturalnocasecmp_to(main.sim.builds[b].name) < 0)
+	for i in build_ids.size():
+		var id: String = build_ids[i]
+		var who: Dictionary = main.sim.builds[id]
+		_tile(recruit_grid, id, main.sim.recruit_def(id), who.portrait)
+		var b := _button(who.name, func(): main.learn(_building(), id), Vector2(118, 44))
+		b.icon = who.portrait
+		b.expand_icon = true
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.text = who.name.left(22)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_constant_override("icon_max_width", 34)
+		b.mouse_filter = MOUSE_FILTER_PASS
+		class_grid.add_child(b)
+		class_grid.move_child(b, i)
+		class_buttons[id] = b
+
+
+func _tile(parent: Control, kind: String, def: Dictionary, portrait: Texture2D = null) -> void:
 	var b := _button("", Callable(), Vector2(123, 90))
+	b.mouse_filter = MOUSE_FILTER_PASS
+	if portrait != null:
+		b.custom_minimum_size = Vector2(118, 136)
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var pic := _picture(portrait, 78)
+		b.add_child(pic)
+		pic.position = Vector2(20, 4)
+		pic.size = Vector2(78, 78)
+		var caption := Label.new()
+		_text(caption, 14, Color.WHITE)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.clip_text = true
+		caption.position = Vector2(4, 84)
+		caption.size = Vector2(110, 48)
+		b.add_child(caption)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", 16 if portrait == null else 14)
 	b.button_down.connect(func(): held = kind; held_for = 0.0)
 	b.pressed.connect(func():
 		if held == kind:
@@ -223,20 +301,26 @@ func _tile(parent: Control, kind: String, def: Dictionary) -> void:
 	bar.mouse_filter = MOUSE_FILTER_IGNORE
 	b.add_child(bar)
 	parent.add_child(b)
-	tiles[kind] = {"button": b, "bar": bar, "def": def}
+	tiles[kind] = {"button": b, "bar": bar, "def": def, "caption": b.get_child(1) if portrait != null else null}
 
 
 func _info_page() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
+	face = _picture(null, 104)
+	box.add_child(face)
 	_text(info, 16, Color.WHITE)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(info)
 	box.add_child(school)
 	school.add_theme_constant_override("separation", 8)
-	class_grid = _grid(school)
+	var classes := VBoxContainer.new()
+	class_grid = _grid(classes)
+	class_grid.add_theme_constant_override("h_separation", 6)
+	school.add_child(_scroller(classes, 148))
 	for kind in Data.CLASSES:
-		var b := _button(Data.CLASSES[kind].name, func(): main.learn(_building(), kind), Vector2(123, 44))
+		var b := _button(Data.CLASSES[kind].name, func(): main.learn(_building(), kind), Vector2(118, 44))
+		b.mouse_filter = MOUSE_FILTER_PASS
 		class_grid.add_child(b)
 		class_buttons[kind] = b
 	var row := HBoxContainer.new()
@@ -268,7 +352,9 @@ func _info_page() -> VBoxContainer:
 
 func _use_tile(kind: String) -> void:
 	var sim = main.sim
-	if Data.RECRUITS.has(kind):
+	if sim.builds.has(kind) and not sim.can_recruit(kind):
+		sim.say("%s needs %s" % [sim.builds[kind].name, Data.BUILDINGS[sim.recruit_def(kind).school].name])
+	elif Data.RECRUITS.has(kind) or sim.builds.has(kind):
 		sim.queue_recruit(kind)
 	elif not sim.build.is_empty() and sim.build.kind == kind:
 		if sim.build.ready:
@@ -281,7 +367,14 @@ func _use_tile(kind: String) -> void:
 
 func _cancel_tile(kind: String) -> void:
 	var sim = main.sim
-	if Data.RECRUITS.has(kind):
+	if sim.builds.has(kind) and not kind in sim.recruits:
+		if doomed == kind and sim.time - doomed_at < 6.0:
+			main.remove_build(kind)
+		else:
+			doomed = kind
+			doomed_at = sim.time
+			sim.say("Hold %s again to remove it from the list" % sim.builds[kind].name)
+	elif Data.RECRUITS.has(kind) or sim.builds.has(kind):
 		sim.cancel_recruit(kind)
 	elif not sim.build.is_empty() and sim.build.kind == kind:
 		sim.cancel_build()
@@ -302,6 +395,8 @@ func _change_target(by: int) -> void:
 
 func _process(delta: float) -> void:
 	var sim = main.sim
+	if held != "" and not (tiles.has(held) and tiles[held].button.is_pressed()):
+		held = ""  # it turned into a scroll
 	if held != "":
 		held_for += delta
 		if held_for >= HOLD:
@@ -357,8 +452,9 @@ func _update_tile(kind: String) -> void:
 	var b: Button = t.button
 	var progress := 0.0
 	var second := "%d" % t.def.cost
-	if Data.RECRUITS.has(kind):
-		b.disabled = not sim.has_building(t.def.needs)
+	if Data.RECRUITS.has(kind) or sim.builds.has(kind):
+		b.disabled = Data.RECRUITS.has(kind) and not sim.can_recruit(kind)
+		b.modulate = Color.WHITE if sim.can_recruit(kind) else Color(1, 1, 1, 0.5)
 		var n: int = sim.recruits.count(kind)
 		if n > 0:
 			second += "  x%d" % n
@@ -369,7 +465,10 @@ func _update_tile(kind: String) -> void:
 		if not sim.build.is_empty() and sim.build.kind == kind:
 			progress = sim.build.progress
 			second = "PLACE" if sim.build.ready else "%d%%" % int(progress * 100)
-	b.text = "%s\n%s" % [t.def.name, second]
+	if t.caption != null:
+		t.caption.text = "%s\n%s" % [t.def.name, second]
+	else:
+		b.text = "%s\n%s" % [t.def.name, second]
 	t.bar.size = Vector2(b.size.x * progress, b.size.y)
 
 
@@ -378,6 +477,8 @@ func _update_selection() -> void:
 	var b = _building()
 	school.visible = b != null and b.def.has("teaches")
 	sell_button.visible = b != null
+	face.texture = sel[0].build.get("portrait") if sel.size() == 1 and not sel[0].is_building else null
+	face.visible = face.texture != null
 	eject_button.visible = school.visible
 	if b != null:
 		sell_button.text = "Sell for\n%d" % floori(b.def.cost * 0.5)
@@ -391,18 +492,27 @@ func _update_selection() -> void:
 			if school.visible:
 				level_label.text = "Train to\nLv %d" % s.target_level
 				for kind in class_buttons:
-					class_buttons[kind].visible = kind in s.def.teaches
+					class_buttons[kind].visible = (main.sim.builds[kind].kind if main.sim.builds.has(kind) else kind) in s.def.teaches
 					_lit(class_buttons[kind], not main.pupils.is_empty())
 				info.text = "%s\nTraining %d of %d\n%s" % [s.title(), s.trainees.size(), Data.TRAIN_SLOTS,
 					"Pick a class for these %d:" % main.pupils.size() if not main.pupils.is_empty() else "Tap a class to train one:"]
-				upgrade_button.disabled = s.tier >= 3 or s.upgrading > 0.0
-				upgrade_button.text = "Highest tier" if s.tier >= 3 else ("Upgrading..." if s.upgrading > 0.0 \
+				upgrade_button.disabled = s.tier >= Data.TIER_CAP.size() - 1 or s.upgrading > 0.0
+				upgrade_button.text = "Highest tier" if s.tier >= Data.TIER_CAP.size() - 1 else ("Upgrading..." if s.upgrading > 0.0 \
 					else "Upgrade to Lv %d (%d)" % [Data.TIER_CAP[s.tier + 1], Data.UPGRADE_COST[s.tier]])
 				eject_button.disabled = s.trainees.is_empty()
+		elif not s.build.is_empty() and s.level > 0:
+			if s.stats.skill.is_empty() or s.stats.skill.shape == "weapon":
+				info.text += "\n%s: %d x %dd%d%+d" % [s.stats.weapon, s.stats.attacks, s.stats.dice[0], s.stats.dice[1], s.stats.mod]
+			if not s.stats.skill.is_empty():
+				info.text += "\n" + Skills.describe(s.stats.skill)
+			for step in s.build.plan:
+				if step.level > s.level:
+					info.text += "\nLv %d: %s" % [step.level, Skills.ROWS[step.skill][0]]
+					break
 		elif Data.CLASSES.has(s.kind):
 			var c: Dictionary = Data.CLASSES[s.kind]
 			info.text += "\n%s: %d x %dd%d%s\n%s" % [c.weapon, s.stats.attacks, s.stats.dice[0], s.stats.dice[1], "+%d" % s.stats.mod if s.stats.mod > 0 else "", c.about]
-		if not s.is_building and s.level > 0 and s.level < Data.MAX_LEVEL:
+		if not s.is_building and s.level > 0 and s.level < s.cap():
 			info.text += "\nXP %d / %d" % [s.xp, Data.xp_needed(s.level)]
 		return
 	var counts := {}

@@ -9,12 +9,18 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 1. Build Cottages, then a Gold Refinery (comes with a wagon that mines gold for you).
 2. Build schools: a Barracks for melee (Barbarian, Fighter, Monk, Paladin), an Archery Range for archers (Ranger, Rogue) and an Arcane Circle for spellcasters (Bard, Cleric, Druid, Sorcerer, Warlock, Wizard).
 3. Recruit commoners, select them, tap a school and pick a class. Or tap a school and then a class to train one commoner at a time.
-4. Upgrade schools to raise the level cap: 3, then 6, then 10. Units can go back for more training.
+4. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Units can go back for more training.
 5. Destroy the warchief's camp in the dead lands and the goblin outpost in the snow. Raids start after about 3.5 minutes.
 
 Gold is the only resource. Buildings need workers, and cottages house them: run short and everything you build or train takes twice as long. Your army needs no housing.
 
 The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
+
+## Units from the Character Creator
+
+In the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator), open Unit Library, export a unit with Save RTS ZIP, then in this game open Recruit and tap Import build. The unit appears there by portrait. Each tap buys one: they walk to the right school and train as that build. Hold a portrait to cancel one, or hold twice with none queued to remove the build.
+
+A unit has one main attack, which changes at the levels chosen in the creator. All 98 attacks the creator offers work here; they are rows in `scripts/skills.gd`. Units with no attack chosen use their weapon.
 
 ## Touch controls
 
@@ -37,6 +43,8 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 ## Code
 
 - `scripts/data.gd`: all costs, stats and balance numbers
+- `scripts/skills.gd`: every attack from the Character Creator, one row each
+- `scripts/builds.gd`: reads the creator's ZIP files
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
 - `art/`: every picture, rendered from 3D models. `tools/models.py` builds the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
@@ -45,6 +53,7 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
 - `tests/classes.gd`: takes close-ups of all twelve classes fighting
+- `tests/builds.gd`: pictures of imported builds and their attacks
 - `tests/bench.gd`: times a 120 unit battle
 
 Android build: `godot --headless --path . --export-debug Android build/DnDRTS.apk`
