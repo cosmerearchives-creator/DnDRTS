@@ -13,7 +13,8 @@ def tint(a, c): a[..., :3] = np.clip(a[..., :3] * np.array(c), 0, 255).astype(np
 # Dusk: snow must not outshine the units standing on it.
 TINT = {"forest": (.80, .82, .88), "dead": (.92, .95, 1.0), "snow": (.62, .67, .77), "dirt": (.62, .68, .76)}
 # Units are kept smaller than buildings, so the sheet stays within the 4096 that every phone can load.
-KEEP = {"ogre": .66, "wagon": .76, "orc": .76}
+KEEP = {"ogre": .66, "wagon": .76, "orc": .76, "troll": .66, "giant": .54, "dragon": .43}
+BEASTS = ("skeleton", "shaman", "troll", "giant", "lich", "dragon")
 def shrink(a, f):
     h, w = a.shape[:2]; nh, nw = max(1, round(h * f)), max(1, round(w * f)); p = a.astype(np.float32) / 255; p[..., :3] *= p[..., 3:]
     b = oiio.ImageBufAlgo.resize(oiio.ImageBuf(p), filtername="lanczos3", roi=oiio.ROI(0, nw, 0, nh, 0, 1, 0, 4)).get_pixels(oiio.FLOAT); b = np.clip(b, 0, 1)
@@ -26,6 +27,7 @@ for f in sorted(glob.glob(SRC + "/*.json")):
     if look == "snow": img = tint(img, (.74, .79, .88))
     if sheet == "ogre": img = tint(img, (.74, .72, .70))
     if sheet == "commoner": img = tint(img, (.86, .86, .90))
+    if sheet in ("dragon", "troll", "giant"): c = img[..., :3]; img[..., :3] = np.clip((c * .78 + c.mean(-1, keepdims=True) * .22) * (.68 if sheet == "dragon" else .84), 0, 255)
     if sheet in ("goblin", "orc"): c = img[..., :3]; img[..., :3] = np.clip((c * .68 + c.mean(-1, keepdims=True) * .32) * .86, 0, 255)
     # Drop the faintest haze of shadow, which would only make every sprite bigger.
     dark = img[..., :3].max(-1) < 12; img[..., 3] = np.where(dark, np.clip((img[..., 3].astype(int) - 62) * 1.45, 0, 255), img[..., 3])
@@ -53,7 +55,8 @@ def pack(names):
     H = -(-int(top.max()) // 4) * 4; sheet = np.zeros((H, W, 4), np.uint8)
     for n in mine: x, y, _ = at[n]; a = sprites[n][0]; sheet[y:y + a.shape[0], x:x + a.shape[1]] = a
     sheets.append(sheet); return rest
-groups = [[n for n in sprites if "/" not in n or n.split("/")[0] in COMMON], [n for n in sprites if "/" in n and n.split("/")[0] not in COMMON]]
+kind = lambda n: 0 if "/" not in n or n.split("/")[0] in COMMON else 2 if n.split("/")[0] in BEASTS else 1
+groups = [[n for n in sprites if kind(n) == i] for i in range(3)]
 rest = []
 for g in groups: rest = pack(g + rest)
 while rest: rest = pack(rest)

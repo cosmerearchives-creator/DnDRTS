@@ -38,7 +38,7 @@ def lay(items, cols, w, h, ax, ay):
         if isinstance(mod, m.Model):
             L = list(mod.lights) + [(p, m.TIP_LIGHT[sheet], .9) for p in mod.marks.values() if sheet in m.TIP_LIGHT]
             for p, kind, power in L:
-                l = bpy.data.lights.new("p", 'POINT'); l.color = m.rgb({"fire": "ff8a35", "eld": "5dff6a", "mana": "3aa8ff", "frost": "4aa8ff", "leaf": "b8ff3a", "holy": "ffcf6a"}[kind]); l.energy = power; l.shadow_soft_size = .06
+                l = bpy.data.lights.new("p", 'POINT'); l.color = m.rgb({"fire": "ff8a35", "eld": "5dff6a", "mana": "3aa8ff", "frost": "4aa8ff", "leaf": "b8ff3a", "holy": "ffcf6a", "spark": "a8c8ff"}[kind]); l.energy = power; l.shadow_soft_size = .06
                 lo = bpy.data.objects.new("p", l); sc.collection.objects.link(lo); q = spin @ (Vector(p) * scale); lo.location = at + q + (spin @ Vector((0, -.05, .03)) if mod.marks else Vector())
                 lo.light_linking.receiver_collection = lit
             if mod.lights: info["lights"][name] = [[*project(spin @ (Vector(p) * scale)), kind, power] for p, kind, power in mod.lights]
@@ -46,7 +46,9 @@ def lay(items, cols, w, h, ax, ay):
         info["sprites"].append([name, x, y, w, h, x + ax, y + ay])
     W = max(W, min(cols, len(items)) * w); H = y0 + math.ceil(len(items) / cols) * h
 
-BIG = {"ogre": 1.75, "orc": 1.22, "goblin": 0.82, "wagon": 1.2, "barbarian": 1.08}
+BIG = {"ogre": 1.75, "orc": 1.22, "goblin": 0.82, "wagon": 1.2, "barbarian": 1.08, "shaman": 1.36, "lich": 1.46, "troll": 1.85, "giant": 2.5, "dragon": 2.1}
+# Pictures of the big ones: width, height, and where their feet are.
+ROOM = {"shaman": (200, 170, 85, 118), "lich": (200, 170, 85, 118), "ogre": (210, 180, 90, 125), "troll": (240, 190, 95, 135), "giant": (330, 270, 130, 190), "dragon": (430, 330, 190, 235)}
 def turned(d): return math.pi / 2 - d * math.pi / 4   # d: map direction, 0 = +x, 2 = +y
 if sheet == "buildings":
     three = [("hall", m.hall, .95), ("refinery", m.refinery, 1), ("stronghold", m.stronghold, 1)]
@@ -62,9 +64,9 @@ elif sheet == "wagon":
     fr = [m.wagon(i % 4, i >= 4) for i in range(8)]
     lay([("wagon/%d/%d" % (d, i), fr[i], turned(d), BIG["wagon"], .004, False) for d in range(8) for i in range(8)], 8, 180, 150, 80, 95)
 elif sheet != "ground":
-    s = 1.17 * BIG.get(sheet, 1) if sheet != "ogre" else 1.75; big = sheet == "ogre"
+    s = BIG[sheet] if sheet in ROOM else 1.17 * BIG.get(sheet, 1)
     fr = [getattr(m, sheet)(i) for i in range(m.FRAMES)]
-    lay([("%s/%d/%d" % (sheet, d, i), fr[i], turned(d), s, 0, True) for d in range(8) for i in range(m.FRAMES)], m.FRAMES, *((210, 180, 90, 125) if big else (140, 120, 60, 82)))
+    lay([("%s/%d/%d" % (sheet, d, i), fr[i], turned(d), s, 0, True) for d in range(8) for i in range(m.FRAMES)], m.FRAMES, *ROOM.get(sheet, (140, 120, 60, 82)))
 
 if sheet == "ground":
     # A patch that repeats every P cells, so the picture repeats too.

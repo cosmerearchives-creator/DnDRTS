@@ -697,3 +697,107 @@ def archery():
         timber(M, (x, y + .32, 0), (x, y + .06, .7 * s), .04)
         for k in range(3): e = c + n * .03 + Vector((R.uniform(-.12, .12), 0, R.uniform(-.12, .12))); cyl(M, e, e + n * .2 + Vector((0, 0, .02)), .007, .007, "wood", 5, 1.8); cyl(M, e + n * .15, e + n * .2, .02, .016, "cream", 4, 1.4)
     banner(M, (a, .95 - 2 * b - .06, .8), 0, .2, .45); M.lights.append(((0, .3, .6), "fire", 3)); torch(M, (-a, .95 - 2 * b - .08, .5)); return M
+
+# ---------- tougher monsters ----------
+MAT.update(troll=material("troll", "47594a", .7, 0, 9, .8, .5, moss=False), frostskin=material("frostskin", "6f8fa8", .6, 0, 11, .4, .35, moss=False),
+    fur=material("fur", "8d8a84", .95, 0, 30, 1, .6, moss=False), scale=material("scale", "7a1710", .5, .1, 22, 1, .6, moss=False), belly=material("belly", "a5652c", .6, 0, 16, .7, .4, moss=False),
+    wing=material("wing", "5a130d", .75, 0, 8, .5, .5, moss=False), grave=material("grave", "2a2433", .95, 0, 26, .6, .45, moss=False), spark=glow("spark", "a8c8ff", 10))
+
+def bones(M, a, b, r=.014): cyl(M, a, b, r, r * .8, "bone", 7); [ball(M, p, r * 1.5, "bone", .95, n=7) for p in (a, b)]
+def skeleton(f):
+    M, P = Model(), pose(f); at = P["at"]
+    if at is not None: P["lean"] = 0
+    for s in (-1, 1): fy, fz = P["feet"][s]; h, ft = Vector((s * .05, 0, .4)), Vector((s * .065, fy, .05 + fz)); k = bend(h, ft, .36, (0, -1, 0)); bones(M, h, k, .017); bones(M, k, ft, .014); ball(M, ft + Vector((0, -.03, -.02)), .032, "bone", .9, .8, 1.6, .6, 8)
+    ball(M, (0, 0, .41), .062, "bone", .8, 1.1, .7, .6, 10); cyl(M, (0, .02, .4), (0, .02, .68), .018, .016, "bone", 7, .8); lathe(M, [(.1, .26), (.09, .36), (.075, .43)], "leather", 6, .25, squash=.8, tone=.7)
+    for k in range(5): lathe(M, [(.06 + .02 * math.sin(k * .7 + .4), .49 + k * .03), (.066 + .02 * math.sin(k * .7 + .4), .498 + k * .03), (.06 + .02 * math.sin(k * .7 + .4), .506 + k * .03)], "bone", squash=.72)
+    cyl(M, (-.11, 0, .625), (.11, 0, .625), .013, .013, "bone", 6); skull(M, (0, -.01, .755), .06); lathe(M, [(.063, .765), (.066, .785), (.05, .825), (.012, .85)], "iron", squash=1.05, tone=.6)
+    for s in (-1, 1): ball(M, (s * .024, -.066, .752), .008, "window", n=6)
+    cyl(M, (.05, .1, .4), (.1, .1, .68), .034, .04, "leather", 9, .9)
+    for k in range(4): p = Vector((.095 + .018 * math.cos(k * 1.6), .1 + .018 * math.sin(k * 1.6), .68)); cyl(M, p, p + Vector((.015, 0, .1)), .006, .01, "cream", 4)
+    if at is None: l, r, up, st = Vector((-.18, -.13 - .03 * P["sw"], .43)), Vector((.17, -.08 + .08 * P["sw"], .41)), Vector((.05, -.25, 1)).normalized(), None
+    else: l = [Vector((-.1, -.28, .55)), Vector((-.05, -.36, .62)), Vector((-.05, -.36, .62)), Vector((-.12, -.27, .54))][at]; r = [Vector((-.02, -.24, .56)), Vector((.05, -.04, .65)), Vector((.12, .03, .66)), Vector((.12, -.1, .54))][at]; up = Vector((.12, 0, 1)).normalized(); st = r if at < 2 else None
+    fwd = Vector((0, -1, 0)); fwd = (fwd - up * fwd.dot(up)).normalized(); bow(M, l, up, fwd, st)
+    for s, h in ((-1, l), (1, r)): sh = Vector((s * .11, 0, .62)); e = bend(sh, h, .36, (s * .8, .7, -.7)); bones(M, sh, e, .013); bones(M, e, h, .011)
+    if at in (0, 1): d = (l - r).normalized(); cyl(M, r, r + d * .44, .005, .005, "wood", 5, 1.8); cyl(M, r + d * .44, r + d * .48, .012, .001, "iron", 5)
+    M.marks["tip"] = l + Vector((0, -.05, .02)); return finish(M, P)
+def shaman(f):
+    M, P = Model(), pose(f); P["lean"] += .06; robe(M, P, "hide", "leather", 7, 1.08); lathe(M, [(.17, .5), (.155, .6), (.08, .69)], "fur", 9, .2, tone=.6)
+    ball(M, (0, -.045, .75), .07, "orc", 1, 1, 1.05, 1.1); ball(M, (0, -.085, .712), .048, "orc", 1, 1.15, .8, .7); box(M, (0, -.113, .77), (.08, .02, .014), "dark", tone=1)
+    for s in (-1, 1): cyl(M, (s * .032, -.113, .705), (s * .038, -.133, .75), .011, .002, "bone", 6); ball(M, (s * .024, -.118, .77), .007, "spark", n=6)
+    for k in range(9): a = (k - 4) * .28; p = Vector((math.sin(a) * .05, .03, .8)); cyl(M, p, p + Vector((math.sin(a) * .2, .07, .2 - abs(a) * .08)), .018, .004, ("crimson", "cream", "dark")[k % 3], 5, 1.4)
+    for k in range(7): a = (k - 3) * .4; skull(M, (math.sin(a) * .13, -math.cos(a) * .12, .57 - .03 * math.cos(a)), .02)
+    g, o, b, d = staff(M, P, "bark"); sleeve(M, -1, g, "hide", "orc", .05); sleeve(M, 1, o, "hide", "orc", .05); skull(M, b + d * .05, .055); m = d.to_track_quat('Z', 'Y')
+    for s in (-1, 1): cyl(M, b + d * .07 + m @ Vector((s * .04, 0, 0)), b + d * .17 + m @ Vector((s * .11, 0, 0)), .016, .003, "bone", 6); cyl(M, b - d * .03, b - d * .16 + Vector((s * .05, 0, -.02)), .012, .002, "crimson", 5)
+    ball(M, b + d * .15, .028, "spark", n=9); M.marks["tip"] = b + d * .15; return finish(M, P)
+def lich(f):
+    M, P = Model(), pose(f); robe(M, P, "grave", "gold", 12, 1.05); lathe(M, [(.175, .52), (.16, .6), (.1, .66), (.12, .74)], "grave", 8, .12, tone=.7); cape(M, P, "crimson", .6, .22, .6)
+    for i in range(0, 12): a = i * math.tau / 12; cyl(M, (math.cos(a) * .19, math.sin(a) * .16, .06), (math.cos(a) * .22, math.sin(a) * .18, -.0), .03, .002, "grave", 4, .7)
+    skull(M, (0, -.015, .765), .068); lathe(M, [(.066, .8), (.07, .825)], "gold", squash=1)
+    for k in range(7): a = k * math.tau / 7; cyl(M, (math.cos(a) * .066, math.sin(a) * .066, .82), (math.cos(a) * .078, math.sin(a) * .078, .89), .014, .002, "gold", 5)
+    for s in (-1, 1): ball(M, (s * .027, -.078, .762), .012, "eld", n=8); cyl(M, (s * .1, .02, .63), (s * .2, .06, .75), .04, .004, "gold", 6, .7)
+    box(M, (0, -.125, .36), (.05, .012, .3), "gold", tone=.7); g, o, b, d = staff(M, P, "bone"); sleeve(M, -1, g, "grave", "bone", .075); sleeve(M, 1, o, "grave", "bone", .075); m = d.to_track_quat('Z', 'Y')
+    for k in range(4): e = m @ Vector((math.cos(k * 1.57), math.sin(k * 1.57), 0)); cyl(M, b, b + d * .06 + e * .06, .012, .009, "bone", 5); cyl(M, b + d * .06 + e * .06, b + d * .16 + e * .02, .009, .002, "bone", 5)
+    ball(M, b + d * .07, .035, "eld", n=12)
+    if P["at"] in (1, 2): ball(M, o + Vector((0, -.03, .05)), .03, "eld", n=10)
+    M.marks["tip"] = b + d * .07; return finish(M, P)
+def troll(f):
+    M, P = Model(), pose(f); P["lean"] += .28
+    for s in (-1, 1): leg(M, s, P, .4, .05, "troll", "troll", "troll", .095)
+    lathe(M, [(.12, .32), (.125, .4), (.125, .48), (.165, .58), (.165, .65), (.08, .72)], "troll", squash=.82); lathe(M, [(.14, .24), (.135, .34), (.128, .42)], "hide", 7, .25, squash=.85)
+    ball(M, (0, -.09, .755), .07, "troll", 1, .95, 1.1, 1.05); ball(M, (0, -.13, .71), .05, "troll", .95, 1.05, 1, .7); cyl(M, (0, -.15, .765), (0, -.245, .715), .022, .012, "troll", 7, 1.2); box(M, (0, -.172, .7), (.075, .025, .012), "dark", tone=1)
+    for s in (-1, 1):
+        ball(M, (s * .03, -.15, .78), .009, "window", n=6); cyl(M, (s * .06, -.07, .765), (s * .17, .0, .82), .025, .003, "troll", 6); cyl(M, (s * .028, -.17, .7), (s * .03, -.185, .74), .01, .002, "bone", 5); ball(M, (s * .165, 0, .645), .07, "troll", .95, 1, 1, .9, 12)
+    for k in range(9): a = (k - 4) * .22; cyl(M, (math.sin(a) * .05, -.04, .82), (math.sin(a) * .14, .13, .74 - .02 * (k % 3)), .02, .003, "needle", 5, .5)
+    for k in range(12): cyl(M, (R.uniform(-.1, .1), .1, .5 + k * .013), (R.uniform(-.12, .12), .17, .47 + k * .013), .012, .002, "troll", 4, .7)
+    at, sw = P["at"], P["sw"]; hs = {1: (.25, -.16 + .12 * sw, .2), -1: (-.25, -.16 - .12 * sw, .2)} if at is None else [{1: (.32, .0, .62), -1: (-.24, -.18, .32)}, {1: (.28, .06, .92), -1: (-.3, .02, .7)}, {1: (.02, -.42, .42), -1: (-.16, -.36, .5)}, {1: (-.08, -.3, .22), -1: (-.2, -.25, .28)}][at]
+    for s in (-1, 1):
+        h = Vector(hs[s]); sh = Vector((s * .17, 0, .64)); arm(M, s, sh, h, .042, "troll", "troll", "troll", .54); d = (h - sh).normalized()
+        for k in range(4): e = Vector(((k - 1.5) * .022, -.01, 0)); cyl(M, h + e, h + e + d * .05 + Vector((0, -.05, -.02)), .012, .002, "bone", 5)
+    return finish(M, P, .35)
+def giant(f):
+    M, P = Model(), pose(f)
+    for s in (-1, 1): leg(M, s, P, .4, .055, "leather", "fur", "leather", .08); cyl(M, (s * .084, P["feet"][s][0], .1 + P["feet"][s][1]), (s * .084, P["feet"][s][0], .22 + P["feet"][s][1]), .062, .066, "fur", 10, 1.1)
+    lathe(M, [(.13, .3), (.13, .42), (.155, .53), (.165, .61), (.08, .69)], "frostskin", squash=.75); lathe(M, [(.17, .2), (.155, .33), (.135, .43)], "fur", 9, .2, squash=.82, tone=.8); lathe(M, [(.138, .41), (.138, .46)], "iron", squash=.8); skull(M, (0, -.115, .435), .032)
+    lathe(M, [(.14, .46), (.158, .54), (.162, .6)], "iron", squash=.77, tone=.65); cape(M, P, "fur", .5, .26, .9)
+    for k in range(50): a = k * 2.4; r = .08 + .1 * R.random(); p = Vector((math.cos(a) * r * 1.2, math.sin(a) * r * .8 + .015, .71 - r * .35)); cyl(M, p, p + Vector((math.cos(a) * .05, math.sin(a) * .05, -.035)), .026, .002, "fur", 5, R.uniform(.9, 1.6))
+    ball(M, (0, -.01, .765), .06, "frostskin", 1.05, .98, 1, 1.15); ball(M, (0, -.05, .72), .05, "white", 1.1, 1.05, .8, 1.1); cyl(M, (0, -.06, .71), (0, -.12, .54), .048, .006, "white", 9, 1.1); ball(M, (0, -.07, .76), .013, "frostskin", 1, n=8)
+    for s in (-1, 1): ball(M, (s * .023, -.062, .782), .008, "frost", n=6); cyl(M, (s * .055, 0, .81), (s * .13, -.02, .84), .022, .016, "bone", 7); cyl(M, (s * .13, -.02, .84), (s * .15, -.05, .93), .016, .002, "bone", 7)
+    lathe(M, [(.063, .785), (.066, .805), (.05, .845), (.01, .87)], "iron", squash=1.02)
+    h, d = swing(P, True); arm(M, 1, (.165, 0, .61), h, .046, "frostskin", "leather", "frostskin", .36); arm(M, -1, (-.165, 0, .61), h - d * .2 + Vector((-.03, 0, 0)), .046, "frostskin", "leather", "frostskin", .42)
+    cyl(M, h - d * .34, h + d * .46, .017, .018, "wood", 7); m = d.to_track_quat('Z', 'Y').to_matrix(); c = h + d * .36
+    for s in (-1, 1): M.add([c + m @ Vector(v) for v in ((0, s * .016, -.06), (0, s * .016, .06), (0, s * .16, .14), (0, s * .2, 0), (0, s * .16, -.14), (.02, s * .016, 0), (-.02, s * .016, 0))], [(5, 1, 2, 3), (5, 3, 4, 0), (6, 3, 2, 1), (6, 0, 4, 3)], "silver", 1.1)
+    return finish(M, P)
+def dragon(f):
+    """Always in the air. Facing -y like everyone else. f 0-6 beat the wings, 7-10 breathe fire."""
+    M = Model(); w = (f - 1) * math.pi / 3 if 1 <= f <= 6 else (0 if f == 0 else [.6, 1.6, 3.4, 4.6][f - 7]); beat = math.sin(w); at = f - 7 if f >= 7 else None; z = .62 - .05 * beat
+    spine = [((0, -.42, z + .07), .1), ((0, -.25, z + .05), .15), ((0, 0, z), .165), ((0, .25, z - .02), .13), ((0, .45, z - .02), .085), ((.03 * math.cos(w), .7, z + .0), .055), ((.08 * math.cos(w), .95, z + .06), .035), ((.05 * math.cos(w), 1.2, z + .14), .014)]
+    reach = 0 if at is None else [-.12, -.16, .16, .08][at]; up = 0 if at is None else [.08, .13, -.1, -.03][at]
+    neck = [((0, -.42, z + .07), .1), ((0, -.55, z + .2 + up * .5), .075), ((0, -.65 - reach * .5, z + .33 + up), .062), ((0, -.78 - reach, z + .38 + up), .058)]
+    for pts in (spine, neck):
+        for (a, ra), (b, rb) in zip(pts, pts[1:]): cyl(M, a, b, ra, rb, "scale", 14); ball(M, b, rb, "scale", n=12)
+        for (a, ra), (b, rb) in zip(pts, pts[1:]):
+            a, b = Vector(a), Vector(b)
+            for k in range(3): p = a.lerp(b, k / 3); r = ra + (rb - ra) * k / 3; cyl(M, p + Vector((0, 0, r * .8)), p + Vector((0, .05, r + .05)), .02, .002, "dark", 5, 12)
+        for (a, ra), (b, rb) in list(zip(pts, pts[1:]))[:4]: a, b = Vector(a), Vector(b); cyl(M, a - Vector((0, 0, ra * .28)), b - Vector((0, 0, rb * .28)), ra * .84, rb * .84, "belly", 12)
+    e = Vector(spine[-1][0]); M.add([e + Vector(v) for v in ((0, -.03, 0), (.06, .07, .01), (0, .16, .03), (-.06, .07, .01), (0, .06, .03))], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], "scale", 1.2)
+    h = Vector(neck[-1][0]); gape = .09 if at in (1, 2) else .015
+    ball(M, h + Vector((0, -.03, .01)), .075, "scale", 1.1, 1, 1.25, .9); cyl(M, h + Vector((0, -.07, .015)), h + Vector((0, -.25, .0)), .058, .034, "scale", 9, 1.1); cyl(M, h + Vector((0, -.05, -.035)), h + Vector((0, -.22, -.03 - gape)), .042, .022, "belly", 8)
+    for s in (-1, 1):
+        cyl(M, h + Vector((s * .045, .03, .05)), h + Vector((s * .1, .16, .12)), .022, .012, "bone", 7, .8); cyl(M, h + Vector((s * .1, .16, .12)), h + Vector((s * .09, .27, .2)), .012, .002, "bone", 7, .8); ball(M, h + Vector((s * .05, -.085, .04)), .013, "window", n=7)
+        for k in range(4): cyl(M, h + Vector((s * .03, -.1 - .04 * k, -.015)), h + Vector((s * .03, -.105 - .04 * k, -.045)), .008, .001, "bone", 4)
+        for y, a in ((-.2, .1), (.3, .22)):   # legs tucked up
+            p = Vector((s * .12, y, z - .06)); q = p + Vector((s * .07, .03 + a * .4, -.14)); t = q + Vector((0, -.05 + a, -.1)); cyl(M, p, q, .065, .042, "scale", 9, .9); cyl(M, q, t, .04, .026, "scale", 8, .8)
+            for k in range(3): cyl(M, t, t + Vector(((k - 1) * .03, -.055, -.035)), .014, .002, "bone", 5)
+        # wings: shoulder, wrist, then four fingers with skin between them
+        sh = Vector((s * .1, -.18, z + .1)); wr = sh + Vector((s * .42, -.12, .2 + .26 * beat)); tips = [sh + Vector(v) for v in ((s * 1.12, -.04, .16 + .5 * beat), (s * 1.02, .3, .08 + .36 * beat), (s * .74, .5, .02 + .2 * beat), (s * .38, .54, -.02 + .08 * beat))]
+        cyl(M, sh, wr, .042, .028, "scale", 8); [cyl(M, wr, t, .018, .005, "scale", 6, 1.2) for t in tips]; cyl(M, wr, wr + Vector((0, -.08, .05)), .014, .001, "bone", 5); root = Vector((s * .1, .28, z + .04)); edge = tips + [root]
+        for a, b in zip(edge, edge[1:]):
+            n = 6; vs = []
+            for j in range(n + 1):
+                t = j / n
+                for i in range(n + 1): u = i / n; p = (wr if b is not root else wr.lerp(sh, u)).lerp(a.lerp(b, u), t); p = p + (wr - p) * (.22 * t * 4 * u * (1 - u)) - Vector((0, 0, .05 * t * 4 * u * (1 - u))); vs.append(p)
+            fs = [(j*(n+1)+i, j*(n+1)+i+1, (j+1)*(n+1)+i+1, (j+1)*(n+1)+i) for j in range(n) for i in range(n)]; M.add(vs, fs, "wing", 1.3)
+    M.marks["tip"] = h + Vector((0, -.27, -.03))
+    if at in (1, 2): ball(M, h + Vector((0, -.17, -.035)), .035, "fire", n=9)
+    return M
+TIP_LIGHT.update(shaman="spark", lich="eld")

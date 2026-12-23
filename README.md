@@ -16,6 +16,23 @@ Gold is the only resource. Buildings need workers, and cottages house them: run 
 
 The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
 
+## Monsters
+
+Raids come every 100 seconds and grow. New kinds join along the way:
+
+| Wave | Joins | Watch out for |
+| --- | --- | --- |
+| 1, 2 | Goblin, orc | |
+| 3 | Skeleton | Shoots from range |
+| 4 | Ogre | |
+| 5 | Shaman | Chain lightning; heals other monsters |
+| 6 | Troll | Heals all the time unless hurt by fire or acid |
+| 9 | Frost giant | Stomps groups back |
+| 11 | Lich | Death magic; raises the fallen as skeletons |
+| 13 | Dragon | Flies over anything and breathes fire |
+
+Liches and dragons shake off spells that hold or charm. The warchief's hall is guarded by all of them, with an ancient dragon: bring about twenty people at level 15 or more.
+
 ## Units from the Character Creator
 
 In the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator), open Unit Library, export a unit with Save RTS ZIP, then in this game open Recruit and tap Import build. The unit appears there by portrait. Each tap buys one: they walk to the right school and train as that build. Hold a portrait to cancel one, or hold twice with none queued to remove the build.
@@ -54,6 +71,8 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
 - `tests/classes.gd`: takes close-ups of all twelve classes fighting
 - `tests/builds.gd`: pictures of imported builds and their attacks
+- `tests/monsters.gd`: pictures of the monsters
+- `tests/balance.gd`: which armies beat which raids
 - `tests/bench.gd`: times a 120 unit battle
 
 Android build: `godot --headless --path . --export-debug Android build/DnDRTS.apk`

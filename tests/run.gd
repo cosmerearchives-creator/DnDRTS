@@ -289,8 +289,8 @@ func test_victory() -> void:
 	s.new_game()
 	s.next_raid = INF
 	var army: Array = []
-	for i in 12:
-		army.append(s.add_unit("warlock" if i % 2 else "fighter", 10, 0, Vector2(s.LAIR) + Vector2(-14 + i % 4, 5 + floori(i / 4.0))))
+	for i in 28:
+		army.append(s.add_unit(["warlock", "fighter", "wizard", "cleric"][i % 4], 20, 0, Vector2(s.LAIR) + Vector2(-17 + i % 4, 5 + floori(i / 4.0))))
 	s.order_move(army, Vector2(s.LAIR) + Vector2(-2, 4), true)
 	for i in 12:
 		run(s, 20.0, func(): return s.result != "")
@@ -345,3 +345,77 @@ func test_losing_a_school_frees_trainees() -> void:
 	s.damage(b, 9999, null)
 	run(s, 0.2)
 	check(u.inside == null and u.alive and s.is_free(Vector2i(12, 5)), "trainee escapes, ground freed")
+
+
+func test_monsters() -> void:
+	# Trolls heal until burned.
+	var s = arena()
+	var troll = s.add_unit("troll", 0, 1, Vector2(30, 30))
+	troll.hp = 20
+	run(s, 4.0)
+	check(troll.hp >= 38, "a troll heals (%d)" % troll.hp)
+	s.damage(troll, 5, null, "fire")
+	var burnt: int = troll.hp
+	run(s, 3.0)
+	check(troll.hp == burnt, "but not after fire")
+
+	# Bosses are not held for long, and never change sides.
+	var dragon = s.add_unit("dragon", 0, 1, Vector2(40, 40))
+	var wizard = s.add_unit("wizard", 20, 0, Vector2(20, 20))
+	s._afflict(wizard, dragon, "turn", 20.0)
+	check(dragon.team == 1, "a dragon cannot be won over")
+	s._afflict(wizard, dragon, "stun", 20.0)
+	check(dragon.stunned > s.time and dragon.stunned <= s.time + 1.5, "a stunned dragon recovers fast")
+	var until: float = dragon.stunned
+	run(s, 2.0)
+	s._afflict(wizard, dragon, "stun", 20.0)
+	check(dragon.stunned == until, "and cannot be held again at once")
+
+	# Dragons fly over what others walk around, and their breath hits a group.
+	s = arena()
+	for y in range(0, s.SIZE):
+		s.blocked[Vector2i(40, y)] = "water"
+		s.astar.set_point_solid(Vector2i(40, y), true)
+	dragon = s.add_unit("dragon", 0, 1, Vector2(46, 30))
+	var crowd: Array = []
+	for i in 5:
+		crowd.append(s.add_unit("commoner", 0, 0, Vector2(34, 28 + i)))
+	s.order_move([dragon], Vector2(34, 30), true)
+	run(s, 8.0)
+	check(dragon.pos.x < 41.5, "a dragon crosses water (%s)" % dragon.pos)
+	check(crowd.filter(func(u): return not u.alive).size() >= 3, "its breath burns a crowd")
+
+	# Liches raise the dead.
+	s = arena()
+	var lich = s.add_unit("lich", 0, 1, Vector2(30, 30))
+	lich.spell_ready = INF
+	for i in 3:
+		s.damage(s.add_unit("goblin", 0, 1, Vector2(28, 28 + i)), 99, null)
+	s.add_unit("paladin", 20, 0, Vector2(35, 30))
+	run(s, 3.0)
+	check(s.units.filter(func(u): return u.kind == "skeleton" and u.team == 1).size() == 3, "a lich raises three")
+
+	# Shamans mend other monsters.
+	s = arena()
+	s.add_unit("shaman", 0, 1, Vector2(30, 30))
+	var ogre = s.add_unit("ogre", 0, 1, Vector2(32, 30))
+	ogre.hp = 10
+	run(s, 2.0)
+	check(ogre.hp > 10, "a shaman heals an ogre")
+
+
+func test_raid_parties() -> void:
+	var s = arena()
+	var before := 0.0
+	for w in range(1, 41):
+		var party: Array = s.raid_party(w)
+		var worth := 0.0
+		for k in party:
+			check(Data.MONSTERS[k].wave <= w, "wave %d is too early for a %s" % [w, k])
+			worth += Data.MONSTERS[k].cost
+		check(party.size() <= 45 and party.size() >= 4, "wave %d has %d raiders" % [w, party.size()])
+		check(worth >= before - 3.0, "wave %d is no weaker than the one before (%d, %d)" % [w, worth, before])
+		before = worth
+		for k in Data.MONSTERS:
+			if Data.MONSTERS[k].wave == w:
+				check(k in party, "wave %d brings its first %s" % [w, k])

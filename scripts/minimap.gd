@@ -66,7 +66,7 @@ func _draw() -> void:
 		draw_circle(_to_map(b.pos), 1.5 + b.size, View.TEAM[b.team].lightened(0.2))
 	for u in sim.units:
 		if u.inside == null:
-			draw_circle(_to_map(u.pos), 1.7, View.TEAM[u.team].lightened(0.45))
+			draw_circle(_to_map(u.pos), 3.2 if u.stats.has("boss") else 1.7, View.TEAM[u.team].lightened(0.45))
 	var inv := get_viewport().get_canvas_transform().affine_inverse()
 	var area := get_viewport_rect().size - Vector2(main.hud.wide, 0)
 	var pts := PackedVector2Array()

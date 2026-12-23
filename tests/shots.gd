@@ -199,12 +199,12 @@ func _play() -> void:
 
 	var army: Array = []
 	for i in 10:
-		army.append(sim.add_unit("warlock", 10, 0, LAIR + Vector2(-11 + i % 2, 4 + i * 0.5)))
+		army.append(sim.add_unit("warlock", 20, 0, LAIR + Vector2(-11 + i % 2, 4 + i * 0.5)))
 	for i in 6:
-		army.append(sim.add_unit("fighter", 6, 0, LAIR + Vector2(-9, 3 + i)))
+		army.append(sim.add_unit("fighter", 20, 0, LAIR + Vector2(-9, 3 + i)))
 	var row := 0
 	for kind in Data.CLASSES:
-		army.append(sim.add_unit(kind, 7, 0, LAIR + Vector2(-13 + row % 2, 2 + row * 0.7)))
+		army.append(sim.add_unit(kind, 20, 0, LAIR + Vector2(-13 + row % 2, 2 + row * 0.7)))
 		row += 1
 	main.look_at_cell(LAIR + Vector2(-5, 5))
 	await frames(2)

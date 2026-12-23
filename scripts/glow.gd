@@ -8,7 +8,8 @@ const MANA := Color("3aa8ff")
 const KINDS := {"fire": FIRE, "eld": ELDRITCH, "mana": MANA}
 const SPELLS := {"bard": Color("d65cff"), "cleric": Color("ffcf6a"), "druid": Color("ff8a2a"), "sorcerer": Color("ff6a1c"), "wizard": Color("5ab4ff")}
 # Classes that carry a light: its colour, size and strength.
-const CARRIED := {"warlock": [ELDRITCH, 13, 0.6], "wizard": [MANA, 13, 0.6], "druid": [Color("a8ff3a"), 9, 0.4], "cleric": [Color("ffcf6a"), 11, 0.5], "sorcerer": [FIRE, 15, 0.55]}
+const CARRIED := {"warlock": [ELDRITCH, 13, 0.6], "wizard": [MANA, 13, 0.6], "druid": [Color("a8ff3a"), 9, 0.4], "cleric": [Color("ffcf6a"), 11, 0.5], "sorcerer": [FIRE, 15, 0.55],
+	"shaman": [Color("a8c8ff"), 12, 0.6], "lich": [ELDRITCH, 18, 0.7]}
 
 var view
 
@@ -52,6 +53,11 @@ func _draw() -> void:
 				light(to, 34, ELDRITCH, 0.5 * f)
 			"shot":
 				light((view.to_screen(e.from) + view.tip(e)).lerp(to, 1.0 - f), 20, view.tint(e), 0.8)
+			"cone" when e.kind == "dragon":
+				var mouth: Vector2 = view.to_screen(e.from) + view.tip(e)
+				for i in 8:
+					var k := (i + 1) / 8.0 * minf(1.0, (1.0 - f) * 2.5)
+					light(mouth.lerp(view.to_screen(e.to), k), 26 + 85 * k, FIRE, 0.8 * f)
 			"beam", "line", "cone", "flash":
 				light(to, 44, view.tint(e), 0.6 * f)
 			"blast", "burst":

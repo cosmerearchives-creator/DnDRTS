@@ -7,7 +7,7 @@ const Skills = preload("res://scripts/skills.gd")
 const Glow = preload("res://scripts/glow.gd")
 const HALF := Vector2(32, 16)
 const TEAM := [Color("4a86ff"), Color("ff4a3d")]
-const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0}
+const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 
 var main
@@ -59,7 +59,7 @@ func pick(p: Vector2):
 	var best_d: float = 34.0 / main.camera.zoom.x if main.touch else 18.0
 	for u in main.sim.units:
 		if u.inside == null:
-			var d := p.distance_to(to_screen(u.pos) - Vector2(0, 11))
+			var d: float = p.distance_to(to_screen(u.pos) - Vector2(0, maxf(11.0, TALL.get(u.kind, 0.0) * 0.4))) - (u.radius() - 0.28) * 45.0
 			if d < best_d:
 				best_d = d
 				best = u
@@ -89,6 +89,8 @@ func frame(u) -> int:
 	var since: float = main.sim.time - u.struck
 	if since < 0.45:
 		return 9
+	if u.flies() and (u.target == null or u.cooldown >= 0.32):
+		return 1 + int(main.sim.time * 8.0 + u.id * 1.7) % 6
 	if u.path_i < u.path.size():
 		return 1 + int(main.sim.time * 13.0 + u.id * 1.7) % 6
 	if since < 0.7:
@@ -230,7 +232,7 @@ func _draw_art(a: Array, p: Vector2) -> void:
 ## A little contact shadow plus a faint team colour, so both sides are easy to tell apart in the dark.
 func _shadow(u) -> void:
 	var p := to_screen(u.pos)
-	var w: float = 30.0 if u.radius() < 0.4 else 54.0
+	var w: float = 30.0 if u.radius() < 0.4 else u.radius() * 120.0
 	var region: Rect2 = Art.SPRITES.glow[0]
 	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w * 0.5) * 0.75, Vector2(w, w * 0.5) * 1.5), region, Color(TEAM[u.team], 0.55))
 	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), region, Color(0, 0, 0, 0.45))
@@ -281,7 +283,7 @@ func _unit(u) -> void:
 	var top := p - Vector2(0, TALL.get(u.kind, 41.0) + 5.0)
 	var frac: float = float(u.hp) / u.max_hp
 	if u in main.selected or frac < 1.0:
-		_bar(top, 20, frac, _health_color(frac))
+		_bar(top, 20.0 + (u.radius() - 0.28) * 60.0, frac, _health_color(frac))
 	if u.level > 0:
 		levels.append([top + Vector2(-9, -3), str(u.level), Color.GOLD if u.level >= 10 else Color.WHITE])
 
@@ -386,6 +388,8 @@ func _effect(e: Dictionary) -> void:
 		"cone":
 			var along: Vector2 = e.to - e.from
 			var reach: Vector2 = along * minf(1.0, f * 2.5)
+			if e.kind == "dragon":
+				return  # its breath is all light; see glow.gd
 			_poly([to_screen(e.from), to_screen(e.from + reach + reach.orthogonal() * 0.6), to_screen(e.from + reach * 1.1), to_screen(e.from + reach - reach.orthogonal() * 0.6)], Color(tint(e), 0.5 * (1 - f)) if f > 0.02 else Color.TRANSPARENT)
 		"line":
 			var a: Vector2 = to_screen(e.from) + tip(e)

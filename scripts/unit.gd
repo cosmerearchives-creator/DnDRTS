@@ -3,6 +3,8 @@ extends RefCounted
 const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
 
+const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9}  # radius, in cells
+
 var is_building := false
 var id := 0
 var team := 0
@@ -54,6 +56,13 @@ var marked := false            # the next attack against it rolls twice and take
 var mocked := false            # rolls its next attack twice and takes the worse
 var inspired := false          # adds 1d6 to its next attack roll
 
+var size := 0.28
+var flying := false
+var burned := -9.0             # when fire or acid last hurt it; trolls stop healing
+var regrown := 0.0
+var steady := 0.0              # a boss cannot be held again until then
+var pace := INF                # raiders march together at the speed of the slowest
+
 var cargo := 0
 var gather := 0.0
 var ore_cell := Vector2i(-1, -1)
@@ -62,7 +71,9 @@ var ore_cell := Vector2i(-1, -1)
 func setup(new_kind: String, new_level: int) -> void:
 	kind = new_kind
 	level = new_level
+	size = SIZES.get(kind, 0.28)
 	refresh(true)
+	flying = stats.has("flies")
 
 
 func refresh(full_heal: bool) -> void:
@@ -73,7 +84,11 @@ func refresh(full_heal: bool) -> void:
 
 
 func radius() -> float:
-	return 0.45 if kind in ["wagon", "ogre"] else 0.28
+	return size
+
+
+func flies() -> bool:
+	return flying
 
 
 func ac() -> int:

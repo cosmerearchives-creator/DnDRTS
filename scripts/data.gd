@@ -23,8 +23,8 @@ const BUILDINGS := {
 	"range": {"name": "Archery Range", "size": 2, "hp": 250, "cost": 600, "time": 9.0, "housing": -5, "needs": ["barracks"], "height": 52.0, "teaches": ["ranger", "rogue"]},
 	"shrine": {"name": "Arcane Circle", "size": 2, "hp": 250, "cost": 800, "time": 12.0, "housing": -8, "needs": ["barracks"], "height": 62.0, "teaches": ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]},
 	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["barracks"], "height": 84.0, "weapon": {"hit": 6, "dice": [2, 8], "mod": 3, "range": 7.5}},
-	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 500, "housing": 0, "height": 104.0},
-	"hut": {"name": "War Hut", "size": 2, "hp": 220, "housing": 0, "height": 66.0},
+	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 0, "height": 104.0},
+	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
 const BUILD_MENU := ["house", "refinery", "barracks", "range", "shrine", "tower"]
 
@@ -62,11 +62,28 @@ const RECRUITS := {
 	"wagon": {"name": "Gold Wagon", "cost": 700, "time": 10.0, "needs": "refinery"},
 }
 
+# powers: rows of BEASTS in skills.gd, at most two. save: added to its saving throws. boss: shrugs off most conditions.
+# wave: the first raid it can join. cost: how much of a raid it uses up. most: how many of them in one raid.
 const MONSTERS := {
-	"goblin": {"hp": 7, "ac": 15, "hit": 4, "dice": [1, 6], "mod": 2, "range": 1.3, "speed": 2.4, "xp": 50},
-	"orc": {"hp": 15, "ac": 13, "hit": 5, "dice": [1, 12], "mod": 3, "range": 1.3, "speed": 2.2, "xp": 100},
-	"ogre": {"hp": 59, "ac": 11, "hit": 6, "dice": [2, 8], "mod": 4, "range": 1.5, "speed": 1.8, "xp": 450},
+	"goblin": {"hp": 7, "ac": 15, "hit": 4, "dice": [1, 6], "mod": 2, "range": 1.3, "speed": 2.4, "xp": 50, "wave": 1, "cost": 1.0},
+	"orc": {"hp": 15, "ac": 13, "hit": 5, "dice": [1, 12], "mod": 3, "range": 1.3, "speed": 2.2, "xp": 100, "wave": 2, "cost": 2.0},
+	"ogre": {"hp": 59, "ac": 11, "hit": 6, "dice": [2, 8], "mod": 4, "range": 1.5, "speed": 1.8, "xp": 450, "wave": 4, "cost": 5.0},
+	"skeleton": {"hp": 13, "ac": 13, "hit": 4, "dice": [1, 6], "mod": 2, "range": 6.5, "speed": 2.2, "xp": 50, "wave": 3, "cost": 2.0, "style": "arrow"},
+	"shaman": {"hp": 45, "ac": 13, "hit": 6, "dice": [2, 8], "mod": 0, "range": 5.5, "speed": 2.1, "xp": 300, "wave": 5, "cost": 6.0, "most": 3, "style": "shot", "col": "storm",
+		"powers": ["chain_lightning"], "spell_hit": 6, "save": 2},
+	"troll": {"hp": 84, "ac": 15, "hit": 7, "dice": [2, 6], "mod": 4, "attacks": 3, "range": 1.5, "speed": 2.3, "xp": 600, "wave": 6, "cost": 11.0, "save": 3, "regrows": 10},
+	"giant": {"hp": 138, "ac": 15, "hit": 9, "dice": [3, 12], "mod": 6, "attacks": 2, "range": 1.8, "speed": 2.0, "xp": 1500, "wave": 9, "cost": 24.0, "save": 5,
+		"powers": ["stomp"], "spell_hit": 8},
+	"lich": {"hp": 135, "ac": 17, "hit": 12, "dice": [4, 8], "mod": 5, "range": 6.5, "speed": 2.0, "xp": 2000, "wave": 11, "cost": 40.0, "most": 2, "style": "shot", "col": "death",
+		"powers": ["death_wave", "raise_dead"], "spell_hit": 12, "save": 9, "boss": true},
+	"dragon": {"hp": 256, "ac": 19, "hit": 14, "dice": [2, 10], "mod": 8, "attacks": 3, "range": 2.0, "speed": 3.2, "xp": 5000, "wave": 13, "cost": 70.0, "most": 3, "col": "fire",
+		"powers": ["fire_breath"], "spell_hit": 13, "save": 9, "boss": true, "flies": true},
 }
+
+
+## How big a raid is. The early ones stay small; the late ones are meant for level 15 and up.
+static func raid_strength(wave: int) -> float:
+	return 2.0 + 2.0 * wave + 0.6 * wave * wave
 
 
 static func train_cost(to_level: int) -> int:
@@ -128,5 +145,6 @@ static func stats(kind: String, level: int) -> Dictionary:
 		"wagon":
 			return {"hp": 80, "ac": 12, "hit": 0, "dice": [0, 0], "mod": 0, "attacks": 0, "range": 0.0, "speed": 2.0, "xp": 50}
 	var m: Dictionary = MONSTERS[kind].duplicate()
-	m["attacks"] = 1
+	if not m.has("attacks"):
+		m["attacks"] = 1
 	return m

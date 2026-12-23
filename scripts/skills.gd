@@ -134,6 +134,15 @@ const ROWS := {
 	"rts_wrath_of_the_grove": ["Wrath of the Grove", 9, "zone", 14, 8, "wild", 7.0, 3.0, "root", 2.2, {"lasts": 6.0, "every": 10.0}],
 }
 
+# What monsters can do, in the same form. sim.gd carries out raise_dead by itself.
+const BEASTS := {
+	"chain_lightning": ["Chain Lightning", 3, "chain", 3, 8, "storm", 6.0, 2.5, "", 0.0, {"count": 3, "every": 7.0}],
+	"stomp": ["Stomp", 5, "burst", 3, 10, "cold", 2.0, 2.2, "push", 1.0, {"every": 9.0}],
+	"death_wave": ["Circle of Death", 6, "blast", 8, 6, "death", 7.0, 2.6, "", 0.0, {"every": 8.0}],
+	"raise_dead": ["Raise Dead", 6, "raise", 0, 0, "death", 9.0, 0.0, "", 0.0, {"every": 12.0}],
+	"fire_breath": ["Fire Breath", 9, "cone", 18, 6, "fire", 5.5, 0.0, "", 0.0, {"every": 12.0}],
+}
+
 const WORDS := {"stun": "holds them still", "sleep": "puts them to sleep", "root": "roots them", "slow": "slows them", "hex": "spoils their aim",
 	"weak": "halves their damage", "fear": "scares them off", "turn": "makes them fight for you", "push": "pushes them back", "mark": "makes them easier to hit"}
 
@@ -150,9 +159,15 @@ static func slot(kind: String, level: int) -> int:
 
 ## An attack as someone of this class and level uses it. Stronger slots add dice, shots or targets.
 static func at(id: String, kind: String, level: int) -> Dictionary:
-	var r: Array = ROWS[id]
+	return _read(id, ROWS[id], maxi(0, slot(kind, level) - ROWS[id][1]))
+
+
+static func beast(id: String) -> Dictionary:
+	return _read(id, BEASTS[id], 0)
+
+
+static func _read(id: String, r: Array, above: int) -> Dictionary:
 	var x: Dictionary = r[10]
-	var above := maxi(0, slot(kind, level) - r[1])
 	return {"id": id, "name": r[0], "tier": r[1], "shape": r[2], "dice": [r[3] + (above * x.get("up", 1) if r[3] > 0 else 0), r[4]], "col": r[5],
 		"range": r[6], "r": r[7], "does": r[8], "secs": r[9], "count": x.get("count", 1) + above * x.get("upcount", 0),
 		"plus": x.get("plus", 0), "none": x.has("none"), "sure": x.has("sure"), "each": x.has("each"), "drain": x.has("drain"),
