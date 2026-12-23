@@ -47,9 +47,13 @@ Raids come every 100 seconds and grow. New kinds join along the way:
 
 Liches and dragons shake off spells that hold or charm. The warchief's hall is guarded by all of them, with an ancient dragon: bring about twenty people at level 15 or more.
 
-## Units from the Character Creator
+## Making your own units
 
-In the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator), open Unit Library, export a unit with Save RTS ZIP, then in this game open Recruit and tap Import build. The unit appears there by portrait. Each tap buys one: they walk to the right school and train as that build. Hold a portrait to cancel one, or hold twice with none queued to remove the build.
+The [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in. Open Recruit and tap Create unit: the battle waits and the creator opens upright. New starts a unit, and Finish & save puts it on the Recruit page by portrait. Saving a unit that is already there updates it. Recruit in the Unit Library adds one that is not finished yet. Back to the Game returns; unsaved work is kept as a draft.
+
+Units exported from the separate app with Save RTS ZIP still work: tap Import ZIP. They show up in the built-in library too.
+
+Each tap on a portrait buys one: they walk to the right school and train as that build. Hold a portrait to cancel one, or hold twice with none queued to take the build off the page (it stays in the library).
 
 A unit has one main attack, which changes at the levels chosen in the creator. All 98 attacks the creator offers work here; they are rows in `scripts/skills.gd`. Units with no attack chosen use their weapon.
 
@@ -76,6 +80,8 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/data.gd`: all costs, stats and balance numbers
 - `scripts/skills.gd`: every attack from the Character Creator, one row each
 - `scripts/builds.gd`: reads the creator's ZIP files
+- `creator/`: the Character Creator, from its alpha 12, with its rules content under the licences in `creator/5e-database-LICENSE.md` and its Settings page
+- `scripts/workshop.gd`: opens the creator over the game and hands finished units over
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
 - `art/`: every picture, rendered from 3D models. `tools/models.py` builds the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
@@ -83,6 +89,8 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/main.gd`: input and camera
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
+- `tests/workshop.gd`: makes a unit in the creator, recruits it and deletes it again
+- `tests/creator.gd`: the creator's own checks (`-- units`, `-- library` and so on for one part)
 - `tests/classes.gd`: takes close-ups of all twelve classes fighting
 - `tests/builds.gd`: pictures of imported builds and their attacks
 - `tests/techniques.gd`: pictures of the techniques

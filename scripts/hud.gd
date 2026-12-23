@@ -24,6 +24,7 @@ var school := VBoxContainer.new()
 var level_label := Label.new()
 var class_grid: GridContainer
 var class_buttons := {}
+var create_button: Button
 var recruit_grid: GridContainer
 var build_ids: Array = []     # the builds that have tiles now
 var face := TextureRect.new() # portrait of the one selected
@@ -93,8 +94,11 @@ func _ready() -> void:
 	var first := _grid(list)
 	for kind in Data.RECRUITS:
 		_tile(first, kind, Data.RECRUITS[kind])
-	var bring := _button("Import build", func(): main.pick_build(), Vector2(0, 50))
-	list.add_child(bring)
+	var own := _grid(list)
+	own.add_theme_constant_override("h_separation", 6)
+	create_button = _button("Create\nunit", func(): main.open_workshop(), Vector2(118, 58))
+	own.add_child(create_button)
+	own.add_child(_button("Import\nZIP", func(): main.pick_build(), Vector2(118, 58)))
 	recruit_grid = _grid(list)
 	recruit_grid.add_theme_constant_override("h_separation", 6)
 	pages.recruit = _scroller(list, 0)

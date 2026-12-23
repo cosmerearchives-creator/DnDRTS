@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="528" height="48" viewBox="0 0 264 24">
+<path transform="translate(0)" fill="#e9be79" fill-rule="evenodd" d="M2 10V5H6V10H7V3H11V9H12V2H16V9H17V4H21V13L17 18V22H7V18L2 14ZM5 11L8 15H10L9 13H15V11Z"/>
+<path transform="translate(24)" fill="#e9be79" fill-rule="evenodd" d="M2 17L16 3L22 2L21 8L7 22L6 18ZM3 5H11L8 8H1ZM2 11H6L3 14H0Z"/>
+<path transform="translate(48)" fill="#e9be79" fill-rule="evenodd" d="M2 5L12 1L22 5Q22 18 12 23Q2 18 2 5M11 6V10H7V13H11V17H13V13H17V10H13V6Z"/>
+<path transform="translate(72)" fill="#e9be79" fill-rule="evenodd" d="M1 4Q6 2 11 5V21Q6 18 1 20ZM13 5Q18 2 23 4V20Q18 18 13 21Z"/>
+<path transform="translate(96)" fill="#e9be79" fill-rule="evenodd" d="M0 12Q12 -5 24 12Q12 29 0 12M6 12A6 6 0 1 0 18 12A6 6 0 1 0 6 12M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12"/>
+<path transform="translate(120)" fill="#e9be79" fill-rule="evenodd" d="M12 0Q14 10 24 12Q14 14 12 24Q10 14 0 12Q10 10 12 0"/>
+<path transform="translate(144)" fill="#e9be79" fill-rule="evenodd" d="M12 22C-10 7 6 -3 12 6C18 -3 34 7 12 22"/>
+<path transform="translate(168)" fill="#e9be79" fill-rule="evenodd" d="M2 4L12 1L22 4Q22 18 12 23Q2 18 2 4M12 4V19Q18 15 19 6Z"/>
+<path transform="translate(192)" fill="#e9be79" fill-rule="evenodd" d="M16 1L3 14H11L8 23L22 9H14Z"/>
+<path transform="translate(216)" fill="#e9be79" fill-rule="evenodd" d="M4 2H15L13 13L22 17V21H3V16L6 11Z"/>
+<path transform="translate(240)" fill="#e9be79" fill-rule="evenodd" d="M12 0L16 4L22 5L21 11L24 16L18 19L15 24L10 21L4 22L3 16L0 12L4 8L5 2ZM7 12A5 5 0 1 0 17 12A5 5 0 1 0 7 12"/>
+</svg>

@@ -7,12 +7,15 @@ const View = preload("res://scripts/view.gd")
 const Ground = preload("res://scripts/ground.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Hud = preload("res://scripts/hud.gd")
+const Workshop = preload("res://scripts/workshop.gd")
 
 const STEP := 1.0 / 30.0
 
 var sim
 var view
 var hud
+var hud_layer := CanvasLayer.new()
+var workshop               # the Character Creator, while it is open
 var camera := Camera2D.new()
 
 var selected: Array = []
@@ -51,11 +54,10 @@ func _ready() -> void:
 	add_child(view)
 	add_child(camera)
 	camera.make_current()
-	var layer := CanvasLayer.new()
-	add_child(layer)
+	add_child(hud_layer)
 	hud = Hud.new()
 	hud.main = self
-	layer.add_child(hud)
+	hud_layer.add_child(hud)
 	look_at_cell(Vector2(sim.HOME) + Vector2(4, 0))
 
 
@@ -194,6 +196,8 @@ func _touch_drag(event: InputEventScreenDrag) -> void:
 ## Android back button: back out of whatever is active, then pause.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if workshop != null:
+			return  # the creator handles it
 		if placing or attack_mode:
 			placing = false
 			attack_mode = false
@@ -242,6 +246,14 @@ func learn(school, kind: String) -> void:
 
 
 ## Lets the player pick a ZIP saved by the Character Creator.
+func open_workshop() -> void:
+	if workshop == null:
+		touches.clear()
+		dragging = false
+		workshop = Workshop.new()
+		workshop.open(self)
+
+
 func pick_build() -> void:
 	var was_paused := paused  # Android pauses the game while its picker is open
 	var dialog := FileDialog.new()
