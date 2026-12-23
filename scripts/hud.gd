@@ -44,7 +44,7 @@ var pause_button: Button
 var messages := Label.new()
 var banner := Label.new()
 var again: Button
-var own_grid: GridContainer   # Create unit and Import ZIP
+var own_grid: GridContainer   # Your units and Import ZIP
 var quitting := false         # one more tap leaves the match
 var shown_gold := 0.0
 
@@ -100,7 +100,7 @@ func _ready() -> void:
 	var own := _grid(list)
 	own_grid = own
 	own.add_theme_constant_override("h_separation", 6)
-	create_button = _button("Create\nunit", func(): main.open_workshop(), Vector2(118, 58))
+	create_button = _button("Your\nunits", func(): main.open_workshop(), Vector2(118, 58))
 	own.add_child(create_button)
 	own.add_child(_button("Import\nZIP", func(): main.pick_build(), Vector2(118, 58)))
 	recruit_grid = _grid(list)

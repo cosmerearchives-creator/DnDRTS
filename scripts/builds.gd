@@ -128,7 +128,7 @@ static func parse(data) -> Dictionary:
 	var special := str(picks.get("specialty", ""))
 	var perks := {}
 	if Perks.SPECIAL.has(special) and Perks.SPECIAL[special][0] == kind:
-		perks = Perks.of(special, str(picks.get("race", "")), str(picks.get("background", "")))
+		perks = Perks.of(special, str(picks.get("race", "")), str(picks.get("background", "")), str(picks.get("focus", "")), gear)
 	else:
 		special = ""
 	return {"error": "", "build": {

@@ -76,10 +76,26 @@ const ORIGINS := {
 }
 
 
-## Every effect of a unit added up.
-static func of(special: String, race: String, origin: String) -> Dictionary:
+# What a unit trains for most: name, effects, text.
+const FOCUS := {
+	"balanced": ["Balanced", {"hp": 0.1, "power": 0.1}, "{hp}% more health and {power}% more damage."],
+	"tough": ["Tough", {"hp": 0.25, "ac": 1}, "{hp}% more health and +{ac} armor."],
+	"deadly": ["Deadly", {"power": 0.2, "hit": 1}, "{power}% more damage, and hits more often (+{hit})."],
+	"swift": ["Swift", {"speed": 0.15, "quick": 0.15}, "Moves {speed}% faster and attacks {quick}% faster."],
+}
+# What some gear does beyond its own damage and armor. The texts are in creator/content/units.json.
+const KIT := {
+	"staff": {"range": 1.0}, "knife": {"quick": 0.1}, "sorcerer_kit0": {"range": 1.0}, "sorcerer_kit1": {"quick": 0.1},
+	"warlock_kit0": {"range": 1.0}, "warlock_kit1": {"quick": 0.1}, "bard_kit0": {"ac": 1}, "bard_kit1": {"range": 1.0},
+	"cleric_kit1": {"range": 1.0, "quick": 0.15}, "druid_kit1": {"quick": 0.15}, "barbarian_kit1": {"quick": 0.3},
+	"monk_kit1": {"quick": 0.12}, "ranger_kit1": {"quick": 0.25},
+}
+
+
+## Every effect of a unit added up. Units from before focuses existed have none, and nothing from their gear.
+static func of(special: String, race: String, origin: String, focus := "", gear := "") -> Dictionary:
 	var out := {}
-	for part in [SPECIAL[special][4] if SPECIAL.has(special) else {}, RACES[race][1] if RACES.has(race) else {}, ORIGINS[origin][1] if ORIGINS.has(origin) else {}]:
+	for part in [FOCUS[focus][1] if FOCUS.has(focus) else {}, KIT[gear] if FOCUS.has(focus) and KIT.has(gear) else {}, SPECIAL[special][4] if SPECIAL.has(special) else {}, RACES[race][1] if RACES.has(race) else {}, ORIGINS[origin][1] if ORIGINS.has(origin) else {}]:
 		for key in part:
 			out[key] = out.get(key, 0.0) + part[key]
 	return out

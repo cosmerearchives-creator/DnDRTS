@@ -49,7 +49,7 @@ Liches and dragons shake off spells that hold or charm. The warchief's hall is g
 
 ## Making your own units
 
-The unit builder from the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in. Open Recruit and tap Create unit: the battle waits and your units open upright. New starts one, Random rolls a finished one. In the Attack step you choose the spell for every tier yourself. Save unit puts it on the Recruit page by portrait, finished or not. Leaving without saving keeps a new unit as a draft; a unit that is already saved takes the changes.
+The unit builder from the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in, cut down to what this game needs. Tap Your units on the faction screen or the Recruit page. New starts a unit, Random makes a finished one. There are five steps: class and specialty, race and background, gear and focus, spells (casters only, filled in with suggestions that you can change by hand), looks and name. The numbers on the left are what the unit has at level 20, which every unit can be trained to. Leaving without saving keeps a new unit among your units; one that is already in the game takes the changes.
 
 Units exported from the separate app with Save RTS ZIP still work: tap Import ZIP. They show up in the built-in library too.
 
@@ -57,7 +57,7 @@ Each tap on a portrait buys one: they walk to the right school and train as that
 
 A match is played with a faction: a name, a banner color and up to eight saved units, the only ones you can recruit besides commoners and wagons. Without a faction, all twelve classes and every saved unit are available.
 
-Units made in the unit builder also get one of three specialties for their class, and one bonus each from their race and background. All of them are listed in `scripts/perks.gd`.
+Units made in the unit builder also get one of three specialties for their class, a focus (Balanced, Tough, Deadly or Swift), and one bonus each from their race and background. All of them are listed in `scripts/perks.gd`.
 
 Damage never varies: every spell and weapon does its average, and there are no critical hits. Attacks can still miss and foes can still resist.
 
@@ -86,7 +86,7 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/data.gd`: all costs, stats and balance numbers
 - `scripts/skills.gd`: every attack from the Character Creator, one row each
 - `scripts/builds.gd`: reads the creator's ZIP files
-- `creator/`: the unit builder, trimmed from the Character Creator's alpha 12.
+- `creator/`: the unit builder, grown from the Character Creator's alpha 12. `core/rules.gd` has the choices and numbers, `ui/builder.gd` the five steps, `ui/library.gd` the list of units
 - `scripts/perks.gd`: what every specialty, race and background does, for the game and the builder alike
 - `scripts/factions.gd`: saves factions, up to eight units each
 - `scripts/muster.gd`: the screen before a match, where factions are chosen and built
@@ -100,7 +100,7 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
 - `tests/workshop.gd`: makes a unit in the creator, recruits it and deletes it again
 - `tests/factions.gd`: builds a faction, plays with it and deletes it again
-- `tests/creator.gd`: the creator's own checks (`-- units`, `-- library` and so on for one part)
+- `tests/creator.gd`: the creator's own checks (`-- rules`, `-- library` and so on for one part)
 - `tests/classes.gd`: takes close-ups of all twelve classes fighting
 - `tests/builds.gd`: pictures of imported builds and their attacks
 - `tests/techniques.gd`: pictures of the techniques

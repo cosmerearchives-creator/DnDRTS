@@ -11,13 +11,12 @@ static func package(record: Dictionary, pack: Dictionary) -> Dictionary:
 	if rules == null:
 		return {}
 	var c = rules.c
-	var calculated = rules.calculate(c)
 	var data = Heroes.make(rules, record.id, record.get("status", "draft"))
 	var asset = {
 		"schema": 1,
 		"format": "character-creator-rts-unit",
 		"unit": data,
-		"stats": calculated.stats,
+		"stats": rules.stats(),
 		"model_type": "2d_layered_portrait",
 		"model": "character.png",
 		"portrait": "portrait.png",

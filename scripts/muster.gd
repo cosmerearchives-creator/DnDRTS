@@ -99,7 +99,7 @@ func _choose_page() -> void:
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
 	row.add_child(_button("New faction", func(): edit(Factions.create(all.factions.size())), 180))
-	row.add_child(_button("Create unit", func(): main.open_workshop(), 180))
+	row.add_child(_button("Your units", func(): main.open_workshop(), 180))
 	row.add_child(_button("Import ZIP", func(): main.pick_build(), 160))
 	_gap(row)
 	start_button = _button("Start", start, 260)
@@ -226,7 +226,7 @@ func _edit_page() -> void:
 	var ids: Array = main.library.keys()
 	ids.sort_custom(func(a, b): return main.library[a].name.naturalnocasecmp_to(main.library[b].name) < 0)
 	if ids.is_empty():
-		var hint := _label("You have no saved units yet. Tap Create unit to make one.", 20, Color.WHITE)
+		var hint := _label("You have no saved units yet. Tap Your units to make one.", 20, Color.WHITE)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_list(col, hint)
 	else:
@@ -243,7 +243,7 @@ func _edit_page() -> void:
 	delete_button = _button("Delete", delete, 190)
 	delete_button.visible = all.factions.any(func(f): return f.id == editing.id)
 	row.add_child(delete_button)
-	row.add_child(_button("Create unit", func(): main.open_workshop(), 180))
+	row.add_child(_button("Your units", func(): main.open_workshop(), 180))
 	_gap(row)
 	var done := _button("Save faction", save, 260)
 	done.add_theme_font_size_override("font_size", 24)
