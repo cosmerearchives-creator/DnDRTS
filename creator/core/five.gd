@@ -3,17 +3,16 @@ extends RefCounted
 var pack: Dictionary
 var items := {}
 var c := {"level":1,"race":"human","class":"fighter","background":"acolyte","gear":"blade","style":"defense",
-	"scores":[15,14,13,12,10,8],"skills":[],"cantrips":[],"prepared":[],"name":"","appearance":"","story":"","alignment":"","picks":{},"feats":{}}
+	"scores":[15,14,13,12,10,8],"skills":[],"cantrips":[],"prepared":[],"name":"","picks":{},"feats":{}}
 
-var unit = null
+var unit
 
-func _init(data: Dictionary, is_unit := false):
+func _init(data: Dictionary):
 	pack = data
 	for entry in pack.entries:
 		items[entry.id] = entry
-	if is_unit:
-		unit = preload("res://creator/core/unit_plan.gd").new(pack,items)
-		c.attacks = {}
+	unit = preload("res://creator/core/unit_plan.gd").new(pack,items)
+	c.attacks = {}
 
 func casting(state):
 	var job = items[state["class"]]
@@ -22,30 +21,12 @@ func casting(state):
 func skill_count(state):
 	return int(items[state["class"]].get("skill_count",2))
 
-func cantrip_count(state):
-	return int(items[state["class"]].cantrips[int(state.level)-1])
-
-func spell_label(state):
-	return "Known" if items[state["class"]].has("known") else "Prepared"
-
 func options(kind: String, state: Dictionary) -> Array:
 	var job = state["class"]
 	return pack.entries.filter(func(e): return e.kind == kind and not e.get("legacy",false) and e.get("owner",job) == job and job in e.get("classes",[job]))
 
 func stages() -> Array:
-	var result = pack.stages.filter(func(s): return s.id != "spells" or casting(c))
-	if unit:
-		for i in result.size():
-			if result[i].id=="spells":
-				result[i] = {"id":"attacks","name":"Primary Attack"}
-	return result
-
-func languages(state):
-	var result = items[state.race].languages.duplicate()
-	for language in items[state.background].languages + items[state["class"]].get("languages",[]) + active_path(state).get("languages",[]):
-		if language not in result:
-			result.append(language)
-	return result
+	return pack.stages.filter(func(s): return s.id != "attacks" or casting(c))
 
 func granted(state):
 	var result = items[state.background].skills.duplicate()
@@ -57,19 +38,6 @@ func granted(state):
 func skills_for(state: Dictionary) -> Array:
 	var fixed = granted(state)
 	return items[state["class"]].skills.filter(func(s): return s not in fixed)
-
-func book(level: int, state = c) -> Array:
-	var job = items[state["class"]]
-	var spells := options("spell",state).filter(func(s): return s.tier > 0 and s.tier <= job.slots[level-1].size())
-	if job.id!="wizard":
-		return spells
-	# Preserve the original ten starter spells, then add two per level.
-	var result = spells.slice(0,mini(10,4+2*level))
-	for current in range(4,level+1):
-		var tier = job.slots[current-1].size()
-		var additions = spells.filter(func(s):return s.tier==tier and s not in result)
-		result.append_array(additions.slice(0,2))
-	return result
 
 # A saved path from another class stays stored and the class falls back to its first path.
 func path(state) -> Dictionary:
@@ -163,8 +131,6 @@ func choice_block(state,group,id) -> String:
 		return "Needs level %d" % needs.level
 	if needs.has("pact") and needs.pact not in state.get("picks",{}).get("pact",[]):
 		return "Needs " + items[needs.pact].name
-	if needs.has("cantrip") and needs.cantrip not in state.cantrips:
-		return "Needs cantrip"
 	return ""
 
 # Blocked and excess picks stay stored so that a level change can restore them.
@@ -270,7 +236,15 @@ func tag_text(state,level,tag) -> String:
 			return "%s · Level %d · %s" % [tag,level,feature.text]
 	return "Level %d · %s" % [level,tag]
 
+# Class skills fill themselves in. Ones that still fit are kept.
+func settle_skills(state):
+	var eligible = skills_for(state)
+	var kept = state.skills.filter(func(skill): return skill in eligible)
+	kept.append_array(eligible.filter(func(skill): return skill not in kept))
+	state.skills = kept.slice(0,skill_count(state))
+
 func calculate(state: Dictionary) -> Dictionary:
+	settle_skills(state)
 	var race = items[state.race]
 	var job = items[state["class"]]
 	var bg = items[state.background]
@@ -323,13 +297,6 @@ func calculate(state: Dictionary) -> Dictionary:
 	for group in groups(state):
 		if group.id=="expertise":
 			expert = picks(state,group)
-	var fixed = granted(state)
-	var eligible = skills_for(state)
-	if state.skills.size() != skill_count(state):
-		issues.append("Choose %d class skills." % skill_count(state))
-	for skill in state.skills:
-		if skill not in eligible or skill in fixed:
-			issues.append("Replace %s in Skills." % skill)
 	for skill in pack.skills:
 		stats[skill] = mods[pack.skills[skill]] + (pb if skill in trained else 0) + (pb if skill in expert else 0)
 		sources[skill] = pack.skills[skill] + (" + " + bg.name if skill in bg.skills else (" + " + race.name if skill in race.get("skills",[]) else (" + " + job.name if skill in trained else ""))) + (" + Expertise" if skill in expert else "")
@@ -373,27 +340,11 @@ func calculate(state: Dictionary) -> Dictionary:
 	if casting(state):
 		stats["Spell attack"] = mods[job.casting] + pb
 		stats["Save DC"] = 8 + stats["Spell attack"]
-		var progress = floori(level/2.0) if job.id == "paladin" else level
-		stats.Prepared = int(job.known[level-1]) if job.has("known") else maxi(1,progress + mods[job.casting])
-		if not unit:
-			var valid = options("spell",state).filter(func(e):return e.tier == 0).map(func(e):return e.id)
-			for id in state.cantrips:
-				if id not in valid:
-					issues.append("Replace " + items[id].name + ".")
-			var available = book(level,state).map(func(s): return s.id)
-			if state.cantrips.size() != cantrip_count(state):
-				issues.append("Select %d cantrips." % cantrip_count(state))
-			if state.prepared.size() != stats.Prepared:
-				issues.append("Choose %d spells." % stats.Prepared)
-			for spell in state.prepared:
-				if spell not in available:
-					issues.append("Replace " + items[spell].name + ".")
 	elif job.id == "fighter":
 		features.append(items[state.style].name + " · " + items[state.style].detail)
-	if unit:
-		issues.append_array(unit.issues(state))
+	issues.append_array(unit.issues(state))
 	if state.name.strip_edges().is_empty():
-		issues.append("Enter a name under Identity.")
+		issues.append("Enter a name.")
 	return {"stats":stats,"mods":mods,"issues":issues,"sources":sources,"features":features,"damage":damage}
 
 func delta(proposal: Dictionary) -> String:
@@ -442,9 +393,8 @@ func compatible(record: Dictionary) -> bool:
 				return false
 			if not (pack.skills.has(id) if known[0].has("source") else id in known[0].options):
 				return false
-	for key in ["name","appearance","alignment","personality","ideals","bonds","flaws","story"]:
-		if not state.get(key,"") is String or (c.has(key) and not state.has(key)):
-			return false
+	if not state.get("name") is String:
+		return false
 	for key in ["class","race","background","gear","style"]:
 		if not items.has(state.get(key)) or items[state[key]].kind != key:
 			return false
@@ -462,4 +412,4 @@ func compatible(record: Dictionary) -> bool:
 	for score in scores:
 		if typeof(score) not in [TYPE_FLOAT, TYPE_INT] or score != int(score) or int(score) not in [8,10,12,13,14,15]:
 			return false
-	return scores.size() == 6 and (unit.valid(state) if unit else not state.has("attacks"))
+	return scores.size() == 6 and unit.valid(state)

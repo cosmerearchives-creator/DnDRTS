@@ -252,24 +252,16 @@
       "name": "Ability scores"
     },
     {
-      "id": "skills",
-      "name": "Skills & proficiencies"
-    },
-    {
       "id": "features",
       "name": "Feats & abilities"
     },
     {
-      "id": "spells",
-      "name": "Spells"
+      "id": "attacks",
+      "name": "Primary Attack"
     },
     {
       "id": "gear",
       "name": "Equipment"
-    },
-    {
-      "id": "identity",
-      "name": "Identity & story"
     },
     {
       "id": "appearance",

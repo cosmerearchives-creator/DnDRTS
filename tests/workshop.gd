@@ -4,6 +4,7 @@ extends SceneTree
 
 const Builds = preload("res://scripts/builds.gd")
 const UNITS := "user://profiles/units/characters/"
+const Heroes = preload("res://creator/core/heroes.gd")
 var main
 var bad := 0
 
@@ -62,30 +63,35 @@ func _play() -> void:
 	await frames(6)
 	var app = main.workshop.app
 	when = main.sim.time
-	expect(app.page == "Unit Library" and app.size.x > 380.0 and app.box.get_global_rect().end.x <= 400.0, "it fills an upright screen (%s)" % app.size)
+	expect(app.page == app.LIBRARY and app.size.x > 380.0 and app.box.get_global_rect().end.x <= 400.0, "it fills an upright screen (%s)" % app.size)
 	expect(app.box.find_children("*", "Label", true, false).any(func(l): return l.text == "Missile Wizard"), "Missile Wizard is in the library")
 	await shot("w2_library.png")
 	await tap(named(app, "New"))
-	expect(app.page == "RTS Unit Builder", "New starts a unit")
+	expect(app.page == app.BUILDER, "New starts a unit")
 	await shot("w3_new.png")
 	var ui = app.creator
 	ui.c.level = 20
-	app.creator.Heroes.roll(ui.rules, "all")
+	Heroes.roll(ui.rules, "all")
 	ui.c["class"] = "sorcerer"
-	app.creator.Heroes.roll(ui.rules, "all")
+	for key in ["gear", "choices", "points"]:
+		Heroes.roll(ui.rules, key)
 	ui.c.name = "Test Hero"
-	for key in ui.rules.pack.attributes:   # spend the ability points, as Review > Level does
-		while ui.rules.allocations(ui.c).size() < ui.rules.point_budget(ui.c):
-			var spent: int = ui.rules.allocations(ui.c).size()
-			ui.c.increases = ui.rules.allocations(ui.c) + [key]
-			if ui.rules.allocations(ui.c).size() == spent:
-				break
 	ui.go("features")
 	await frames(4)
 	expect(app.box.get_global_rect().end.x <= 400.0, "the traits page fits")
 	ui.go("attacks")
 	await frames(4)
-	await shot("w4_attack.png")
+	# Choose the spell of every tier by hand: always the last one offered.
+	var wanted: Array = []
+	var picker = app.box.get_child(-1)
+	for i in picker.steps.size():
+		var spells: Array = picker.grid.get_children()
+		await tap(spells[-1])
+		wanted.append(picker.steps[picker.index].pool[-1].id)
+		if i == 0:
+			await shot("w4_attack.png")
+		await tap(picker.get_child(1).get_child(2))
+	wanted.sort()
 	ui.go("sheet")
 	await frames(4)
 	var problems: Array = ui.rules.calculate(ui.c).issues
@@ -98,7 +104,7 @@ func _play() -> void:
 			break
 	var id: String = ui.draft_id
 	var kind: String = ui.c["class"]
-	expect(main.sim.builds.has(id), "Finish & save puts it on the Recruit page")
+	expect(main.sim.builds.has(id), "Save unit puts it on the Recruit page")
 	expect(main.sim.time == when, "the battle waits meanwhile")
 	await tap(ui.banner.menu)
 	await shot("w6_menu.png")
@@ -111,7 +117,10 @@ func _play() -> void:
 	await shot("w7_recruit.png")
 	if main.sim.builds.has(id):
 		var b: Dictionary = main.sim.builds[id]
-		expect(b.kind == kind and b.max_level == 20 and (b.plan.size() > 0 or kind in ["barbarian", "fighter", "monk", "rogue"]) and b.unknown.is_empty() and b.portrait != null, "with its class, level, attacks and portrait (%s %s, %d attacks, unknown %s)" % [kind, b.kind, b.plan.size(), b.unknown])
+		expect(b.kind == kind and b.max_level == 20 and b.plan.size() > 0 and b.unknown.is_empty() and b.portrait != null, "with its class, level, attacks and portrait (%s %s, %d attacks, unknown %s)" % [kind, b.kind, b.plan.size(), b.unknown])
+		var got: Array = b.plan.map(func(step): return step.skill)
+		got.sort()
+		expect(got == wanted and got.size() == 9, "each spell is the one chosen by hand (%d)" % got.size())
 		main.sim.gold = 9000
 		main.sim.add_building("house", 0, main.sim.HOME + Vector2i(4, -1))
 		main.sim.add_building(load("res://scripts/data.gd").school_of(kind), 0, main.sim.HOME + Vector2i(7, 3))

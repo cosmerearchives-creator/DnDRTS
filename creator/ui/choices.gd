@@ -2,7 +2,6 @@ extends VBoxContainer
 
 const ART = preload("res://creator/ui/choices.svg")
 const ARRAY = [8,10,12,13,14,15]
-const GREEN = Color("b5e580")
 const RED = Color("ed9984")
 const NAMES = ["Strength","Dexterity","Constitution","Intelligence","Wisdom","Charisma"]
 var rules
@@ -10,17 +9,14 @@ var frame
 var c: Dictionary
 var stage: String
 var score_index := 0
-var tab := "cantrips"
+var tab := "traits"
 var page := 0
-var limit := 0
 var tiles := []
 var controls := []
 var info := Label.new()
 var grid := GridContainer.new()
 var bar := HBoxContainer.new()
 var entries := []
-var granted := []
-var invalid := []
 var count := 0
 var compact := false
 var offset := 0
@@ -54,18 +50,6 @@ func _init(controller):
 			control("+",step_score.bind(1),48)
 			control("Randomize",reset_scores.bind(true))
 			control("Reset",reset_scores.bind(false))
-		"spells":
-			control("‹",turn.bind(-1),48)
-			control("Cantrips",set_tab.bind("cantrips"))
-			if not rules.cantrip_count(c) and c.cantrips.is_empty():
-				tab = "prepared"
-				controls[1].hide()
-			control("Prepared",set_tab.bind("prepared"))
-			control("›",turn.bind(1),48)
-		"skills":
-			control("‹",turn.bind(-1),48)
-			control("",turn.bind(1))
-			control("›",turn.bind(1),48)
 		"features":
 			control("‹",turn.bind(-1),48)
 			for entry in [["Traits","traits"],["Path","path"],["Choices","picks"],["Feats","feats"]]:
@@ -125,18 +109,11 @@ func group_pages() -> Array:
 
 func rebuild():
 	entries = []
-	invalid = []
 	group = {}
 	var job = rules.items[c["class"]]
 	match stage:
 		"scores":
 			entries = rules.pack.attributes
-		"skills":
-			limit = rules.skill_count(c)
-			granted = rules.granted(c)
-			var eligible = rules.skills_for(c)
-			invalid = c.skills.filter(func(skill): return skill not in eligible)
-			entries = invalid + granted.filter(func(skill): return skill not in invalid) + eligible
 		"features":
 			controls[3].visible = rules.groups(c).size()>0
 			if tab == "picks" and not controls[3].visible:
@@ -162,21 +139,6 @@ func rebuild():
 					pages = sheets.size()
 		"gear":
 			entries = rules.options("gear",c)
-		"spells":
-			if tab == "cantrips":
-				entries = rules.options("spell",c).filter(func(e): return e.tier == 0)
-				limit = rules.cantrip_count(c)
-				for id in c.cantrips:
-					if rules.items[id] not in entries:
-						invalid.append(id)
-						entries.push_front(rules.items[id])
-			else:
-				entries = rules.book(c.level)
-				limit = rules.calculate(c).stats.Prepared
-				for id in c.prepared:
-					if rules.items[id] not in entries:
-						invalid.append(id)
-						entries.push_front(rules.items[id])
 	var per_page = 3 if stage=="features" and tab=="path" else 6
 	if group.is_empty():
 		pages = maxi(1,ceili(entries.size()/float(per_page)))
@@ -274,37 +236,11 @@ func choose(i):
 	match stage:
 		"scores":
 			score_index = i
-		"skills":
-			message = rules.pack.skills[item] + " · " + rules.pack.skill_descriptions[item]
-			if item in invalid:
-				c.skills.erase(item)
-				page = 0
-				rebuild()
-				return
-			if item in granted:
-				message = rules.items[c.background if item in rules.items[c.background].skills else c.race].name + " · " + message
-			else:
-				message = toggle("skills",item,message)
 		"features":
 			message = choose_feature(item)
-		"spells":
-			message = toggle(tab,item.id,item.name + " · " + item.detail + " · " + item.summary)
-			if item.id in invalid:
-				page = 0
-				rebuild()
-				return
 		"gear":
 			c.gear = item.id
 	refresh(message)
-
-func toggle(key,id,message):
-	if id in c[key]:
-		c[key].erase(id)
-	elif c[key].size() < limit:
-		c[key].append(id)
-	else:
-		return "Deselect one first. " + message
-	return message
 
 func refresh(message := ""):
 	var result = rules.calculate(c)
@@ -316,10 +252,6 @@ func refresh(message := ""):
 			controls[0].disabled = c.scores[score_index] == ARRAY.front()
 			controls[1].disabled = c.scores[score_index] == ARRAY.back()
 			message += "%s · %s = %d\n− / + swaps adjacent standard scores." % [NAMES[score_index],result.sources[key],s[key]]
-		"skills":
-			controls[1].text = "%d left   ·   Page %d/%d" % [limit-c.skills.size(),page+1,pages]
-			if not message:
-				message = "Choose %d class skills. Green skills come from race or origin." % limit
 		"features":
 			controls[0].visible = pages>1
 			controls[-1].visible = pages>1
@@ -346,24 +278,11 @@ func refresh(message := ""):
 					frame.section.text = "Feats   ·   %d of %d" % [rules.feats(c).size(),slots]
 					if not message:
 						message = "Page %d of %d. " % [page+1,pages] + ("Each feat replaces one ability score improvement." if slots else "Your first feat or ability improvement arrives at level 4.")
-		"spells":
-			controls[1].text = "Cantrips %d/%d" % [c.cantrips.size(),rules.cantrip_count(c)]
-			controls[2].text = "%s %d/%d" % [rules.spell_label(c),c.prepared.size(),s.Prepared]
-			frame.decorate(controls[1],tab=="cantrips",14)
-			frame.decorate(controls[2],tab=="prepared",14)
-			controls[0].visible = pages > 1
-			controls[3].visible = pages > 1
-			if not message:
-				message = "Choose %d %s." % [limit,"cantrips" if tab == "cantrips" else "spells"]
-			if pages > 1:
-				message = "Page %d/%d · " % [page+1,pages] + message
 		"gear":
 			if s.has("Attack"):
 				message = "Attack %+d   ·   %s   ·   AC %d\n%s" % [s.Attack,result.damage,s.AC,rules.items[c.gear].detail]
 			else:
 				message = "Select equipment for your " + rules.items[c["class"]].name + "."
-	if invalid.size():
-		message = "Tap red choices to remove them. Check the other page if needed."
 	info.text = message
 	var font = info.get_theme_font("font")
 	var width = maxf(300,frame.size.x - 18)
@@ -380,14 +299,12 @@ func refresh(message := ""):
 			b.set_meta("blocked",blocked(item,s))
 			match stage:
 				"scores": selected = i == score_index
-				"skills": selected = item in c.skills
 				"gear": selected = c.gear == item.id
 				"features":
 					match tab:
 						"path": selected = rules.path(c).id == item.id
 						"picks": selected = item.id in rules.stored(c,group)
 						"feats": selected = item.id in rules.feats(c).values()
-				"spells": selected = item.id in c[tab]
 			frame.decorate(b,selected)
 			b.set_meta("selected",selected)
 			b.queue_redraw()
@@ -409,28 +326,9 @@ func paint(b,i):
 			icon = i
 			title = "%s   %d" % [item,c.scores[i]]
 			subtitle = "Base score"
-		"skills":
-			texture = frame.ICONS
-			icon = rules.pack.attributes.find(rules.pack.skills[item])
-			if item in GLYPHS:
-				texture = ART
-				icon = GLYPHS[item]
-			title = item
-			subtitle = rules.pack.skills[item]
-			if item in granted:
-				subtitle = "Granted"
-				color = GREEN
-			if item in invalid:
-				color = RED
-				subtitle = "Remove"
-		"spells","gear":
+		"gear":
 			icon = int(item.icon)
 			title = item.name.replace("Longsword & shield","Sword & shield")
-			if stage == "spells":
-				subtitle = item.detail
-				if item.id in invalid:
-					color = RED
-					subtitle = "Remove"
 		"features":
 			title = item.name
 			if tab == "path":

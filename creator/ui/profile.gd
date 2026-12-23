@@ -7,19 +7,16 @@ var body := VBoxContainer.new()
 var tabs := HBoxContainer.new()
 var groups := {}
 var summary: Label
-var story_key := "personality"
+var name_field := LineEdit.new()
 
 func _init(controller):
 	ui = controller
 	c = ui.c
 	add_theme_constant_override("separation",9)
 	body.add_theme_constant_override("separation",9)
-	if ui.stage == "identity":
-		configure(["Identity","Motives","Backstory"])
-	else:
-		groups = Heroes.sections(ui.rules)
-		header()
-		configure(["Hero","Skills","Details","Story","Level"])
+	groups = Heroes.sections(ui.rules)
+	header()
+	configure(["Hero","Details","Level"])
 	choose(0)
 
 func text_line(parent,value,size := 16,gold := false):
@@ -56,10 +53,7 @@ func choose(index):
 	for i in tabs.get_child_count():
 		ui.banner.decorate(tabs.get_child(i),i == index,16)
 	ui.host.scroll.scroll_vertical = 0
-	if ui.stage == "identity":
-		identity(index)
-	else:
-		review(index)
+	review(index)
 
 func header():
 	var panel = PanelContainer.new()
@@ -76,69 +70,21 @@ func header():
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	lines.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(lines)
-	text_line(lines,c.name if c.name else ("Unnamed unit" if ui.rules.unit else "Unnamed hero"),23,true)
+	var row_name = HBoxContainer.new()
+	lines.add_child(row_name)
+	name_field.max_length = 40
+	name_field.placeholder_text = "Unit name"
+	name_field.size_flags_horizontal = SIZE_EXPAND_FILL
+	name_field.custom_minimum_size.y = 48
+	name_field.text = c.name
+	name_field.text_changed.connect(func(value): c.name = value)
+	row_name.add_child(name_field)
+	var roll = action(row_name,"Roll",func():
+		c.name = Heroes.roll_name()
+		name_field.text = c.name)
+	roll.size_flags_horizontal = SIZE_SHRINK_END
+	roll.custom_minimum_size.x = 56
 	summary = text_line(lines,groups.Profile[0],15)
-	text_line(lines,c.alignment if c.alignment else "Alignment unspecified",14,true)
-
-func identity(index):
-	match index:
-		0:
-			var row = HBoxContainer.new()
-			body.add_child(row)
-			var name_field = LineEdit.new()
-			name_field.max_length = 120
-			name_field.placeholder_text = "Unit name" if ui.rules.unit else "Character name"
-			name_field.size_flags_horizontal = SIZE_EXPAND_FILL
-			name_field.text = c.name
-			name_field.text_changed.connect(func(value): c.name = value)
-			row.add_child(name_field)
-			var roll = action(row,"Roll name",func():
-				c.name = Heroes.roll_text("name")
-				name_field.text = c.name)
-			roll.size_flags_horizontal = SIZE_SHRINK_END
-			roll.custom_minimum_size.x = 100
-			var choices = ["","Unaligned"] + Heroes.ALIGNMENTS
-			if c.alignment not in choices:
-				choices.append(c.alignment)
-			var selector = OptionButton.new()
-			selector.custom_minimum_size.y = 48
-			selector.fit_to_longest_item = false
-			for value in choices:
-				selector.add_item(value if value else "Choose alignment")
-			selector.select(choices.find(c.alignment))
-			selector.item_selected.connect(func(i): c.alignment = choices[i])
-			body.add_child(selector)
-			text_line(body,"Motives and backstory are optional.",14,true)
-		1:
-			var pick = OptionButton.new()
-			var keys = ["personality","ideals","bonds","flaws"]
-			for key in keys:
-				pick.add_item(key.capitalize())
-			pick.custom_minimum_size.y = 48
-			pick.select(keys.find(story_key))
-			pick.item_selected.connect(func(i):
-				story_key = keys[i]
-				choose(1))
-			body.add_child(pick)
-			editor(story_key)
-		2:
-			editor("story")
-
-func editor(key):
-	var edit = TextEdit.new()
-	edit.custom_minimum_size.y = 112 if key != "story" else 162
-	edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	edit.placeholder_text = "What brought you here?" if key == "story" else "Write about your " + key + "…"
-	edit.text = c.get(key,"")
-	edit.text_changed.connect(func():
-		if edit.text.length() > 12000:
-			edit.text = edit.text.left(12000)
-		c[key] = edit.text)
-	body.add_child(edit)
-	action(body,"Add a prompt",func():
-		var prefix = "" if edit.text.is_empty() else "\n"
-		edit.text = (edit.text + prefix + Heroes.roll_text(key)).left(12000)
-		c[key] = edit.text)
 
 func advance(level):
 	c.level = clampi(level,1,int(ui.rules.pack.max_level))
@@ -159,7 +105,7 @@ func refresh_level():
 	var stages = ui.rules.stages()
 	ui.banner.update_view(ui.rules.calculate(c),stages,stages.size()-1)
 	ui.host.layout()
-	choose(4)
+	choose(2)
 
 func progression():
 	var rules = ui.rules
@@ -202,11 +148,8 @@ func progression():
 	var feat_slots = rules.improvement_slots(c).size()
 	if feat_slots:
 		action(body,"Feats   ·   %d / %d improvements" % [rules.feats(c).size(),feat_slots],ui.go_features.bind("feats"))
-	if rules.unit and rules.casting(c):
+	if rules.casting(c):
 		action(body,"Edit primary attacks",ui.go.bind("attacks"))
-	elif rules.casting(c):
-		text_line(body,"Slots by tier   ·   "+str(job.slots[c.level-1]),15)
-		action(body,"Edit spells   ·   %d / %d" % [c.prepared.size(),r.stats.Prepared],ui.go.bind("spells"))
 	for n in range(c.level,0,-1):
 		var active = rules.tags(c,n)
 		if active.size():
@@ -221,10 +164,10 @@ func progression():
 		break
 
 func review(index):
-	if index==4:
+	if index==2:
 		progression()
 		return
-	var items = [["Profile"],["Skills"],["Tags","Path & feats","Traits","Training","Equipment","Spells","Attacks"],["Story"]][index]
+	var items = [["Profile"],["Tags","Path & feats","Traits","Training","Equipment","Attacks"]][index]
 	var r = ui.rules.calculate(c)
 	if index == 0:
 		if r.issues.size():
@@ -257,8 +200,6 @@ func review(index):
 			continue
 		if key != "Profile":
 			text_line(body,key,20,true)
-		if groups[key].is_empty():
-			text_line(body,"No story notes yet.")
 		for line in groups[key].slice(1 if key=="Profile" else 0):
 			text_line(body,line,15)
 	var selector = OptionButton.new()
@@ -275,12 +216,12 @@ func review(index):
 	var actions = HBoxContainer.new()
 	body.add_child(actions)
 	action(actions,"Randomize…",roll_menu)
-	action(actions,"Library",ui.host.show_page.bind(ui.host.library()))
+	action(actions,"Units",ui.host.show_page.bind(ui.host.LIBRARY))
 
 func roll_menu():
-	var keys = ["race","background","class","subclass","choices","scores","skills","gear","identity"]
+	var keys = ["race","background","class","subclass","choices","scores","points","gear","name"]
 	if ui.rules.casting(c):
-		keys.append("attacks" if ui.rules.unit else "spells")
+		keys.append("attacks")
 	elif c["class"]=="fighter":
 		keys.append("style")
 	choose(0)

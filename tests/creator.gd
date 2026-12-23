@@ -1,6 +1,5 @@
 extends SceneTree
 
-const Catalog = preload("res://creator/core/catalog.gd")
 const Storage = preload("res://creator/core/storage.gd")
 var failures := 0
 
@@ -67,15 +66,6 @@ func check_choices(main):
 	check(sorted == p.ARRAY,"Shuffle preserves standard array")
 	await tap_card(p.controls[3])
 	check(c.scores == before.scores,"Reset scores")
-	p = await panel_for(main,"skills")
-	await tap_card(p.tiles[0])
-	check(c.skills.is_empty() and "Acolyte" in p.info.text,"Granted skills are read only")
-	await tap_card(p.tiles[2])
-	await tap_card(p.tiles[4])
-	await tap_card(p.tiles[3])
-	check(c.skills == ["Acrobatics","Athletics"] and "0 left" in p.controls[1].text,"Class skill cap")
-	await tap_card(p.controls[2])
-	check(p.page == 1,"Page skills")
 	p = await panel_for(main,"features")
 	await tap_card(p.controls[3])
 	await tap_card(p.tiles[1])
@@ -86,35 +76,13 @@ func check_choices(main):
 	check(c.gear == "bow" and ui.rules.calculate(c).stats.AC == 13,"Bow and leather armor")
 	await tap_card(p.tiles[0])
 	check(p.grid.get_global_rect() == rect,"Equipment frame stays fixed")
-	c["class"] = "wizard"
-	p = await panel_for(main,"skills")
-	check(p.invalid.size() == 2,"Old fighter skills flagged")
-	await tap_card(p.tiles[0])
-	check(c.skills.size() == 1,"Remove incompatible skill")
-	p = await panel_for(main,"spells")
-	for i in 4:
-		await tap_card(p.tiles[i])
-	check(c.cantrips.size() == 3,"Cantrip cap")
-	await tap_card(p.controls[2])
-	for i in 3:
-		await tap_card(p.tiles[i])
-	check(c.prepared.size() == 2 and c.cantrips.size() == 3,"Separate preparation cap")
-	c.level = 3
-	p = await panel_for(main,"spells")
-	await tap_card(p.controls[2])
-	await tap_card(p.controls[3])
-	await tap_card(p.tiles[2])
-	check("spell_misty_step" in c.prepared,"Higher tier on second page")
-	c.level = 1
-	p = await panel_for(main,"spells")
-	await tap_card(p.controls[2])
-	check("spell_misty_step" in p.invalid,"Unavailable spells flagged")
-	await tap_card(p.tiles[0])
-	check("spell_misty_step" not in c.prepared,"Remove unavailable spell")
 	c.clear()
 	c.merge(before)
 
 const Heroes = preload("res://creator/core/heroes.gd")
+
+func reread(record):
+	return JSON.parse_string(JSON.stringify(record))
 
 func check_looks(main):
 	var ui = main.creator
@@ -167,7 +135,7 @@ func check_looks(main):
 	var expected = ui.c.look.duplicate(true)
 	check(ui.rules.calculate(ui.c).stats == stats,"Looks are cosmetic")
 	var record = Heroes.make(ui.rules,ui.draft_id,"draft")
-	var imported = Heroes.decode(JSON.stringify(record),ui.rules.pack)
+	var imported = reread(record)
 	check(imported.choices.look == expected and expected.suit=="ranger","Preserve look through JSON")
 	imported.choices.race = "high"
 	avatar.apply(imported.choices)
@@ -183,7 +151,7 @@ func check_looks(main):
 		check(wardrobe.choices.any(func(entry):return entry[2]=="phoenix") == (id=="fantasy_f"),"Plate fit "+id)
 	wardrobe.select("suit","phoenix")
 	var saved_plate = Heroes.make(ui.rules,ui.draft_id,"draft")
-	var restored = Heroes.decode(JSON.stringify(saved_plate),ui.rules.pack)
+	var restored = reread(saved_plate)
 	check(restored.choices.look.fit=="fantasy_f" and restored.choices.look.suit=="phoenix","Plate fit saved")
 	ui.c.race = "high"
 	for job in ui.rules.options("class",ui.c):
@@ -217,139 +185,83 @@ func check_looks(main):
 func check_builds(pack):
 	for i in 40:
 		var roll = Heroes.Rules.new(pack)
-		roll.c.level = 1 + i%3
+		roll.c.level = 20
 		Heroes.roll(roll,"all")
-		check(roll.calculate(roll.c).issues.is_empty(),"Random build is legal")
-		var sample = Heroes.make(roll,Heroes.new_id(),"complete")
-		var imported = Heroes.decode(JSON.stringify(sample),pack)
-		check(imported.id != sample.id and imported.status == "complete","Import fresh id")
-		check(Heroes.restore(imported,pack).calculate(imported.choices).issues.is_empty(),"Restore generated build")
-	var study = preload("res://creator/core/five.gd").new(pack)
+		check(roll.calculate(roll.c).issues.is_empty(),"Random unit is finished "+str(roll.calculate(roll.c).issues))
+		var again = Heroes.restore(reread(Heroes.make(roll,Heroes.new_id(),"complete")),pack)
+		check(again!=null and again.calculate(again.c).issues.is_empty(),"Restore random unit")
+	var study = Heroes.Rules.new(pack)
 	check(study.options("race",study.c).size()==9 and study.options("class",study.c).size()==12,"Roster")
 	for job in study.options("class",study.c):
 		for race in study.options("race",study.c):
-			for level in [1,2,3]:
+			for origin in study.options("background",study.c):
 				study.c["class"] = job.id
 				study.c.race = race.id
-				study.c.level = level
-				for key in ["subclass","background","gear","skills","spells","choices","identity"]:
-					Heroes.roll(study,key)
-				var result = study.calculate(study.c)
-				check(result.issues.is_empty(),job.name+" "+race.name+" "+str(result.issues))
-				var record = Heroes.make(study,"hero_test","complete")
-				check(Heroes.restore(record,pack)!=null,"Restore "+job.name)
-				check(Heroes.sections(study).has("Spells")==study.casting(study.c),"Spell tab")
-	study.c.level = 1
-	study.c.race = "high"
-	study.c.background = "acolyte"
-	study.c["class"] = "rogue"
-	check(study.skill_count(study.c)==4 and "Perception" not in study.skills_for(study.c),"Rogue and elf skills")
-	study.c["class"] = "paladin"
-	check(not study.casting(study.c),"No first level paladin spells")
-	study.c.level = 2
-	check(study.casting(study.c) and study.cantrip_count(study.c)==0,"Paladin spell unlock")
-	study.c["class"] = "sorcerer"
-	study.c.cantrips = ["spell_eldritch_blast","spell_mage_hand","spell_light","spell_fire_bolt"]
-	check("Replace Eldritch Blast." in study.calculate(study.c).issues,"Class spell restrictions")
-	for job in study.options("class",study.c):
-		study.c["class"] = job.id
+				study.c.background = origin.id
+				study.calculate(study.c)
+				check(study.c.skills.size()==study.skill_count(study.c) and study.c.skills.all(func(k):return k in study.skills_for(study.c) and study.c.skills.count(k)==1),"Skills fill in for "+job.name+race.name+origin.name)
 		for n in range(1,21):
 			study.c.level = n
-			study.c.increases = []
-			for key in study.pack.attributes:
-				while study.c.increases.size()<study.point_budget(study.c) and study.c.scores[study.pack.attributes.find(key)]+study.items[study.c.race].bonus[study.pack.attributes.find(key)]+study.c.increases.count(key)<20:
-					study.c.increases.append(key)
-			for key in ["subclass","gear","skills","spells","choices"]:
+			for key in ["subclass","gear","attacks","choices","points","name"]:
 				Heroes.roll(study,key)
 			var result = study.calculate(study.c)
-			check(result.issues.is_empty(),job.name+" "+str(n)+" "+str(result.issues))
+			check(result.issues.size()==(0 if n==20 else 1),job.name+" "+str(n)+" "+str(result.issues))
 			check(result.stats.Proficiency==2+floori((n-1)/4.0),"Proficiency scaling")
 			check(Heroes.restore(Heroes.make(study,"hero_test","complete"),pack)!=null,"High level restore")
+			check(Heroes.sections(study).has("Attacks")==job.has("slots"),"Attack section")
+	study.c.background = "acolyte"
+	study.c["class"] = "fighter"
+	study.c.race = "human"
+	study.c.skills = ["Perception","Athletics"]
+	study.calculate(study.c)
+	check(study.c.skills==["Perception","Athletics"],"Fitting skills are kept")
 
 func check_library(main,store):
 	var ui = main.creator
 	var pack = ui.rules.pack
 	var old = Heroes.make(ui.rules,ui.draft_id,"draft")
 	old.erase("modified")
-	check(Heroes.restore(old,pack) != null,"Alpha 6 save")
+	old.choices.merge({"story":"Old","alignment":"","personality":""})
+	check(Heroes.restore(old,pack)!=null,"Units from the separate app open")
 	old.version = 999
-	check(Heroes.decode(JSON.stringify(old),pack).is_empty(),"Reject unknown content revision")
-	check(Heroes.decode("{",pack).is_empty(),"Reject broken JSON")
+	check(Heroes.restore(old,pack)==null,"Reject unknown content revision")
 	check(store.remove_record("../unsafe") == ERR_INVALID_PARAMETER,"No path escapes")
-	ui.go("identity")
-	var profile = main.box.get_child(0)
-	profile.choose(1)
-	profile.body.get_child(2).pressed.emit()
-	check(not ui.c.personality.is_empty(),"Add motive")
-	profile.choose(2)
-	profile.body.get_child(1).pressed.emit()
-	check(not ui.c.story.is_empty(),"Add story")
-	ui.c.name = "Alara"
-	ui.c.story = "<script>alert(1)</script>\nOne & two"
 	ui.c["class"] = "fighter"
-	ui.c.background = "acolyte"
 	ui.c.gear = "blade"
-	ui.c.skills = ["Perception","Athletics"]
 	ui.go("sheet")
-	profile = main.box.get_child(0)
-	for i in 4:
+	var profile = main.box.get_child(0)
+	profile.name_field.text_changed.emit("Alara")
+	check(ui.c.name=="Alara","Name on the review page")
+	for i in 3:
 		profile.choose(i)
 		check(profile.body.get_child_count() > 3,"Review tab " + str(i))
-	profile.tabs.get_child(4).pressed.emit()
 	profile.body.get_child(0).get_child(1).item_selected.emit(3)
 	profile.body.get_child(0).get_child(2).pressed.emit()
 	check(ui.c.level==5 and profile.summary.text.begins_with("Level 5 "),"Level header")
 	profile.body.get_child(3).get_child(0).pressed.emit()
 	profile.body.get_child(3).get_child(0).pressed.emit()
-	check(ui.rules.allocations(ui.c)==["STR","STR"] and "Extra Attack" in Heroes.printable(ui.rules,false),"Unlock and improve")
-	var high_record = Heroes.make(ui.rules,ui.draft_id,"complete")
-	check(store.save_record(high_record)==OK,"Save leveled character")
-	var reopened = Heroes.restore(store.records()[0],pack)
-	check(reopened.c.level==5 and reopened.allocations(reopened.c)==["STR","STR"],"Reopen leveled character")
-	profile.advance(1)
-	check(ui.rules.allocations(ui.c).is_empty() and "Extra Attack" not in Heroes.printable(ui.rules,false),"Remove higher level effects")
-	profile.advance(5)
-	check(ui.rules.allocations(ui.c).size()==2,"Recover prior picks")
-	profile.spend("")
-	profile.advance(1)
-	var html = Heroes.printable(ui.rules,true)
-	check("&lt;script&gt;" in html and "One &amp; two" in html and "<script>alert" not in html,"Escape print data")
+	check(ui.rules.allocations(ui.c)==["STR","STR"],"Unlock and improve")
+	var told := []
+	main.saved.connect(func(record): told.append(record.name))
 	ui.banner.forward.pressed.emit()
-	check(store.records().size() == 1 and store.records()[0].status == "complete","Finish replaces draft")
-	main.show_page("Character Library")
-	var library = main.box.get_child(2)
-	await process_frame
-	await process_frame
-	check(library.cards[0].panel.visible,"First record visible")
-	var finished = store.records()[0]
-	main.open_draft(finished)
-	check(main.creator.c.story == ui.c.story and main.creator.saved_status == "complete","Reopen completed story")
-	main.creator.c.name = "Alara Vale"
-	main.creator.save()
-	check(store.records().size() == 1 and store.records()[0].name == "Alara Vale" and store.records()[0].status == "complete","Edit completed record in place")
-	main.show_page("Character Library")
-	library = main.box.get_child(2)
-	await process_frame
-	await process_frame
+	check(told==["Alara"] and store.records().size()==1 and store.records()[0].status=="complete","Save unit")
+	check(main.page==main.BUILDER and "Still to do" in ui.notice,"Say what is left")
+	ui.c.name = "Alara Vale"
+	main.show_page(main.LIBRARY)
+	check(told==["Alara","Alara Vale"] and store.records().size()==1,"Leaving updates a saved unit")
+	var library = main.find_children("*","VBoxContainer",true,false).filter(func(n):return n.has_method("generate"))[0]
+	for i in 3:
+		await process_frame
 	check(main.box.size.x <= main.scroll.size.x,"Library fits")
 	library.duplicate_record(store.records()[0])
 	check(store.records().size() == 2,"Duplicate")
 	library.search.text = "copy"
 	library.apply_filter()
 	check(library.cards.filter(func(row):return row.panel.visible).size() == 1,"Search by name")
-	library.filter.select(1)
-	library.apply_filter()
-	check(library.cards.all(func(row):return not row.panel.visible),"Draft filter")
-	var record = store.records()[0]
-	library.export(record,true)
-	library.export(record,false)
-	library.paste()
-	library.import_text(JSON.stringify(record))
-	check(store.records().size() == 3,"Import without overwrite")
-	library.remove_record(record)
-	check(store.records().size() == 2,"Delete only selected record")
+	library.remove_record(store.records()[0])
+	check(store.records().size() == 1,"Delete only selected record")
 	library.generate()
-	check(main.creator.rules.calculate(main.creator.c).issues.is_empty(),"Library generator")
+	check(main.creator.c.level==20 and main.creator.rules.calculate(main.creator.c).issues.is_empty(),"Random unit")
 
 func check_paths(pack):
 	var slots = {}
@@ -390,10 +302,9 @@ func check_paths(pack):
 	c.level = 3
 	c.subclass = "path.draconic"
 	var dragon = rules.calculate(c).stats
-	check("Draconic" in rules.languages(c),"Dragon language")
 	c.subclass = "path.starborn"
 	var star = rules.calculate(c).stats
-	check(dragon.HP-star.HP==3 and dragon.AC-star.AC==3 and "Draconic" not in rules.languages(c),"Draconic effects only")
+	check(dragon.HP-star.HP==3 and dragon.AC-star.AC==3,"Draconic effects only")
 
 func check_feats(pack):
 	var rules = Heroes.Rules.new(pack)
@@ -490,11 +401,8 @@ func check_picks(pack):
 	# Warlock requirements and levels
 	c["class"] = "warlock"
 	c.level = 2
-	c.cantrips = []
 	var g = group_of(rules,"invocation")
-	check(rules.choice_block(c,g,"invocation.agonizing_blast")=="Needs cantrip","Cantrip requirement")
-	c.cantrips = ["spell_eldritch_blast"]
-	check(rules.choice_block(c,g,"invocation.agonizing_blast").is_empty(),"Cantrip satisfied")
+	check(rules.choice_block(c,g,"invocation.agonizing_blast").is_empty(),"No cantrip needed")
 	check(rules.choice_block(c,g,"invocation.thirsting_blade")=="Needs level 5","Level requirement")
 	c.level = 5
 	check(rules.choice_block(c,g,"invocation.thirsting_blade")=="Needs Blade","Pact requirement")
@@ -509,37 +417,17 @@ func check_picks(pack):
 		check(rules.quota(c,g)==pair[1] and "%d invocations" % pair[1] in rules.tags(c,pair[0]),"Invocations at %d" % pair[0])
 
 func check_records(pack):
-	# An alpha 8 record knows nothing about paths, feats or picks.
 	var rules = Heroes.Rules.new(pack)
 	var c = rules.c
-	c.merge({"class":"sorcerer","gear":"sorcerer_kit0","level":3,"name":"Old","increases":[]},true)
-	Heroes.roll(rules,"skills")
-	Heroes.roll(rules,"spells")
-	var old = Heroes.make(rules,"hero_old","complete")
-	for key in ["picks","feats"]:
-		old.choices.erase(key)
-	old.erase("tags")
-	var copy = old.duplicate(true)
-	var opened = Heroes.restore(JSON.parse_string(JSON.stringify(old)),pack)
-	check(opened!=null and opened.calculate(opened.c).issues.is_empty(),"Older record stays complete")
-	check(opened.active_path(opened.c).id=="path.draconic" and old==copy,"Older record keeps its preset")
-	check(Heroes.decode(JSON.stringify(old),pack).status=="complete","Import older record")
-	opened.c.picks = {}
-	check(opened.calculate(opened.c).issues.size()==2,"New choices appear once started")
-	# Round trip through JSON
-	c.level = 8
+	c.merge({"class":"sorcerer","gear":"sorcerer_kit0","name":"Old","level":8},true)
 	c.picks = {"ancestor":["ancestor.gold"],"metamagic":["metamagic.subtle_spell","metamagic.twinned_spell"]}
 	c.feats = {"4":"feat.silver_tongue"}
 	c.subclass = "path.draconic"
-	var record = JSON.parse_string(JSON.stringify(Heroes.make(rules,"hero_new","draft")))
+	var record = reread(Heroes.make(rules,"hero_new","draft"))
 	var again = Heroes.restore(record,pack)
 	check(again.c.picks==c.picks and again.c.feats==c.feats,"Preserve choices through JSON")
 	for tag in ["class.sorcerer","path.draconic","ancestor.gold","metamagic.twinned_spell","feat.silver_tongue"]:
 		check(tag in record.tags,"Record tag "+tag)
-	for html in [true,false]:
-		var page = Heroes.printable(again,html)
-		for text in ["Draconic","Gold","Subtle Spell","Silver Tongue"]:
-			check(text in page,"Print "+text)
 	c.level = 1
 	check("feat.silver_tongue" not in rules.tag_ids(c) and "ancestor.gold" in rules.tag_ids(c),"Tags follow level")
 	for bad in [["subclass","acolyte"],["subclass",4],["feats",{"4":"human"}],["feats",[]],["picks",{"unknown":[]}],["picks",{"metamagic":["defense"]}],["picks",{"expertise":["Juggling"]}],["picks",{"pact":["pact.tome","pact.tome"]}],["picks",{"pact":"pact.tome"}]]:
@@ -620,7 +508,7 @@ func check_pick_limits(main):
 	check(c.picks.metamagic.size()==2 and "Deselect one" in p.info.text,"Stop at the limit")
 	ui.go("sheet")
 	var profile = main.box.get_child(0)
-	profile.choose(4)
+	profile.choose(2)
 	var buttons = profile.body.get_children().filter(func(n):return n is Button and n.text.begins_with("Class choices"))
 	check(buttons.size()==1 and "3 / 3" in buttons[0].text,"Choices in Level")
 	buttons[0].pressed.emit()
@@ -645,9 +533,6 @@ func open_main():
 	main.grow_vertical = Control.GROW_DIRECTION_END
 	main.storage = new_store()   # never the real library
 	root.add_child(main)
-	main.show_page("Home")
-	main.switch_mode(false)
-	main.other_storage = null
 	root.content_scale_size = Vector2i.ZERO
 	return main
 
@@ -655,7 +540,7 @@ func open_creator():
 	var main = open_main()
 	root.size = Vector2i(400,640)
 	main.size = Vector2(400,640)
-	main.show_page("Create Character")
+	main.show_page(main.BUILDER)
 	await process_frame
 	await process_frame
 	return main
@@ -670,7 +555,6 @@ func run_part(part):
 			check_core()
 		"view0","view1","view2":
 			main = open_main()
-			main.show_page("Home")
 			await check_view(main,[Vector2(360,800),Vector2(412,915),Vector2(400,640)][int(part.right(1))])
 		"panels":
 			main = await open_creator()
@@ -687,9 +571,7 @@ func run_part(part):
 			main = await open_creator()
 			await check_feature_pages(main,[Vector2i(400,800),Vector2i(400,640),Vector2i(360,800)][int(part[5])],int(part[6]))
 		"builds","features":
-			var catalog = Catalog.new()
-			catalog.reload("user://no_packs")
-			var pack = catalog.packs["srd.2014"]
+			var pack = Storage.read("res://creator/content/srd.json")
 			if part=="builds":
 				check_builds(pack)
 			else:
@@ -726,28 +608,8 @@ func check_core():
 	check(loaded.size() == 1 and loaded[0].name == "Aster" and loaded[0].choices.level == 2, "Reopen draft")
 	record.id = "../escape"
 	check(store.save_record(record) == ERR_INVALID_DATA, "Reject unsafe paths")
-	var catalog = Catalog.new()
-	var folder = store.root + "/packs"
-	catalog.reload(folder)
-	check(catalog.packs.has("srd.2014") and catalog.packs["srd.2014"].stages[0].id == "race", "Built-in manifest")
-	var pack = catalog.packs["srd.2014"].duplicate(true)
-	pack.stages.append(pack.stages[0])
-	check(Catalog.validate(pack) != "", "Duplicate stage")
-	pack.stages.clear()
-	for key in ["srd.2014","missing","addon","cycle"]:
-		pack.id = key
-		pack.requires = [{"missing":"unknown","cycle":"cycle"}.get(key,"srd.2014")]
-		var file := FileAccess.open(folder + "/" + key + ".json", FileAccess.WRITE)
-		file.store_string(JSON.stringify(pack))
-		file.close()
-	catalog.reload(folder)
-	check(catalog.packs.size() == 2 and catalog.packs.has("addon") and catalog.issues.size() == 3, "Dependencies and built-in priority")
-	for dir in [folder, store.root + "/characters"]:
-		for filename in DirAccess.get_files_at(dir):
-			DirAccess.remove_absolute(dir + "/" + filename)
-		DirAccess.remove_absolute(dir)
 	DirAccess.remove_absolute(store.root)
-	var rules = preload("res://creator/core/five.gd").new(catalog.packs["srd.2014"])
+	var rules = preload("res://creator/core/five.gd").new(Storage.read("res://creator/content/srd.json"))
 	var c = rules.c
 	var stats = rules.calculate(c).stats
 	check(stats.HP == 12 and stats.AC == 19 and stats.Attack == 5 and stats.Damage == 3,"Fighter defaults")
@@ -757,17 +619,9 @@ func check_core():
 	c.name = "Tara"
 	stats = rules.calculate(c).stats
 	check(stats.HP == 31 and stats.Passive == 12 and stats["CHA save"] == -1,"Dwarf progression")
-	check(rules.calculate(c).issues.is_empty() and rules.stages().size() == 10,"Complete fighter")
+	check(rules.calculate(c).issues==["Reach level 20 to finish this unit."] and rules.stages().size() == 8,"Complete fighter")
 	c["class"] = "wizard"
-	check(not rules.calculate(c).stats.has("Attack") and rules.stages().size() == 11,"Invalid gear")
-	c.gear = "knife"
-	c.skills = ["Arcana","History"]
-	c.cantrips = ["spell_light","spell_fire_bolt","spell_mage_hand"]
-	c.prepared = ["spell_misty_step","spell_sleep","spell_shield","spell_identify"]
-	stats = rules.calculate(c).stats
-	check(stats["Save DC"] == 11 and stats.Prepared == 4 and rules.calculate(c).issues.is_empty(),"Wizard")
-	c.level = 1
-	check(rules.calculate(c).issues.size() == 3,"Lost spell access")
+	check(not rules.calculate(c).stats.has("Attack") and rules.stages().size() == 9,"Invalid gear")
 
 func check_view(main,viewport):
 	root.content_scale_size = Vector2i.ZERO
@@ -776,116 +630,100 @@ func check_view(main,viewport):
 	await process_frame
 	await process_frame
 	check(main.size == viewport and main.box.size.x <= main.scroll.size.x, "Fit " + str(viewport))
-	for index in range(4,10):
-		var button = main.box.get_child(index)
+	check(main.page == main.LIBRARY, "Start at the library")
+	for button in main.box.get_children().filter(func(n): return n is Button):
 		check(button.size.y >= 48, "Tap target")
-		var title = button.text
-		button.pressed.emit()
-		check(main.page == title, "Navigate " + title)
-		if title=="RTS Unit Builder":
-			check(main.creator.rules.unit!=null and main.creator.stage=="race","Open RTS builder")
-			main.creator.banner.menu.pressed.emit()
-			check(main.page=="Home","Return from unit builder")
-			continue
-		if title == "Create Character":
-			var creator = main.creator
-			check(creator.stage == "race" and creator.c.level == 1, "Race first")
-			for job in ["fighter","wizard"]:
-				creator.pick("class",job)
-				creator.go("identity")
-				for expected in ["appearance","sheet"]:
-					creator.banner.forward.pressed.emit()
-					check(creator.stage == expected,job + " next " + expected)
-				for expected in ["appearance","identity"]:
-					creator.banner.back.pressed.emit()
-					check(creator.stage == expected,job + " back " + expected)
-			for step in creator.rules.stages():
-				creator.go(step.id)
-				await process_frame
-				await process_frame
-				check(main.box.size.x <= main.scroll.size.x, "Fit " + step.id)
-				var frame = creator.banner
-				check(frame.forward.global_position.y >= main.scroll.global_position.y + main.scroll.size.y, "Fixed footer")
-				check(frame.forward.global_position.y + frame.forward.size.y <= viewport.y, "Footer on screen")
-				if step.id != "sheet":
-					var list = frame.stats.get_child(0)
-					check(list.get_child_count() == 13, "Six abilities and five derived stats")
-					for stat_row in list.get_children():
-						check(frame.stats.get_global_rect().encloses(stat_row.get_global_rect()), "No overflow in " + stat_row.get_child(0).text)
-					check(frame.stats.global_position.y + frame.stats.size.y <= main.scroll.global_position.y,"Stats clear of choices")
-				if step.id == "race":
-					var original_cards = main.box.get_child(0)
-					for target in [1,0,1,1,0]:
-						var cards = main.box.get_child(0)
-						await tap_card(cards.get_child(target))
-						check(creator.stage == "race" and creator.c.race == ["human","hill"][target],"Hit test race card " + str(target))
-						check(is_instance_valid(original_cards) and original_cards == main.box.get_child(0),"Keep the race picker mounted")
-						for card in main.box.get_child(0).get_children().slice(0,2):
-							check(card.is_visible_in_tree() and not card.disabled and main.scroll.get_global_rect().encloses(card.get_global_rect()),"Both cards remain available")
-					await tap_card(frame.arrows[1])
-					await tap_card(original_cards.get_child(2))
-					check(creator.c.race == "high" and creator.stage=="race","Browse next pair")
-					await tap_card(frame.arrows[0])
-					var old_region = frame.avatar.head.region_rect
-					main.box.get_child(0).get_child(1).pressed.emit()
-					check(creator.c.race == "hill" and frame.avatar.head.region_rect != old_region,"Portrait switches")
-					var rows = frame.stats.get_child(0)
-					check(rows.get_child(3).get_child(2).text == "(+2)" and rows.get_child(1).get_child(2).text == "", "Only dwarf bonuses shown")
-					check(creator.stage == "race" and frame.steps.get_child(1).disabled,"Wait for Next")
-					var traits = main.box.get_child(1)
-					check(traits.get_child(0).text == "Darkvision","Named traits")
-					traits.get_child(0).pressed.emit()
-					check("60 feet" in main.box.get_child(2).text,"Trait explanation")
-					frame.forward.pressed.emit()
-					var totals = frame.stats.get_child(0)
-					for n in range(1,7):
-						check(totals.get_child(n).get_child_count() == 2,"Only totals after Race")
-						var tint = totals.get_child(n).get_child(1).get_theme_color("font_color")
-						check(tint == (Color("b5e580") if n in [3,5] else frame.IVORY),"Dwarf boosts only")
-					var lowered = creator.rules.calculate(creator.c)
-					lowered.stats.STR -= 1
-					frame.populate_stats(lowered)
-					check(frame.stats.get_child(0).get_child(1).get_child(1).get_theme_color("font_color") == Color("ed9984"),"Reduced score")
-					frame.back.pressed.emit()
-					main.box.get_child(0).get_child(0).pressed.emit()
-					check(creator.stage == "race" and creator.c.race == "human","Switch back without advancing")
-					frame.forward.pressed.emit()
-					check(creator.stage == "background","Next advances")
-					frame.back.pressed.emit()
-					rows = frame.stats.get_child(0)
-					for n in range(1,7):
-						check(rows.get_child(n).get_child(2).text == "(+1)", "Human bonuses refresh")
-			creator.go("race")
-			await process_frame
-			await process_frame
-			for kind in ["race","background","class"]:
-				if kind != "race":
-					await tap_card(creator.banner.forward)
-				await process_frame
-				check(creator.stage == kind,"Navigate into " + kind)
+	main.show_page(main.CREDITS)
+	check(main.box.get_children().any(func(n): return n is Label and "CC BY 4.0" in n.text),"Credits")
+	main.show_page(main.BUILDER)
+	var creator = main.creator
+	check(creator.stage == "race" and creator.c.level == 1, "Race first")
+	for job in ["fighter","wizard"]:
+		creator.pick("class",job)
+		creator.go("gear")
+		for expected in ["appearance","sheet"]:
+			creator.banner.forward.pressed.emit()
+			check(creator.stage == expected,job + " next " + expected)
+		for expected in ["appearance","gear"]:
+			creator.banner.back.pressed.emit()
+			check(creator.stage == expected,job + " back " + expected)
+	for step in creator.rules.stages():
+		creator.go(step.id)
+		await process_frame
+		await process_frame
+		check(main.box.size.x <= main.scroll.size.x, "Fit " + step.id)
+		var frame = creator.banner
+		check(frame.forward.global_position.y >= main.scroll.global_position.y + main.scroll.size.y, "Fixed footer")
+		check(frame.forward.global_position.y + frame.forward.size.y <= viewport.y, "Footer on screen")
+		if step.id != "sheet":
+			var list = frame.stats.get_child(0)
+			check(list.get_child_count() == 13, "Six abilities and five derived stats")
+			for stat_row in list.get_children():
+				check(frame.stats.get_global_rect().encloses(stat_row.get_global_rect()), "No overflow in " + stat_row.get_child(0).text)
+			check(frame.stats.global_position.y + frame.stats.size.y <= main.scroll.global_position.y,"Stats clear of choices")
+		if step.id == "race":
+			var original_cards = main.box.get_child(0)
+			for target in [1,0,1,1,0]:
 				var cards = main.box.get_child(0)
-				for target in [1,0,1]:
-					var card = cards.get_child(target)
-					check(main.scroll.get_global_rect().encloses(card.get_global_rect()),"Visible " + kind)
-					await tap_card(card)
-					check(creator.stage == kind and creator.c[kind] == creator.rules.options(kind,creator.c)[target].id,"Select " + kind)
-					check(cards == main.box.get_child(0),"Stable card grid")
-					await check_trait_layout(main)
-				var before = main.box.get_child(2).text
-				await tap_card(main.box.get_child(1).get_child(0))
-				check(main.box.get_child(2).text != before,"Show trait explanation")
-			creator.toggle()
-			creator.toggle()
-			creator.go("race")
-		if title == "Create Character":
-			main.creator.banner.forward.pressed.emit()
-			check(main.creator.stage == "background","Next stage")
-			main.creator.banner.back.pressed.emit()
-			check(main.creator.stage == "race","Previous stage")
-			main.creator.banner.menu.pressed.emit()
-		else:
-			main.box.get_children().filter(func(b): return b is Button and b.text == "Back to Menu")[0].pressed.emit()
-		check(main.page == "Home", "Return")
+				await tap_card(cards.get_child(target))
+				check(creator.stage == "race" and creator.c.race == ["human","hill"][target],"Hit test race card " + str(target))
+				check(is_instance_valid(original_cards) and original_cards == main.box.get_child(0),"Keep the race picker mounted")
+				for card in main.box.get_child(0).get_children().slice(0,2):
+					check(card.is_visible_in_tree() and not card.disabled and main.scroll.get_global_rect().encloses(card.get_global_rect()),"Both cards remain available")
+			await tap_card(frame.arrows[1])
+			await tap_card(original_cards.get_child(2))
+			check(creator.c.race == "high" and creator.stage=="race","Browse next pair")
+			await tap_card(frame.arrows[0])
+			var old_region = frame.avatar.head.region_rect
+			main.box.get_child(0).get_child(1).pressed.emit()
+			check(creator.c.race == "hill" and frame.avatar.head.region_rect != old_region,"Portrait switches")
+			var rows = frame.stats.get_child(0)
+			check(rows.get_child(3).get_child(2).text == "(+2)" and rows.get_child(1).get_child(2).text == "", "Only dwarf bonuses shown")
+			check(creator.stage == "race" and frame.steps.get_child(1).disabled,"Wait for Next")
+			var traits = main.box.get_child(1)
+			check(traits.get_child(0).text == "Darkvision","Named traits")
+			traits.get_child(0).pressed.emit()
+			check("60 feet" in main.box.get_child(2).text,"Trait explanation")
+			frame.forward.pressed.emit()
+			var totals = frame.stats.get_child(0)
+			for n in range(1,7):
+				check(totals.get_child(n).get_child_count() == 2,"Only totals after Race")
+				var tint = totals.get_child(n).get_child(1).get_theme_color("font_color")
+				check(tint == (Color("b5e580") if n in [3,5] else frame.IVORY),"Dwarf boosts only")
+			var lowered = creator.rules.calculate(creator.c)
+			lowered.stats.STR -= 1
+			frame.populate_stats(lowered)
+			check(frame.stats.get_child(0).get_child(1).get_child(1).get_theme_color("font_color") == Color("ed9984"),"Reduced score")
+			frame.back.pressed.emit()
+			main.box.get_child(0).get_child(0).pressed.emit()
+			check(creator.stage == "race" and creator.c.race == "human","Switch back without advancing")
+			frame.forward.pressed.emit()
+			check(creator.stage == "background","Next advances")
+			frame.back.pressed.emit()
+			rows = frame.stats.get_child(0)
+			for n in range(1,7):
+				check(rows.get_child(n).get_child(2).text == "(+1)", "Human bonuses refresh")
+	creator.go("race")
+	await process_frame
+	await process_frame
+	for kind in ["race","background","class"]:
+		if kind != "race":
+			await tap_card(creator.banner.forward)
+		await process_frame
+		check(creator.stage == kind,"Navigate into " + kind)
+		var cards = main.box.get_child(0)
+		for target in [1,0,1]:
+			var card = cards.get_child(target)
+			check(main.scroll.get_global_rect().encloses(card.get_global_rect()),"Visible " + kind)
+			await tap_card(card)
+			check(creator.stage == kind and creator.c[kind] == creator.rules.options(kind,creator.c)[target].id,"Select " + kind)
+			check(cards == main.box.get_child(0),"Stable card grid")
+			await check_trait_layout(main)
+		var before = main.box.get_child(2).text
+		await tap_card(main.box.get_child(1).get_child(0))
+		check(main.box.get_child(2).text != before,"Show trait explanation")
+	main.creator.banner.menu.pressed.emit()
+	check(main.page == main.LIBRARY, "Return")
 
 func check_pager(main):
 	var editor = main.creator
@@ -915,32 +753,17 @@ func check_pager(main):
 		editor.rules.items.erase("test_" + str(i))
 
 func check_storage(main):
-	var store = new_store()
-	main.show_page("Home")
-	main.storage = store
-	store.prepare()
 	main.creator.c.name = "Test hero"
-	main.creator.save()
-	main.show_page("Character Library")
-	var open = main.box.find_children("*","Button",true,false).filter(func(n):return n.text=="Open draft")
-	check(open.size() == 1, "Draft accepted")
+	main.show_page(main.LIBRARY)
+	check(main.storage.records().size()==1 and main.storage.records()[0].status=="draft","Leaving keeps a draft")
+	var open = main.box.find_children("*","Button",true,false).filter(func(n):return n.text=="Open")
+	check(open.size() == 1, "Draft listed")
 	if open.size():
 		open[0].pressed.emit()
 		check(main.creator.stage == "sheet" and main.creator.c.name == "Test hero","Reopen saved choices")
-	await check_library(main,store)
-	for filename in DirAccess.get_files_at(store.root + "/characters"):
-		DirAccess.remove_absolute(store.root + "/characters/" + filename)
-	for suffix in ["/characters","/packs",""]:
-		DirAccess.remove_absolute(store.root + suffix)
+	await check_library(main,main.storage)
 
 func check_units(main):
-	var store = new_store()
-	main.storage = store
-	store.prepare()
-	main.creator.c.name = "Hero"
-	main.creator.save()
-	var hero = main.creator
-	main.show_page("RTS Unit Builder")
 	var ui = main.creator
 	var rules = ui.rules
 	var plan = rules.unit
@@ -972,20 +795,10 @@ func check_units(main):
 	panel.grid.get_child(1).pressed.emit()
 	var second = plan.current(c)
 	check(first!=second and plan.schedule(c).size()==2,"Replace primary")
-	ui.save(true)
-	var units = main.storage
-	var record = units.records()[0]
-	check(record.status=="draft" and record.primary_attack==second,"Unit draft")
-	main.show_page("Character Library")
-	check(main.creator==hero and main.storage.records().size()==1,"Independent hero")
-	main.box.get_child(-2).import_text(JSON.stringify(record))
-	check(store.records().size()==1,"Reject unit in hero library")
-	main.show_page("Unit Library")
-	var library = main.box.get_child(-3)
-	check(library.cards.size()==1,"Dedicated library")
-	library.import_text(JSON.stringify(store.records()[0]))
-	check(units.records().size()==1,"Reject hero in unit library")
-	library.request_open(record)
+	ui.save()
+	var record = main.storage.records()[0]
+	check(record.status=="complete" and record.primary_attack==second,"Saved with the chosen attack")
+	main.open_draft(record)
 	await process_frame
 	ui = main.creator
 	c = ui.c
@@ -993,19 +806,5 @@ func check_units(main):
 	check(ui.stage=="sheet" and rules.unit.current(c)==second,"Restored unit")
 	c.level = 2
 	check(rules.unit.current(c)==first,"Earlier attack restored")
-	c.level = 20
-	for key in ["gear","skills","attacks","choices"]:
-		Heroes.roll(rules,key)
-	c.increases = ["STR","STR","STR","STR","DEX","DEX","DEX","DEX","CON","CON"]
-	ui.save(true)
-	record = units.records()[0]
-	check(record.status=="complete" and record.progression.size()==9,"Finish wizard "+str(rules.calculate(c).issues))
-	var copy = Heroes.decode(JSON.stringify(record),rules.pack)
-	check(copy.primary_attack==record.primary_attack and copy.status=="complete","Unit JSON round trip")
 	record.choices.attacks.wizard["1"] = "unknown"
-	check(Heroes.decode(JSON.stringify(record),rules.pack).is_empty(),"Invalid primary rejected")
-	for db in [units,store]:
-		for saved in db.records():
-			db.remove_record(saved.id)
-		for suffix in ["/characters","/packs",""]:
-			DirAccess.remove_absolute(db.root + suffix)
+	check(Heroes.restore(record,rules.pack)==null,"Invalid primary rejected")

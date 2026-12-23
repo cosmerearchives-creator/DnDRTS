@@ -49,7 +49,7 @@ Liches and dragons shake off spells that hold or charm. The warchief's hall is g
 
 ## Making your own units
 
-The [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in. Open Recruit and tap Create unit: the battle waits and the creator opens upright. New starts a unit, and Finish & save puts it on the Recruit page by portrait. Saving a unit that is already there updates it. Recruit in the Unit Library adds one that is not finished yet. Back to the Game returns; unsaved work is kept as a draft.
+The unit builder from the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in. Open Recruit and tap Create unit: the battle waits and your units open upright. New starts one, Random rolls a finished one. In the Attack step you choose the spell for every tier yourself. Save unit puts it on the Recruit page by portrait, finished or not. Leaving without saving keeps a new unit as a draft; a unit that is already saved takes the changes.
 
 Units exported from the separate app with Save RTS ZIP still work: tap Import ZIP. They show up in the built-in library too.
 
@@ -80,8 +80,8 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/data.gd`: all costs, stats and balance numbers
 - `scripts/skills.gd`: every attack from the Character Creator, one row each
 - `scripts/builds.gd`: reads the creator's ZIP files
-- `creator/`: the Character Creator, from its alpha 12, with its rules content under the licences in `creator/5e-database-LICENSE.md` and its Settings page
-- `scripts/workshop.gd`: opens the creator over the game and hands finished units over
+- `creator/`: the unit builder, trimmed from the Character Creator's alpha 12. Its rules content is under the licences in `creator/5e-database-LICENSE.md` and on its Credits page
+- `scripts/workshop.gd`: opens the unit builder over the game and hands saved units over
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
 - `art/`: every picture, rendered from 3D models. `tools/models.py` builds the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)

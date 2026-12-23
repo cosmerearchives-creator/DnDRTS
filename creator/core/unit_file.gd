@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Standalone RTS bundle: rules JSON plus the existing 2D avatar and bust art.
+# A saved unit as the game reads it: rules JSON plus the 2D model and portrait, in one ZIP.
 const Heroes = preload("res://creator/core/heroes.gd")
 const Avatar = preload("res://creator/ui/avatar.gd")
 const MODEL_SIZE = Vector2i(512, 768)
@@ -8,7 +8,7 @@ const PORTRAIT_SIZE = Vector2i(512, 512)
 
 static func package(record: Dictionary, pack: Dictionary) -> Dictionary:
 	var rules = Heroes.restore(record, pack)
-	if rules == null or not rules.unit:
+	if rules == null:
 		return {}
 	var c = rules.c
 	var calculated = rules.calculate(c)
@@ -21,8 +21,7 @@ static func package(record: Dictionary, pack: Dictionary) -> Dictionary:
 		"model_type": "2d_layered_portrait",
 		"model": "character.png",
 		"portrait": "portrait.png",
-		"look": Avatar.resolve(c),
-		"notes": "Character art is a rendered 2D illustration, not a rigged 3D model. The image files preserve the appearance at export time."
+		"look": Avatar.resolve(c)
 	}
 	return asset
 

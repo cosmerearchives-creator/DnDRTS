@@ -22,8 +22,9 @@ var description_label: Label
 
 func _init(view, pack):
 	host = view
-	rules = Rules.new(pack,host.unit_mode)
+	rules = Rules.new(pack)
 	c = rules.c
+	rules.settle_skills(c)
 	last_saved = c.duplicate(true)
 	banner = preload("res://creator/ui/frame.gd").new(self)
 	host.add_child(banner)
@@ -34,7 +35,7 @@ func toggle():
 
 func refresh(keep := false):
 	var y = host.scroll.scroll_vertical if keep else 0
-	host.show_page(host.builder())
+	host.show_page(host.BUILDER)
 	host.scroll.set_deferred("scroll_vertical", y)
 
 func go(id):
@@ -140,8 +141,11 @@ func update_traits():
 	var summary = ""
 	if stage == "class":
 		summary = "Hit die  d%d    ·    Saves  %s" % [selected.die," & ".join(selected.saves)]
+	elif stage == "background":
+		summary = "Skills   ·   " + ", ".join(selected.skills)
 	else:
-		summary = "Languages   ·   " + ", ".join(selected.languages)
+		var gains = range(6).filter(func(i): return selected.bonus[i]).map(func(i): return "%+d %s" % [selected.bonus[i],rules.pack.attributes[i]])
+		summary = "Speed  %d ft    ·    %s" % [selected.speed,"All scores +1" if gains.size()==6 else ", ".join(gains)]
 	var description = description_label
 	show_description(summary)
 	for trait_data in selected.get("traits",[]):
@@ -178,30 +182,30 @@ func select_option(id):
 			banner.populate_stats(rules.calculate(c))
 		update_traits()
 
-func field(key,title):
-	note(title)
-	var edit = LineEdit.new()
-	edit.max_length = 12000
-	edit.placeholder_text = title
-	edit.text = c.get(key,"")
-	edit.custom_minimum_size.y = 52
-	edit.add_theme_font_size_override("font_size",18)
-	edit.text_changed.connect(func(value): c[key] = value)
-	host.box.add_child(edit)
+func store(status) -> bool:
+	var record = Heroes.make(rules,draft_id,status)
+	if host.storage.save_record(record) != OK:
+		return false
+	saved_status = status
+	last_saved = c.duplicate(true)
+	if status == "complete":
+		host.saved.emit(record)
+	return true
 
-func save(finish := false):
-	var ready = rules.calculate(c).issues.is_empty()
-	var complete = ready and (finish or saved_status == "complete")
-	var record = Heroes.make(rules,draft_id,"complete" if complete else "draft")
-	if host.storage.save_record(record) == OK:
-		saved_status = record.status
-		last_saved = c.duplicate(true)
-		if rules.unit:
-			host.saved.emit(record)
-		notice = ("Unit saved. You can recruit it in the game." if rules.unit else "Character saved.") if complete else "Draft saved to this device."
-	else:
-		notice = "Save failed."
+## The Save unit button: the unit goes into the library and the game.
+func save():
+	var left = rules.calculate(c).issues
+	notice = "Save failed."
+	if store("complete"):
+		notice = "Unit saved. It is on the Recruit page."
+		if left.size():
+			notice += "\nStill to do: " + left[0] + (" (+%d more)" % (left.size()-1) if left.size()>1 else "")
 	refresh()
+
+## On leaving: a saved unit takes the changes, a new one waits in the library as a draft.
+func keep():
+	if c != last_saved:
+		store(saved_status)
 
 func draw_page():
 	var result = rules.calculate(c)
@@ -224,13 +228,13 @@ func draw_page():
 			return
 		"attacks":
 			host.box.add_child(preload("res://creator/ui/attacks.gd").new(self))
-		"scores","skills","features","spells","gear":
+		"scores","features","gear":
 			host.box.add_child(preload("res://creator/ui/choices.gd").new(self))
 			return
 		"appearance":
 			host.box.add_child(preload("res://creator/ui/wardrobe.gd").new(self))
 			return
-		"identity","sheet":
+		"sheet":
 			host.box.add_child(preload("res://creator/ui/profile.gd").new(self))
 
 func details(result):
@@ -246,29 +250,18 @@ func details(result):
 		note(rules.items[c.gear].detail)
 	else:
 		note("Select compatible equipment.")
-	if rules.unit and rules.casting(c):
+	if rules.casting(c):
 		heading("Primary attack progression")
 		for line in rules.unit.lines(c):
 			note(line)
-	elif rules.casting(c):
-		heading("Spellcasting")
-		note(job.casting + " + proficiency · Attack %+d · DC %d\nSlots by tier · %s" % [s["Spell attack"],s["Save DC"],str(job.slots[c.level-1])])
-		for key in ["cantrips","prepared"]:
-			if key == "cantrips" and not rules.cantrip_count(c):
-				continue
-			note(("Cantrips" if key=="cantrips" else rules.spell_label(c)) + " · " + ", ".join(c[key].map(func(id): return rules.items[id].name)))
 	heading("Attributes & saves")
 	for key in rules.pack.attributes:
 		note("%s %d (%+d)  ·  save %+d%s\n%s" % [key,s[key],result.mods[key],s[key+" save"]," trained" if key in job.saves else "",result.sources[key]])
 	heading("Training & traits")
 	note(race.name + " · " + race.detail)
 	note(bg.name + " · " + bg.detail)
-	note(", ".join(rules.languages(c)))
 	note(job.training + " " + race.get("training",""))
 	for feature in result.features:
 		note(feature)
 	for line in rules.choice_lines(c):
 		note(line)
-	heading("Skills")
-	for key in rules.pack.skills:
-		note("%s %+d  ·  %s" % [key,s[key],result.sources[key]])

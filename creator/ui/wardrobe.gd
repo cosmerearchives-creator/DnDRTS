@@ -86,13 +86,6 @@ func show_tab(index):
 		2:
 			swatches("hair",Avatar.COLORS.keys())
 			swatches("cloth",Avatar.COLORS.keys())
-			var notes = LineEdit.new()
-			notes.custom_minimum_size.y = 48
-			notes.placeholder_text = "Appearance notes"
-			notes.text = ui.c.appearance
-			notes.max_length = 12000
-			notes.text_changed.connect(func(value):ui.c.appearance=value)
-			content.add_child(notes)
 		3:
 			if Avatar.STANDARD_FEATURES.has(ui.c.race):
 				var row = HBoxContainer.new()

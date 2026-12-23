@@ -3,7 +3,7 @@ extends Control
 const ART = preload("res://creator/ui/heroes.png")
 const GOLD = Color("f5d393")
 const IVORY = Color("fff0d4")
-const SHORT = {"race":"Race","appearance":"Looks","background":"Origin","class":"Class","scores":"Scores","skills":"Skills","features":"Traits","attacks":"Attack","spells":"Spells","gear":"Gear","identity":"Story","sheet":"Review"}
+const SHORT = {"race":"Race","appearance":"Looks","background":"Origin","class":"Class","scores":"Scores","features":"Traits","attacks":"Attack","gear":"Gear","sheet":"Review"}
 const TITLES = {"race":"Select Your Race","class":"Select Your Class","background":"Select Your Background","gear":"Select Equipment"}
 var owner_ui
 var rail := ScrollContainer.new()
@@ -102,15 +102,15 @@ func _init(controller):
 		line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		line.add_theme_font_override("font",serif)
 		line.add_theme_color_override("font_color",IVORY)
-	title.text = controller.host.builder() if controller.rules.unit else "Character Creator"
+	title.text = controller.host.BUILDER
 	title.add_theme_font_size_override("font_size",23)
 	section.add_theme_font_size_override("font_size",21)
 	for b in [menu,save,back,stats]:
 		decorate(b,false,16)
 	decorate(forward,true,16)
-	menu.text = "Menu"
+	menu.text = "Units"
 	save.text = "Save"
-	menu.pressed.connect(controller.host.show_page.bind("Home"))
+	menu.pressed.connect(controller.host.show_page.bind(controller.host.LIBRARY))
 	save.pressed.connect(controller.save)
 	stats.pressed.connect(controller.toggle)
 	back.pressed.connect(move.bind(-1))
@@ -153,9 +153,9 @@ func move(direction):
 	var stages = ui.rules.stages()
 	var index = stages.find_custom(func(s): return s.id == ui.stage) + direction
 	if index < 0:
-		ui.host.show_page("Home")
+		ui.host.show_page(ui.host.LIBRARY)
 	elif index >= stages.size():
-		ui.save(true)
+		ui.save()
 	else:
 		ui.go(stages[index].id)
 
@@ -269,8 +269,8 @@ func update_view(result, stages, index):
 	for arrow in arrows:
 		arrow.visible = not ui.expanded and ui.stage in ui.CARD_STAGES and ui.rules.options(ui.stage,c).size()>2
 	section.text = "Character Stats" if ui.expanded else TITLES.get(ui.stage,stages[index].name)
-	back.text = "‹  Back" if index or ui.expanded else "‹  Menu"
-	forward.text = "Close stats" if ui.expanded else ("Next   ·   " + SHORT[stages[index+1].id] + "   ›" if index+1 < stages.size() else ("Finish & save" if result.issues.is_empty() else "Save draft"))
+	back.text = "‹  Back" if index or ui.expanded else "‹  Units"
+	forward.text = "Close stats" if ui.expanded else ("Next   ·   " + SHORT[stages[index+1].id] + "   ›" if index+1 < stages.size() else "Save unit")
 	populate_stats(result)
 	visible = true
 

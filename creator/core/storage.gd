@@ -2,15 +2,11 @@ extends RefCounted
 
 var root: String
 
-func _init(path := "user://profiles"):
+func _init(path := "user://profiles/units"):
 	root = path
 
 func prepare() -> Error:
-	for folder in ["characters", "packs"]:
-		var result := DirAccess.make_dir_recursive_absolute(root.path_join(folder))
-		if result != OK:
-			return result
-	return OK
+	return DirAccess.make_dir_recursive_absolute(root.path_join("characters"))
 
 static func read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
