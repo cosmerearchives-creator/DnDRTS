@@ -467,7 +467,7 @@
         "12": "Ability Score Improvement",
         "13": "Indomitable (2 uses)",
         "14": "Ability Score Improvement",
-        "15": "Superior Critical",
+        "15": "Superior Might",
         "16": "Ability Score Improvement",
         "17": "Action Surge (2 uses) · Indomitable (3 uses)",
         "18": "Survivor",
@@ -1232,7 +1232,7 @@
     {
       "kind": "race",
       "id": "dragonborn",
-      "name": "Dragonborn",
+      "name": "Dragonkin",
       "bonus": [
         2,
         0,
@@ -1260,10 +1260,10 @@
         {
           "icon": "heart",
           "name": "Breath",
-          "text": "Exhale a 15 ft cone of fire for 2d6 damage. DEX save halves it. Recharge after a rest."
+          "text": "Exhale a 15 ft cone of fire for 7 damage. DEX save halves it. Recharge after a rest."
         }
       ],
-      "detail": "Red ancestry grants a fiery breath weapon. Take half damage from fire. Exhale a 15 ft cone of fire for 2d6 damage. DEX save halves it. Recharge after a rest.",
+      "detail": "Red ancestry grants a fiery breath weapon. Take half damage from fire. Exhale a 15 ft cone of fire for 7 damage. DEX save halves it. Recharge after a rest.",
       "resistance": "Fire",
       "tint": "24304a",
       "portrait": 4
@@ -1386,7 +1386,7 @@
         {
           "icon": "star",
           "name": "Savage",
-          "text": "Roll one extra weapon die on a melee weapon critical hit."
+          "text": "Melee weapon hits land harder."
         },
         {
           "icon": "shield",
@@ -1394,7 +1394,7 @@
           "text": "Gain Intimidation proficiency."
         }
       ],
-      "detail": "See in darkness out to 60 feet. Once per long rest, drop to 1 HP instead of 0 unless killed outright. Roll one extra weapon die on a melee weapon critical hit. Gain Intimidation proficiency.",
+      "detail": "See in darkness out to 60 feet. Once per long rest, drop to 1 HP instead of 0 unless killed outright. Melee weapon hits land harder. Gain Intimidation proficiency.",
       "skills": [
         "Intimidation"
       ],
@@ -1404,7 +1404,7 @@
     {
       "kind": "race",
       "id": "tiefling",
-      "name": "Tiefling",
+      "name": "Demon spawn",
       "bonus": [
         0,
         0,
@@ -1610,15 +1610,15 @@
         "6": "Mindless Rage",
         "7": "Feral Instinct",
         "8": "Ability Score Improvement",
-        "9": "Brutal Critical (1 die)",
+        "9": "Brutal Blows (1)",
         "10": "Intimidating Presence",
         "11": "Relentless Rage",
         "12": "Ability Score Improvement",
-        "13": "Brutal Critical (2 dice)",
+        "13": "Brutal Blows (2)",
         "14": "Retaliation",
         "15": "Persistent Rage",
         "16": "Ability Score Improvement",
-        "17": "Brutal Critical (3 dice)",
+        "17": "Brutal Blows (3)",
         "18": "Indomitable Might",
         "19": "Ability Score Improvement",
         "20": "Primal Champion"
@@ -1661,7 +1661,7 @@
           "Ability Score Improvement"
         ],
         [
-          "Brutal Critical (1 die)"
+          "Brutal Blows (1)"
         ],
         [],
         [
@@ -1671,7 +1671,7 @@
           "Ability Score Improvement"
         ],
         [
-          "Brutal Critical (2 dice)"
+          "Brutal Blows (2)"
         ],
         [],
         [
@@ -1681,7 +1681,7 @@
           "Ability Score Improvement"
         ],
         [
-          "Brutal Critical (3 dice)"
+          "Brutal Blows (3)"
         ],
         [
           "Indomitable Might"
@@ -8408,12 +8408,12 @@
       "level": 3,
       "source": "SRD",
       "icon": 0,
-      "detail": "Raw physical excellence and deadlier critical hits.",
+      "detail": "Raw physical excellence and deadlier blows.",
       "features": [
         {
           "level": 3,
-          "name": "Improved Critical",
-          "text": "Weapon attacks score a critical hit on 19 or 20."
+          "name": "Improved Might",
+          "text": "Weapon attacks hit harder."
         },
         {
           "level": 7,
@@ -8427,8 +8427,8 @@
         },
         {
           "level": 15,
-          "name": "Superior Critical",
-          "text": "Weapon attacks score a critical hit on 18 to 20."
+          "name": "Superior Might",
+          "text": "Weapon attacks hit harder still."
         },
         {
           "level": 18,

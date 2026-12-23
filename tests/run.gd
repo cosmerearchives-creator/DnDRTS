@@ -44,6 +44,18 @@ func arena():
 
 
 func test_dnd_numbers() -> void:
+	check(Skills.average([8, 6]) == 28 and Skills.average([1, 8]) == 5 and Skills.average([0, 0]) == 0, "dice count as their average")
+	var field = Sim.new(5)
+	var caster = field.add_unit("fighter", 5, 0, Vector2(30, 30))
+	var dummy = field.add_unit("giant", 0, 1, Vector2(31, 30))
+	dummy.stats.ac = 0
+	var seen := {}
+	for i in 200:
+		dummy.hp = 5000
+		field._strike(caster, dummy, {"hit": 30, "dice": [4, 6], "mod": 2}, "shot")
+		if dummy.hp < 5000:
+			seen[5000 - dummy.hp] = true
+	check(seen.keys() == [16], "every hit does the same damage %s" % [seen.keys()])
 	check(Data.stats("warlock", 4).attacks == 1 and Data.stats("warlock", 5).attacks == 2, "eldritch blast beams")
 	check(Data.stats("wizard", 5).dice == [2, 8], "cantrips grow at level 5")
 	check(Data.stats("warlock", 10).hit == 9, "level 10 warlock to-hit")

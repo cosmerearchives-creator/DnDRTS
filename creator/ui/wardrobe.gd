@@ -104,7 +104,7 @@ func show_tab(index):
 					swatches("cloth",Avatar.COLORS.keys())
 			else:
 				caption(content,"Shared fit available for humans, high elves,")
-				caption(content,"half-elves and tieflings.")
+				caption(content,"half-elves and demon spawn.")
 	update_selection()
 
 func toggle_weapon():

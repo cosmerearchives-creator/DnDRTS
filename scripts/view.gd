@@ -426,7 +426,7 @@ func _effect(e: Dictionary) -> void:
 			draw_line(a, to, Color(tint(e), 1 - f), 7.0 * (1 - f) + 2.0)
 			draw_line(a, to, Color(1, 1, 1, 1 - f), 2.0)
 		"number":
-			_label(to - Vector2(0, 14 + f * 18), e.text, Color.ORANGE if e.crit else Color.WHITE, 1 - f, 17 if e.crit else 12)
+			_label(to - Vector2(0, 14 + f * 18), e.text, Color.WHITE, 1 - f, 12)
 		"gold":
 			_label(to - Vector2(0, 40 + f * 20), e.text, Color.GOLD, 1 - f, 15)
 		"levelup":

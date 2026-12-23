@@ -506,7 +506,7 @@ func _update_selection() -> void:
 				eject_button.disabled = s.trainees.is_empty()
 		elif not s.build.is_empty() and s.level > 0:
 			if s.stats.skill.is_empty() or s.stats.skill.shape == "weapon":
-				info.text += "\n%s: %d x %dd%d%+d" % [s.stats.weapon, s.stats.attacks, s.stats.dice[0], s.stats.dice[1], s.stats.mod]
+				info.text += "\n%s: %d x %d damage" % [s.stats.weapon, s.stats.attacks, Skills.average(s.stats.dice) + s.stats.mod]
 			if not s.stats.skill.is_empty():
 				info.text += "\n" + Skills.describe(s.stats.skill)
 			for step in s.build.plan:
@@ -515,7 +515,7 @@ func _update_selection() -> void:
 					break
 		elif Data.CLASSES.has(s.kind):
 			var c: Dictionary = Data.CLASSES[s.kind]
-			info.text += "\n%s: %d x %dd%d%s\n%s" % [c.weapon, s.stats.attacks, s.stats.dice[0], s.stats.dice[1], "+%d" % s.stats.mod if s.stats.mod > 0 else "", c.about]
+			info.text += "\n%s: %d x %d damage\n%s" % [c.weapon, s.stats.attacks, Skills.average(s.stats.dice) + s.stats.mod, c.about]
 		if not s.is_building and not s.stats.get("technique", {}).is_empty():
 			info.text += "\n" + Skills.describe(s.stats.technique)
 		if not s.is_building and s.level > 0 and s.level < s.cap():

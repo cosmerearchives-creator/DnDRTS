@@ -804,13 +804,6 @@ func _leap(u, t) -> void:
 	effects.append({"type": "leap", "kind": u.kind, "from": from, "to": u.pos, "t": 0.0, "dur": 0.35})
 
 
-func roll(dice: Array) -> int:
-	var total := 0
-	for i in dice[0]:
-		total += rng.randi_range(1, dice[1])
-	return total
-
-
 func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col: String = "") -> bool:
 	var d20 := rng.randi_range(1, 20)
 	var to_hit: int = weapon.hit
@@ -833,12 +826,10 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col
 		"t": -0.12 * index, "dur": 0.3})
 	if not hit:
 		return false
-	var amount: int = roll(weapon.dice) + weapon.mod
-	if d20 == 20:
-		amount += roll(weapon.dice)
+	var amount: int = Skills.average(weapon.dice) + weapon.mod
 	if not attacker.is_building:
 		amount += _extra_damage(attacker, t)
-	effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount), "crit": d20 == 20,
+	effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount),
 		"t": -0.12 * index, "dur": 0.8})
 	damage(t, amount, attacker, col if col != "" else {"druid": "fire", "sorcerer": "fire"}.get(attacker.kind, ""))
 	return true
@@ -855,16 +846,16 @@ func _extra_damage(u, t) -> int:
 				extra = 2
 		"ranger":
 			if u.level >= 2:
-				extra = roll([1, 6])
+				extra = Skills.average([1, 6])
 		"rogue":
 			# Once a round, against someone an ally is already fighting hand to hand.
 			if time - u.sneaked > 1.0 and _allies(u, t.pos, 1.9 + t.radius()).any(func(o): return o.kind != "wagon"):
 				u.sneaked = time
-				extra = roll([ceili(u.level / 2.0), 6])
+				extra = Skills.average([ceili(u.level / 2.0), 6])
 		"paladin":
 			if u.level >= 2 and u.spell_ready <= time:
 				u.spell_ready = time + 8.0
-				extra = roll([3 if u.level >= 5 else 2, 8])
+				extra = Skills.average([3 if u.level >= 5 else 2, 8])
 				effects.append({"type": "smite", "kind": u.kind, "from": t.pos, "to": t.pos, "t": 0.0, "dur": 0.5})
 		"monk":
 			if u.level >= 5 and u.spell_ready <= time and not t.is_building:
@@ -903,7 +894,7 @@ func _use(u, s: Dictionary) -> void:
 						_hurt(u, t, t.hp, 0.15, s.col)
 						continue
 					effects.append({"type": "flash", "col": s.col, "from": t.pos, "to": t.pos, "r": maxf(s.r, 0.6), "t": 0.0, "dur": 0.4})
-					var extra := roll(s.dice)
+					var extra := Skills.average(s.dice)
 					for o in _around(u, t.pos, s.r) if s.r > 0.0 else [t]:
 						if extra > 0:
 							_hurt(u, o, extra if o == t else ceili(extra / 2.0), 0.15, s.col)
@@ -921,7 +912,7 @@ func _use(u, s: Dictionary) -> void:
 				var hit := true
 				if s.sure:
 					effects.append({"type": "shot", "col": s.col, "kind": u.kind, "from": u.pos, "to": t.pos, "facing": u.facing, "t": -0.07 * i, "dur": 0.3})
-					_hurt(u, t, roll(s.dice) + s.plus, 0.07 * i, s.col)
+					_hurt(u, t, Skills.average(s.dice) + s.plus, 0.07 * i, s.col)
 				else:
 					hit = _strike(u, t, {"hit": u.stats.spell_hit, "dice": s.dice, "mod": s.plus}, style, i, s.col)
 				if hit:
@@ -937,7 +928,7 @@ func _use(u, s: Dictionary) -> void:
 				picked = picked.slice(0, s.count)
 			for o in picked:
 				effects.append({"type": "beam", "col": s.col, "kind": u.kind, "from": u.pos, "to": o.pos, "facing": u.facing, "t": 0.0, "dur": 0.4})
-				_afflict_or_hurt(u, o, s, roll(s.dice) + s.plus)
+				_afflict_or_hurt(u, o, s, Skills.average(s.dice) + s.plus)
 		"chain":
 			var hit: Array = [t]
 			while hit.size() < s.count:
@@ -948,7 +939,7 @@ func _use(u, s: Dictionary) -> void:
 			for i in hit.size():
 				var from: Vector2 = u.pos if i == 0 else hit[i - 1].pos
 				effects.append({"type": "beam", "col": s.col, "kind": u.kind if i == 0 else "", "from": from, "to": hit[i].pos, "facing": u.facing, "t": -0.06 * i, "dur": 0.4})
-				_afflict_or_hurt(u, hit[i], s, roll(s.dice) + s.plus)
+				_afflict_or_hurt(u, hit[i], s, Skills.average(s.dice) + s.plus)
 		"zone", "spirit":
 			zones.append({"by": u, "team": u.team, "pos": t.pos, "skill": s, "dc": 8 + u.stats.spell_hit, "from": time, "until": time + s.lasts, "next": time, "facing": u.facing})
 		_:
@@ -956,7 +947,7 @@ func _use(u, s: Dictionary) -> void:
 			var long: float = (s.range if u.stats.has("powers") or s.martial else u.stats.range) + 0.6
 			effects.append({"type": s.look if s.look != "" else s.shape, "falls": s.falls, "col": s.col, "kind": u.kind, "from": u.pos, "to": at if s.shape in ["blast", "burst"] else u.pos + u.facing * long,
 				"facing": u.facing, "r": s.r, "t": 0.0, "dur": 0.7})
-			var amount: int = roll(s.dice) + s.plus
+			var amount: int = Skills.average(s.dice) + s.plus
 			var struck: Array = []
 			if s.shape in ["blast", "burst"]:
 				struck = _around(u, at, s.r)
@@ -1069,7 +1060,7 @@ func _tick_zones() -> void:
 					o = c
 			z.pos = o.pos
 			caught = [o]
-		var amount: int = roll(s.dice) + s.plus
+		var amount: int = Skills.average(s.dice) + s.plus
 		for o in caught:
 			_afflict_or_hurt(z.by, o, s, amount, z.dc)
 	zones = zones.filter(func(z): return z.until > time)
@@ -1107,7 +1098,7 @@ func _cast(u) -> bool:
 				u.second_ready = time + 8.0
 				for i in 5 if u.level >= 5 else 3:
 					effects.append({"type": "shot", "kind": u.kind, "from": u.pos, "to": t.pos, "facing": u.facing, "t": -0.09 * i, "dur": 0.3})
-					_hurt(u, t, roll([1, 4]) + 1, 0.09 * i)
+					_hurt(u, t, Skills.average([1, 4]) + 1, 0.09 * i)
 				return true
 		"sorcerer":
 			if u.level >= 3 and u.spell_ready <= time:
@@ -1183,7 +1174,7 @@ func _raise(u, reach: float) -> bool:
 ## Hits everyone around a point. A Dexterity save halves it.
 func _blast(u, t, type: String, dice: Array, r: float) -> void:
 	effects.append({"type": type, "kind": u.kind, "from": u.pos, "to": t.pos, "facing": u.facing, "r": r, "t": 0.0, "dur": 0.7})
-	var amount := roll(dice)
+	var amount := Skills.average(dice)
 	var struck: Array = _foes(u, t.pos, r)
 	if t.is_building:
 		struck.append(t)
@@ -1194,7 +1185,7 @@ func _blast(u, t, type: String, dice: Array, r: float) -> void:
 
 func _hurt(u, t, amount: int, delay: float, col: String = "") -> void:
 	if t.alive:
-		effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount), "crit": false, "t": -delay, "dur": 0.8})
+		effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount), "t": -delay, "dur": 0.8})
 		damage(t, amount, u, col)
 
 
@@ -1211,7 +1202,7 @@ func _mend(u) -> void:
 	if worst == null:
 		return
 	u.mend_ready = time + (40.0 if holy else 4.0)
-	var amount: int = 5 * u.level if holy else roll([2 if u.level >= 5 or u.level == 0 else 1, 8]) + Data.ability(u.level)
+	var amount: int = 5 * u.level if holy else Skills.average([2 if u.level >= 5 or u.level == 0 else 1, 8]) + Data.ability(u.level)
 	amount = mini(amount, worst.max_hp - worst.hp)
 	worst.hp += amount
 	effects.append({"type": "heal", "kind": u.kind, "from": u.pos, "to": worst.pos, "text": "+%d" % amount, "t": 0.0, "dur": 0.9})
@@ -1238,7 +1229,7 @@ func damage(t, amount: int, attacker, col: String = "") -> void:
 		return
 	if t.kind == "fighter" and t.second_wind <= 0.0 and t.hp * 2 < t.max_hp:
 		t.second_wind = 60.0
-		t.hp = mini(t.max_hp, t.hp + rng.randi_range(1, 10) + t.level)
+		t.hp = mini(t.max_hp, t.hp + Skills.average([1, 10]) + t.level)
 	if t.target == null and t.order == "idle" and attacker != null and attacker.alive and t.stats.attacks > 0:
 		t.target = attacker
 

@@ -182,6 +182,11 @@ const WORDS := {"stun": "holds them still", "sleep": "puts them to sleep", "root
 	"weak": "halves their damage", "fear": "scares them off", "turn": "makes them fight for you", "push": "pushes them back", "mark": "makes them easier to hit"}
 
 
+## Damage never varies: dice always count as their average, with halves rounded up.
+static func average(dice: Array) -> int:
+	return roundi(dice[0] * (dice[1] + 1) * 0.5) if dice[0] > 0 else 0
+
+
 ## The best spell tier someone of this class can cast.
 static func slot(kind: String, level: int) -> int:
 	match kind:
@@ -242,14 +247,14 @@ static func describe(s: Dictionary) -> String:
 		if s.blows > 0:
 			parts.append("%d more blow%s" % [s.blows, "s" if s.blows > 1 else ""])
 		if s.dice[0] > 0:
-			parts.append(("+" if s.shape == "weapon" else "") + "%dd%d" % s.dice + (" to all around" if s.shape == "burst" else (" to all in front" if s.shape == "cone" else (" a hit" if s.each else ""))))
+			parts.append(("+" if s.shape == "weapon" else "") + "%d damage" % (average(s.dice) + s.plus) + (" to all around" if s.shape == "burst" else (" to all in front" if s.shape == "cone" else (" a hit" if s.each else ""))))
 		if s.kill > 0:
 			parts.append("kills below %d HP" % s.kill)
 		if s.does != "":
 			parts.append(WORDS[s.does])
 		return text + " " + ", ".join(parts)
 	if s.dice[0] > 0:
-		text += " %s%dd%d%s" % ["%d x " % s.count if s.count > 1 else "", s.dice[0], s.dice[1], "+%d" % s.plus if s.plus > 0 else ""]
+		text += " %s%s%d damage" % ["%d x " % s.count if s.count > 1 else "", "+" if s.shape == "weapon" else "", average(s.dice) + s.plus]
 	if s.does != "":
 		text += (", " if s.dice[0] > 0 else " ") + WORDS[s.does]
 	return text

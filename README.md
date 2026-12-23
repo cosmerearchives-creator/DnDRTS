@@ -55,6 +55,8 @@ Units exported from the separate app with Save RTS ZIP still work: tap Import ZI
 
 Each tap on a portrait buys one: they walk to the right school and train as that build. Hold a portrait to cancel one, or hold twice with none queued to take the build off the page (it stays in the library).
 
+Damage never varies: every spell and weapon does its average, and there are no critical hits. Attacks can still miss and foes can still resist.
+
 A unit has one main attack, which changes at the levels chosen in the creator. All 98 attacks the creator offers work here; they are rows in `scripts/skills.gd`. Units with no attack chosen use their weapon.
 
 ## Touch controls

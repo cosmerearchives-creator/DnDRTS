@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Skills = preload("res://scripts/skills.gd")
 var pack: Dictionary
 var items := {}
 var c := {"level":1,"race":"human","class":"fighter","background":"acolyte","gear":"blade","style":"defense",
@@ -330,7 +331,8 @@ func calculate(state: Dictionary) -> Dictionary:
 		var attack_mod: int = maxi(mods.STR,mods.DEX) if gear.ability == "best" else mods[gear.ability]
 		stats.Attack = attack_mod + pb + (2 if gear.get("grip")=="ranged" and "archery" in styles else 0)
 		stats.Damage = attack_mod + (2 if gear.get("grip")=="one" and "dueling" in styles else 0)
-		damage = "%s%+d %s" % [gear.dice,stats.Damage,gear.damage]
+		var dice = gear.dice.split("d")
+		damage = "%d %s" % [Skills.average([int(dice[0]),int(dice[1])])+stats.Damage,gear.damage]
 		sources.Attack = "%+d ability + %d proficiency" % [attack_mod,pb] + (" + 2 Archery" if stats.Attack != attack_mod + pb else "")
 	var features := [job.detail]
 	for n in range(2,level+1):
