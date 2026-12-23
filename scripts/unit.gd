@@ -42,6 +42,7 @@ var learn := ""                # the class a commoner is on the way to learn
 var spell_ready := 0.0
 var second_ready := 0.0
 var mend_ready := 0.0
+var tech_ready := 0.0
 var raging := 0.0
 var rooted := 0.0
 var stunned := 0.0

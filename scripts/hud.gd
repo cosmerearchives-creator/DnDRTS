@@ -507,11 +507,13 @@ func _update_selection() -> void:
 				info.text += "\n" + Skills.describe(s.stats.skill)
 			for step in s.build.plan:
 				if step.level > s.level:
-					info.text += "\nLv %d: %s" % [step.level, Skills.ROWS[step.skill][0]]
+					info.text += "\nLv %d: %s" % [step.level, Skills.title(step.skill)]
 					break
 		elif Data.CLASSES.has(s.kind):
 			var c: Dictionary = Data.CLASSES[s.kind]
 			info.text += "\n%s: %d x %dd%d%s\n%s" % [c.weapon, s.stats.attacks, s.stats.dice[0], s.stats.dice[1], "+%d" % s.stats.mod if s.stats.mod > 0 else "", c.about]
+		if not s.is_building and not s.stats.get("technique", {}).is_empty():
+			info.text += "\n" + Skills.describe(s.stats.technique)
 		if not s.is_building and s.level > 0 and s.level < s.cap():
 			info.text += "\nXP %d / %d" % [s.xp, Data.xp_needed(s.level)]
 		return

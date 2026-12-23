@@ -754,7 +754,14 @@ func _fight(u, dt: float) -> void:
 func _reach(u) -> float:
 	if u.stats.has("powers") and u.spell_ready <= time:
 		return maxf(u.stats.range, Skills.BEASTS[u.stats.powers[0]][6])
+	if u.cooldown <= 0.0 and _technique_ready(u):
+		return maxf(u.stats.range, u.stats.technique.range)
 	return u.stats.range
+
+
+func _technique_ready(u) -> bool:
+	var s: Dictionary = u.stats.get("technique", {})
+	return not s.is_empty() and u.tech_ready <= time and not (s.leap and u.rooted > time) and u.target.hp > 8
 
 
 ## One round of attacks. Each swing or beam rolls separately and may pick a new target.
@@ -764,6 +771,12 @@ func _attack(u) -> void:
 		u.raging = time + 20.0
 		u.second_ready = time + 35.0
 	if _cast(u):
+		return
+	if _technique_ready(u):
+		u.tech_ready = time + u.stats.technique.every
+		if u.stats.technique.leap and gap(u, u.target) > 1.3:
+			_leap(u, u.target)
+		_use(u, u.stats.technique)
 		return
 	if not u.stats.get("skill", {}).is_empty():
 		_use(u, u.stats.skill)
@@ -779,6 +792,16 @@ func _attack(u) -> void:
 				return
 			u.target = t
 		_strike(u, t, u.stats, style, i, u.stats.get("col", ""))
+
+
+## Lands next to the target.
+func _leap(u, t) -> void:
+	var from: Vector2 = u.pos
+	var away: Vector2 = (u.pos - t.pos).normalized()
+	u.pos = beside(t, u.pos) if t.is_building else Vector2(nearest_free(Vector2i((t.pos + away * 0.9).floor()), u.pos)) + Vector2(0.5, 0.5)
+	u.path = PackedVector2Array()
+	u.path_i = 0
+	effects.append({"type": "leap", "kind": u.kind, "from": from, "to": u.pos, "t": 0.0, "dur": 0.35})
 
 
 func roll(dice: Array) -> int:
@@ -869,18 +892,23 @@ func _use(u, s: Dictionary) -> void:
 	match s.shape:
 		"weapon":
 			var style := "arrow" if u.stats.range > 2.0 else "melee"
-			for i in u.stats.attacks:
+			for i in u.stats.attacks * (2 if s.twice else 1) + s.blows:
 				if not t.alive:
 					t = _find_target(u, u.stats.range)
 					if t == null:
 						return
 					u.target = t
 				if _strike(u, t, u.stats, style, i, s.col) and (i == 0 or s.each):
+					if s.kill > 0 and not t.is_building and t.alive and t.hp <= s.kill:
+						_hurt(u, t, t.hp, 0.15, s.col)
+						continue
 					effects.append({"type": "flash", "col": s.col, "from": t.pos, "to": t.pos, "r": maxf(s.r, 0.6), "t": 0.0, "dur": 0.4})
 					var extra := roll(s.dice)
 					for o in _around(u, t.pos, s.r) if s.r > 0.0 else [t]:
-						_hurt(u, o, extra if o == t else ceili(extra / 2.0), 0.15, s.col)
-						_afflict(u, o, s.does, s.secs)
+						if extra > 0:
+							_hurt(u, o, extra if o == t else ceili(extra / 2.0), 0.15, s.col)
+						if i == 0 or not s.martial:
+							_afflict(u, o, s.does, s.secs)
 		"bolts":
 			for i in s.count:
 				if not t.alive:
@@ -925,8 +953,8 @@ func _use(u, s: Dictionary) -> void:
 			zones.append({"by": u, "team": u.team, "pos": t.pos, "skill": s, "dc": 8 + u.stats.spell_hit, "from": time, "until": time + s.lasts, "next": time, "facing": u.facing})
 		_:
 			var at: Vector2 = u.pos if s.shape in ["burst", "cone", "line"] else t.pos
-			var long: float = (s.range if u.stats.has("powers") else u.stats.range) + 0.6
-			effects.append({"type": s.shape, "falls": s.falls, "col": s.col, "kind": u.kind, "from": u.pos, "to": at if s.shape in ["blast", "burst"] else u.pos + u.facing * long,
+			var long: float = (s.range if u.stats.has("powers") or s.martial else u.stats.range) + 0.6
+			effects.append({"type": s.look if s.look != "" else s.shape, "falls": s.falls, "col": s.col, "kind": u.kind, "from": u.pos, "to": at if s.shape in ["blast", "burst"] else u.pos + u.facing * long,
 				"facing": u.facing, "r": s.r, "t": 0.0, "dur": 0.7})
 			var amount: int = roll(s.dice) + s.plus
 			var struck: Array = []
@@ -952,7 +980,7 @@ func _around(u, at: Vector2, r: float) -> Array:
 ## One foe caught by a spell: a saving throw, then damage and the spell's condition.
 func _afflict_or_hurt(u, o, s: Dictionary, amount: int, dc: int = 0) -> void:
 	if dc == 0:
-		dc = 8 + u.stats.spell_hit
+		dc = 8 + (u.stats.hit if s.martial else u.stats.spell_hit)
 	if s.kill > 0 and not o.is_building and o.hp <= s.kill:
 		_hurt(u, o, o.hp, 0.2)
 		return

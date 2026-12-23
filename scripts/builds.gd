@@ -118,7 +118,7 @@ static func parse(data) -> Dictionary:
 		for step in unit.progression:
 			if step is Dictionary:
 				var attack := str(step.get("attack", ""))
-				if Skills.ROWS.has(attack):
+				if Skills.ROWS.has(attack) or Skills.MARTIAL.has(attack):
 					plan.append({"level": int(_num(step, "level", 1)), "skill": attack})
 				elif attack != "":
 					unknown.append(attack)
@@ -145,8 +145,12 @@ static func stats(b: Dictionary, level: int) -> Dictionary:
 	var id := skill_at(b, level)
 	var out := {"hp": maxi(1, roundi(b.die + (level - 1) * b.average + level * b.hp_level)), "ac": b.ac, "hit": prof + b.hit, "dice": g[1], "mod": b.mod,
 		"attacks": Data.attacks(b.kind, level) if b.kind in ["barbarian", "fighter", "monk", "paladin", "ranger"] else 1,
-		"range": g[2], "speed": 2.2 * b.speed / 30.0, "xp": 50 * level, "weapon": g[0], "spell_hit": prof + b.spell, "skill": {}, "every": Data.ROUND}
-	if id != "":
+		"range": g[2], "speed": 2.2 * b.speed / 30.0, "xp": 50 * level, "weapon": g[0], "spell_hit": prof + b.spell, "skill": {}, "every": Data.ROUND, "technique": {}}
+	if id == "":
+		out.technique = Skills.technique(b.kind, level)
+	elif Skills.MARTIAL.has(id):
+		out.technique = Skills.martial(id, level)
+	else:
 		var s := Skills.at(id, b.kind, level)
 		out.skill = s
 		if s.range > 0.0:

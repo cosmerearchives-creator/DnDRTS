@@ -1,6 +1,8 @@
 extends RefCounted
 ## All balance numbers live here.
 
+const Skills = preload("res://scripts/skills.gd")
+
 const PLAYER := 0
 const ENEMY := 1
 const MAX_LEVEL := 20
@@ -42,7 +44,7 @@ const CLASSES := {
 	"fighter": {"name": "Fighter", "hp": [12, 8], "ac": [18, 18, 18], "dice": [1, 8], "bonus": 2, "attacks": [1, 2], "range": 1.3, "speed": 2.2, "style": "melee",
 		"weapon": "Longsword", "about": "Second Wind: heals when badly hurt."},
 	"monk": {"name": "Monk", "hp": [10, 7], "ac": [15, 16, 17], "dice": [1, 6], "bonus": 0, "attacks": [2, 3], "range": 1.3, "speed": 3.0, "style": "melee",
-		"weapon": "Martial arts", "about": "Fast, many blows. Level 5: Stunning Strike."},
+		"weapon": "Martial arts", "about": "Many blows. Level 5: Stunning Strike."},
 	"paladin": {"name": "Paladin", "hp": [12, 8], "ac": [18, 18, 19], "dice": [1, 8], "bonus": 0, "attacks": [1, 2], "range": 1.3, "speed": 2.1, "style": "melee",
 		"weapon": "Holy blade", "about": "Divine Smite from level 2. Lay on Hands heals the dying."},
 	"ranger": {"name": "Ranger", "hp": [12, 8], "ac": [15, 15, 16], "dice": [1, 8], "bonus": 0, "attacks": [1, 2], "range": 7.5, "speed": 2.4, "style": "arrow",
@@ -83,7 +85,7 @@ const MONSTERS := {
 
 ## How big a raid is. The early ones stay small; the late ones are meant for level 15 and up.
 static func raid_strength(wave: int) -> float:
-	return 2.0 + 2.0 * wave + 0.6 * wave * wave
+	return 2.0 + 2.0 * wave + 0.7 * wave * wave
 
 
 static func train_cost(to_level: int) -> int:
@@ -138,7 +140,7 @@ static func stats(kind: String, level: int) -> Dictionary:
 			mod = 0  # Agonizing Blast adds Charisma to every beam from level 2
 		return {"hp": c.hp[0] + c.hp[1] * (level - 1), "ac": c.ac[step], "hit": proficiency(level) + ability(level),
 			"dice": [c.dice[0] * growth(level), c.dice[1]] if c.has("grows") else c.dice, "mod": mod,
-			"attacks": attacks(kind, level), "range": c.range, "speed": c.speed, "xp": 50 * level}
+			"attacks": attacks(kind, level), "range": c.range, "speed": c.speed, "xp": 50 * level, "technique": Skills.technique(kind, level)}
 	match kind:
 		"commoner":
 			return {"hp": 4, "ac": 10, "hit": 2, "dice": [1, 4], "mod": 0, "attacks": 1, "range": 1.3, "speed": 2.3, "xp": 10}

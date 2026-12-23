@@ -385,6 +385,36 @@ func _effect(e: Dictionary) -> void:
 							var size := 5.0 if e.falls == "meteors" else 1.4
 							draw_line(p - Vector2(-drop * 0.4, drop), p - Vector2(-drop * 0.4, drop) + Vector2(16, -40), Color(tint(e), 0.8), size)
 							draw_circle(p - Vector2(-drop * 0.4, drop), size, tint(e).lightened(0.6))
+		"leap":
+			# A streak that hops through the air.
+			var a := to_screen(e.from) - Vector2(0, 16)
+			var pts := PackedVector2Array()
+			for i in 9:
+				pts.append(a.lerp(to, i / 8.0) - Vector2(0, sin(PI * i / 8.0) * 26.0))
+			draw_polyline(pts, Color(1, 1, 1, 0.55 * (1 - f)), 5.0 * (1 - f) + 1.0)
+		"sweep":
+			_slash(e.from, e.from.distance_to(e.to), e.facing.angle() - 1.0, 2.0 * minf(1.0, f * 3.0), Color(tint(e), 1 - f))
+		"spin":
+			for i in 2:
+				_slash(e.to, e.r * (0.75 + 0.25 * f), f * 9.0 + PI * i, 2.2, Color(tint(e), 1 - f))
+		"slam":
+			_disc(e.to, e.r * minf(1.0, 0.3 + f * 2.5), Color(0.62, 0.5, 0.36, 0.6 * (1 - f)))
+			# Short jagged cracks, thinner further out, and stones thrown up.
+			for i in 13:
+				var way := Vector2.from_angle(i * TAU / 13.0 + 0.25 * sin(i * 5.0))
+				var out: float = e.r * minf(1.0, f * 4.0) * (0.55 + 0.2 * sin(i * 3.0))
+				var bend := 0.22 if i % 2 == 0 else -0.22
+				var a := to_screen(e.to + way * out * 0.35)
+				var b := to_screen(e.to + way.rotated(bend) * out * 0.65)
+				draw_line(a, b, Color(0.08, 0.05, 0.03, 0.6 * (1 - f)), 2.2)
+				draw_line(b, to_screen(e.to + way * out), Color(0.08, 0.05, 0.03, 0.5 * (1 - f)), 1.1)
+				var stone := to_screen(e.to + way * e.r * (0.3 + 0.7 * f)) - Vector2(0, sin(PI * f) * (22.0 + 9.0 * sin(i * 7.0)))
+				draw_rect(Rect2(stone, Vector2(3, 3)), Color(0.45, 0.38, 0.3, 1 - f))
+		"knives":
+			for i in 7:
+				var way: Vector2 = e.facing.rotated((i - 3) * 0.17) * e.from.distance_to(e.to)
+				var head := to_screen(e.from + way * minf(1.0, f * 2.5)) - Vector2(0, 16)
+				draw_line(head, head - (to_screen(way)).normalized() * 9.0, Color(tint(e).lightened(0.3), 1 - f), 2.2)
 		"cone":
 			var along: Vector2 = e.to - e.from
 			var reach: Vector2 = along * minf(1.0, f * 2.5)
@@ -407,6 +437,26 @@ func _effect(e: Dictionary) -> void:
 		"boom":
 			draw_circle(to, 20 + f * 60, Color(1, 0.55, 0.15, 0.7 * (1 - f)))
 			draw_circle(to, 10 + f * 35, Color(1, 0.9, 0.5, 1 - f))
+
+
+## Part of a circle on the ground, thin at the start and thick at the leading edge, like the trail of a blade.
+func _slash(cell: Vector2, r: float, start: float, sweep: float, col: Color) -> void:
+	if sweep < 0.05:
+		return
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	var fade := PackedColorArray()
+	for i in 13:
+		fade.append(Color(col, col.a * 0.75 * i / 12.0))
+		var way := Vector2.from_angle(start + sweep * i / 12.0)
+		outer.append(to_screen(cell + way * r) - Vector2(0, 12))
+		inner.append(to_screen(cell + way * r * (1.0 - 0.32 * i / 12.0 - 0.02)) - Vector2(0, 12))
+	inner.reverse()
+	outer.append_array(inner)
+	var back := fade.duplicate()
+	back.reverse()
+	fade.append_array(back)
+	draw_polygon(outer, fade)
 
 
 func tint(e: Dictionary) -> Color:

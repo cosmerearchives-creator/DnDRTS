@@ -119,7 +119,7 @@ func test_classes() -> void:
 		for i in 4:
 			s.add_unit(kind, 6, 0, Vector2(20, 20 + i))
 		for i in 2:
-			s.add_unit("fighter", 6, 0, Vector2(21, 21 + i))
+			s.add_unit("fighter", 6, 0, Vector2(21, 21 + i)).hp = 25  # someone to heal
 		for i in 8:
 			s.add_unit("orc", 0, 1, Vector2(30 + i % 2, 19 + floori(i / 2.0)))
 		s.order_move(s.units.filter(func(u): return u.team == 0), Vector2(30, 21), true)
@@ -419,3 +419,54 @@ func test_raid_parties() -> void:
 		for k in Data.MONSTERS:
 			if Data.MONSTERS[k].wave == w:
 				check(k in party, "wave %d brings its first %s" % [w, k])
+
+
+func test_techniques() -> void:
+	for kind in Skills.TEACHES:
+		var names := {}
+		for level in Data.TIER_CAP.slice(1):
+			var id: String = Skills.technique(kind, level).id
+			names[id] = true
+			var row: Array = Skills.MARTIAL[id]
+			check(row[1] == level, "%s learns %s at level %d" % [kind, row[0], level])
+			var s = arena()
+			var u = s.add_unit(kind, level, 0, Vector2(20, 20))
+			u.max_hp = 9999
+			u.hp = 9999
+			var far: float = 4.0 if row[10].has("leap") else 1.0
+			var foes: Array = []
+			for i in 3:
+				var o = s.add_unit("ogre", 0, 1, Vector2(20.5 + far, 19.5 + i))
+				o.max_hp = 9999
+				o.hp = 9999
+				o.rooted = INF
+				foes.append(o)
+			var held := false
+			var burst := false
+			for i in 30 * 25:
+				s.tick(DT)
+				held = held or foes.any(func(o): return s._afflicted(o, row[8]) or (row[8] == "mark" and o.marked))
+				burst = burst or foes.filter(func(o): return o.hp < o.max_hp).size() == 3
+			check(u.tech_ready > 0.0, row[0] + " is used")
+			check(held or row[8] == "", "%s: %s" % [row[0], row[8]])
+			check(burst or not row[2] in ["burst", "cone"], row[0] + " hits everyone near")
+			check(not Skills.describe(u.stats.technique).contains("%"), "described: " + Skills.describe(u.stats.technique))
+		check(names.size() == 5, kind + " learns five")
+	check(Skills.technique("fighter", 2).is_empty() and Skills.technique("wizard", 20).is_empty(), "none too early, none for casters")
+	check(Skills.martial("rts_whirlwind", 19).dice[0] == Skills.martial("rts_whirlwind", 15).dice[0] + 2, "techniques grow with level")
+	# Leaping ends beside the target, on open ground.
+	var s = arena()
+	var monk = s.add_unit("monk", 10, 0, Vector2(20, 20))
+	var ogre = s.add_unit("ogre", 0, 1, Vector2(24, 20))
+	ogre.rooted = INF
+	for c in [Vector2i(22, 20), Vector2i(23, 20)]:
+		s.blocked[c] = "rock"
+		s.astar.set_point_solid(c, true)
+	s.order_attack([monk], ogre)
+	run(s, 1.0)
+	check(monk.pos.distance_to(ogre.pos) < 2.0 and s.is_free(Vector2i(monk.pos.floor())), "a flying kick clears a rock (%s)" % monk.pos)
+	# Builds from the creator learn them too, unless an attack was chosen for them.
+	var b := a_build("fighter", "", 1)
+	check(b.plan.is_empty() and Builds.stats(b, 15).technique.name == "Whirlwind", "an imported fighter learns Whirlwind")
+	check(Builds.stats(a_build("fighter", "rts_cleave", 1), 20).technique.name == "Cleave", "or what the creator picked")
+	check(Builds.stats(a_build("paladin", "rts_sunlit_strike", 1), 20).technique.is_empty(), "a paladin keeps its own")

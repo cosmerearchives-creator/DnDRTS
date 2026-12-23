@@ -60,6 +60,8 @@ func _draw() -> void:
 					light(mouth.lerp(view.to_screen(e.to), k), 26 + 85 * k, FIRE, 0.8 * f)
 			"beam", "line", "cone", "flash":
 				light(to, 44, view.tint(e), 0.6 * f)
+			"slam", "spin", "sweep":
+				light(to, 30 + e.r * 30, view.tint(e), 0.45 * f)
 			"blast", "burst":
 				light(to, 40 + e.r * 45, view.tint(e), 0.9 * f)
 			"fireball":

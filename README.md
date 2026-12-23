@@ -16,6 +16,20 @@ Gold is the only resource. Buildings need workers, and cottages house them: run 
 
 The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
 
+## Techniques
+
+Barbarians, Fighters, Monks and Rogues learn a new technique each time their school can teach a higher level. They use the newest one by themselves whenever it is ready, with normal attacks in between.
+
+| Level | Barbarian | Fighter | Monk | Rogue |
+| --- | --- | --- | --- | --- |
+| 3 | Reckless Blow | Trip Attack | Flurry of Blows | Crippling Strike |
+| 6 | Cleave | Sweeping Attack | Whirling Kick | Poisoned Edge |
+| 10 | Ground Slam | Action Surge | Flying Kick | Fan of Knives |
+| 15 | Leaping Slam | Whirlwind | Hundred Fists | Shadow Strike |
+| 20 | World Breaker | Champion's Onslaught | Quivering Palm | Assassinate |
+
+They are rows of `MARTIAL` in `scripts/skills.gd`. An imported unit of these classes learns them too. If the creator ever exports one of their ids as an attack, that one is used instead.
+
 ## Monsters
 
 Raids come every 100 seconds and grow. New kinds join along the way:
@@ -71,8 +85,9 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
 - `tests/classes.gd`: takes close-ups of all twelve classes fighting
 - `tests/builds.gd`: pictures of imported builds and their attacks
+- `tests/techniques.gd`: pictures of the techniques
 - `tests/monsters.gd`: pictures of the monsters
-- `tests/balance.gd`: which armies beat which raids
+- `tests/balance.gd`: which armies beat which raids, and how the classes compare
 - `tests/bench.gd`: times a 120 unit battle
 
 Android build: `godot --headless --path . --export-debug Android build/DnDRTS.apk`

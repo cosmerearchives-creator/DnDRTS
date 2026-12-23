@@ -134,6 +134,41 @@ const ROWS := {
 	"rts_wrath_of_the_grove": ["Wrath of the Grove", 9, "zone", 14, 8, "wild", 7.0, 3.0, "root", 2.2, {"lasts": 6.0, "every": 10.0}],
 }
 
+# Techniques of the classes that fight without spells, in the same form, but the number after the name is the level that
+# teaches it. The newest one is used whenever it is ready, with normal attacks in between. More extras: blows = added
+# attacks, twice = twice the attacks, leap = jumps to the target first, look = how it is drawn, step = levels per added die.
+const MARTIAL := {
+	"rts_trip_attack": ["Trip Attack", 3, "weapon", 1, 8, "steel", 0.0, 0.0, "stun", 1.5, {"every": 6.0}],
+	"rts_sweeping_attack": ["Sweeping Attack", 6, "cone", 3, 8, "steel", 1.7, 0.0, "", 0.0, {"look": "sweep", "every": 6.0}],
+	"rts_action_surge": ["Action Surge", 10, "weapon", 1, 8, "holy", 0.0, 0.0, "", 0.0, {"each": true, "twice": true, "every": 8.0}],
+	"rts_whirlwind": ["Whirlwind", 15, "burst", 9, 8, "steel", 1.8, 2.4, "slow", 2.0, {"look": "spin", "every": 6.0}],
+	"rts_champions_onslaught": ["Champion's Onslaught", 20, "weapon", 4, 8, "holy", 4.5, 1.8, "stun", 1.5, {"each": true, "twice": true, "leap": true, "every": 8.0}],
+
+	"rts_reckless_blow": ["Reckless Blow", 3, "weapon", 1, 12, "fire", 0.0, 0.0, "mark", 0.0, {"every": 5.0}],
+	"rts_cleave": ["Cleave", 6, "cone", 3, 10, "steel", 1.8, 0.0, "", 0.0, {"look": "sweep", "every": 6.0}],
+	"rts_ground_slam": ["Ground Slam", 10, "burst", 5, 10, "steel", 1.8, 2.4, "slow", 3.0, {"look": "slam", "every": 7.0}],
+	"rts_leaping_slam": ["Leaping Slam", 15, "burst", 7, 12, "fire", 5.0, 2.4, "stun", 1.0, {"look": "slam", "leap": true, "every": 8.0}],
+	"rts_world_breaker": ["World Breaker", 20, "burst", 11, 12, "fire", 5.5, 3.0, "stun", 1.0, {"look": "slam", "leap": true, "every": 9.0}],
+
+	"rts_flurry_of_blows": ["Flurry of Blows", 3, "weapon", 0, 0, "holy", 0.0, 0.0, "", 0.0, {"blows": 1, "every": 5.0}],
+	"rts_whirling_kick": ["Whirling Kick", 6, "burst", 4, 8, "wild", 1.4, 1.8, "slow", 2.0, {"look": "spin", "every": 6.0}],
+	"rts_flying_kick": ["Flying Kick", 10, "weapon", 4, 10, "storm", 5.0, 0.0, "stun", 1.5, {"leap": true, "every": 6.0}],
+	"rts_hundred_fists": ["Hundred Fists", 15, "weapon", 1, 10, "holy", 5.0, 0.0, "stun", 1.0, {"each": true, "blows": 6, "leap": true, "every": 6.0}],
+	"rts_quivering_palm": ["Quivering Palm", 20, "weapon", 16, 10, "force", 5.5, 2.4, "stun", 2.0, {"kill": 100, "blows": 2, "leap": true, "every": 5.0}],
+
+	"rts_crippling_strike": ["Crippling Strike", 3, "weapon", 1, 6, "death", 0.0, 0.0, "slow", 4.0, {"every": 5.0}],
+	"rts_poisoned_edge": ["Poisoned Edge", 6, "weapon", 4, 6, "poison", 0.0, 0.0, "weak", 5.0, {"every": 6.0}],
+	"rts_fan_of_knives": ["Fan of Knives", 10, "cone", 6, 6, "steel", 4.5, 0.0, "", 0.0, {"look": "knives", "every": 6.0}],
+	"rts_shadow_strike": ["Shadow Strike", 15, "weapon", 12, 6, "death", 0.0, 0.0, "hex", 6.0, {"every": 5.0}],
+	"rts_assassinate": ["Assassinate", 20, "weapon", 22, 6, "death", 0.0, 0.0, "stun", 1.5, {"kill": 120, "every": 6.0}],
+}
+const TEACHES := {
+	"fighter": ["rts_trip_attack", "rts_sweeping_attack", "rts_action_surge", "rts_whirlwind", "rts_champions_onslaught"],
+	"barbarian": ["rts_reckless_blow", "rts_cleave", "rts_ground_slam", "rts_leaping_slam", "rts_world_breaker"],
+	"monk": ["rts_flurry_of_blows", "rts_whirling_kick", "rts_flying_kick", "rts_hundred_fists", "rts_quivering_palm"],
+	"rogue": ["rts_crippling_strike", "rts_poisoned_edge", "rts_fan_of_knives", "rts_shadow_strike", "rts_assassinate"],
+}
+
 # What monsters can do, in the same form. sim.gd carries out raise_dead by itself.
 const BEASTS := {
 	"chain_lightning": ["Chain Lightning", 3, "chain", 3, 8, "storm", 6.0, 2.5, "", 0.0, {"count": 3, "every": 7.0}],
@@ -162,6 +197,27 @@ static func at(id: String, kind: String, level: int) -> Dictionary:
 	return _read(id, ROWS[id], maxi(0, slot(kind, level) - ROWS[id][1]))
 
 
+## The name of any attack a build can have.
+static func title(id: String) -> String:
+	return (ROWS[id] if ROWS.has(id) else MARTIAL[id])[0]
+
+
+## The newest technique a class knows at this level, or nothing.
+static func technique(kind: String, level: int) -> Dictionary:
+	var now := {}
+	for id in TEACHES.get(kind, []):
+		if MARTIAL[id][1] <= level:
+			now = martial(id, level)
+	return now
+
+
+## One die is added for every two levels past the one that taught it.
+static func martial(id: String, level: int) -> Dictionary:
+	var s := _read(id, MARTIAL[id], floori(maxi(0, level - MARTIAL[id][1]) / 2.0))
+	s["martial"] = true
+	return s
+
+
 static func beast(id: String) -> Dictionary:
 	return _read(id, BEASTS[id], 0)
 
@@ -171,11 +227,27 @@ static func _read(id: String, r: Array, above: int) -> Dictionary:
 	return {"id": id, "name": r[0], "tier": r[1], "shape": r[2], "dice": [r[3] + (above * x.get("up", 1) if r[3] > 0 else 0), r[4]], "col": r[5],
 		"range": r[6], "r": r[7], "does": r[8], "secs": r[9], "count": x.get("count", 1) + above * x.get("upcount", 0),
 		"plus": x.get("plus", 0), "none": x.has("none"), "sure": x.has("sure"), "each": x.has("each"), "drain": x.has("drain"),
-		"follow": x.has("follow"), "kill": x.get("kill", 0), "falls": x.get("falls", ""), "every": x.get("every", EVERY[r[1]]), "lasts": x.get("lasts", 0.0)}
+		"follow": x.has("follow"), "kill": x.get("kill", 0), "falls": x.get("falls", ""), "every": x["every"] if x.has("every") else EVERY[r[1]], "lasts": x.get("lasts", 0.0),
+		"blows": x.get("blows", 0), "twice": x.has("twice"), "leap": x.has("leap"), "look": x.get("look", ""), "martial": false}
 
 
 static func describe(s: Dictionary) -> String:
 	var text: String = s.name + ":"
+	if s.martial:
+		var parts: Array = []
+		if s.leap:
+			parts.append("leaps in")
+		if s.twice:
+			parts.append("twice the blows")
+		if s.blows > 0:
+			parts.append("%d more blow%s" % [s.blows, "s" if s.blows > 1 else ""])
+		if s.dice[0] > 0:
+			parts.append(("+" if s.shape == "weapon" else "") + "%dd%d" % s.dice + (" to all around" if s.shape == "burst" else (" to all in front" if s.shape == "cone" else (" a hit" if s.each else ""))))
+		if s.kill > 0:
+			parts.append("kills below %d HP" % s.kill)
+		if s.does != "":
+			parts.append(WORDS[s.does])
+		return text + " " + ", ".join(parts)
 	if s.dice[0] > 0:
 		text += " %s%dd%d%s" % ["%d x " % s.count if s.count > 1 else "", s.dice[0], s.dice[1], "+%d" % s.plus if s.plus > 0 else ""]
 	if s.does != "":
