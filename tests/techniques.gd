@@ -14,6 +14,7 @@ func _initialize() -> void:
 func _play(main) -> void:
 	for i in 5:
 		await process_frame
+	main.begin()
 	var sim = main.sim
 	main.paused = true
 	main.hud.banner.modulate.a = 0.0

@@ -13,6 +13,7 @@ func _initialize() -> void:
 func _play(main) -> void:
 	for i in 5:
 		await process_frame
+	main.begin()
 	var sim = main.sim
 	var at := Vector2(24, 112)
 	for c in sim.blocked.keys():

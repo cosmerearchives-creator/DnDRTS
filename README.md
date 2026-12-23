@@ -55,6 +55,8 @@ Units exported from the separate app with Save RTS ZIP still work: tap Import ZI
 
 Each tap on a portrait buys one: they walk to the right school and train as that build. Hold a portrait to cancel one, or hold twice with none queued to take the build off the page (it stays in the library).
 
+A match is played with a faction: a name, a banner color and up to eight saved units, the only ones you can recruit besides commoners and wagons. Without a faction, all twelve classes and every saved unit are available.
+
 Units made in the unit builder also get one of three specialties for their class, and one bonus each from their race and background. All of them are listed in `scripts/perks.gd`.
 
 Damage never varies: every spell and weapon does its average, and there are no critical hits. Attacks can still miss and foes can still resist.
@@ -86,6 +88,8 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/builds.gd`: reads the creator's ZIP files
 - `creator/`: the unit builder, trimmed from the Character Creator's alpha 12.
 - `scripts/perks.gd`: what every specialty, race and background does, for the game and the builder alike
+- `scripts/factions.gd`: saves factions, up to eight units each
+- `scripts/muster.gd`: the screen before a match, where factions are chosen and built
 - `scripts/workshop.gd`: opens the unit builder over the game and hands saved units over
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
@@ -95,6 +99,7 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
 - `tests/workshop.gd`: makes a unit in the creator, recruits it and deletes it again
+- `tests/factions.gd`: builds a faction, plays with it and deletes it again
 - `tests/creator.gd`: the creator's own checks (`-- units`, `-- library` and so on for one part)
 - `tests/classes.gd`: takes close-ups of all twelve classes fighting
 - `tests/builds.gd`: pictures of imported builds and their attacks

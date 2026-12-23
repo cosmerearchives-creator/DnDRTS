@@ -92,6 +92,8 @@ func fits(what: String) -> void:
 
 func _play() -> void:
 	await frames(5)
+	main.begin()
+	await frames(3)
 	var sim = main.sim
 	var hud = main.hud
 	sim.gold = 30000

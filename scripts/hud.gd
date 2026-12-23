@@ -44,6 +44,8 @@ var pause_button: Button
 var messages := Label.new()
 var banner := Label.new()
 var again: Button
+var own_grid: GridContainer   # Create unit and Import ZIP
+var quitting := false         # one more tap leaves the match
 var shown_gold := 0.0
 
 
@@ -96,6 +98,7 @@ func _ready() -> void:
 	for kind in Data.RECRUITS:
 		_tile(first, kind, Data.RECRUITS[kind])
 	var own := _grid(list)
+	own_grid = own
 	own.add_theme_constant_override("h_separation", 6)
 	create_button = _button("Create\nunit", func(): main.open_workshop(), Vector2(118, 58))
 	own.add_child(create_button)
@@ -138,7 +141,7 @@ func _ready() -> void:
 	add_child(banner)
 	banner.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	banner.offset_right = -wide
-	again = _button("Play again", func(): get_tree().reload_current_scene(), Vector2(220, 80))
+	again = _button("Play again", _leave_match, Vector2(220, 80))
 	add_child(again)
 	again.set_anchors_and_offsets_preset(PRESET_CENTER)
 	again.position += Vector2(-wide * 0.5, 90)
@@ -254,6 +257,7 @@ func refresh_builds() -> void:
 		tiles.erase(id)
 		class_buttons[id].queue_free()
 		class_buttons.erase(id)
+	own_grid.visible = main.faction.is_empty()
 	build_ids = main.sim.builds.keys()
 	build_ids.sort_custom(func(a, b): return main.sim.builds[a].name.naturalnocasecmp_to(main.sim.builds[b].name) < 0)
 	for i in build_ids.size():
@@ -355,6 +359,14 @@ func _info_page() -> VBoxContainer:
 	return box
 
 
+## Back to the faction screen. A match that is still going asks for a second tap.
+func _leave_match() -> void:
+	if main.sim.result == "" and not quitting:
+		quitting = true
+		return
+	get_tree().reload_current_scene()
+
+
 func _use_tile(kind: String) -> void:
 	var sim = main.sim
 	if sim.builds.has(kind) and not sim.can_recruit(kind):
@@ -373,6 +385,8 @@ func _use_tile(kind: String) -> void:
 func _cancel_tile(kind: String) -> void:
 	var sim = main.sim
 	if sim.builds.has(kind) and not kind in sim.recruits:
+		if not main.faction.is_empty():
+			return  # a faction is changed before a match, not during one
 		if doomed == kind and sim.time - doomed_at < 6.0:
 			main.remove_build(kind)
 		else:
@@ -441,7 +455,9 @@ func _process(delta: float) -> void:
 	elif main.attack_mode:
 		messages.text = "Tap where to attack"
 	banner.text = "PAUSED" if main.paused else ""
-	again.visible = sim.result != ""
+	again.visible = sim.result != "" or main.paused
+	quitting = quitting and main.paused
+	again.text = "New match" if sim.result != "" else ("Tap again to quit" if quitting else "Quit match")
 	if sim.result != "":
 		banner.text = sim.result.to_upper()
 		banner.modulate = Color.GOLD if sim.result == "victory" else Color.TOMATO
@@ -497,10 +513,13 @@ func _update_selection() -> void:
 			if school.visible:
 				level_label.text = "Train to\nLv %d" % s.target_level
 				for kind in class_buttons:
-					class_buttons[kind].visible = (main.sim.builds[kind].kind if main.sim.builds.has(kind) else kind) in s.def.teaches
+					var own: bool = main.sim.builds.has(kind)
+					class_buttons[kind].visible = (main.sim.builds[kind].kind if own else kind) in s.def.teaches and (own or main.faction.is_empty())
 					_lit(class_buttons[kind], not main.pupils.is_empty())
 				info.text = "%s\nTraining %d of %d\n%s" % [s.title(), s.trainees.size(), Data.TRAIN_SLOTS,
 					"Pick a class for these %d:" % main.pupils.size() if not main.pupils.is_empty() else "Tap a class to train one:"]
+				if not class_buttons.values().any(func(b2): return b2.visible):
+					info.text = "%s\nNobody in your faction trains here." % s.title()
 				upgrade_button.disabled = s.tier >= Data.TIER_CAP.size() - 1 or s.upgrading > 0.0
 				upgrade_button.text = "Highest tier" if s.tier >= Data.TIER_CAP.size() - 1 else ("Upgrading..." if s.upgrading > 0.0 \
 					else "Upgrade to Lv %d (%d)" % [Data.TIER_CAP[s.tier + 1], Data.UPGRADE_COST[s.tier]])

@@ -22,6 +22,7 @@ func shot(name: String) -> void:
 func _play() -> void:
 	for i in 5:
 		await process_frame
+	main.begin()
 	var sim = main.sim
 	main.paused = true
 	var id: String = sim.builds.keys()[0]

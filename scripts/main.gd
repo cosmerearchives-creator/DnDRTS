@@ -8,6 +8,8 @@ const Ground = preload("res://scripts/ground.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Workshop = preload("res://scripts/workshop.gd")
+const Factions = preload("res://scripts/factions.gd")
+const Muster = preload("res://scripts/muster.gd")
 
 const STEP := 1.0 / 30.0
 
@@ -16,6 +18,9 @@ var view
 var hud
 var hud_layer := CanvasLayer.new()
 var workshop               # the Character Creator, while it is open
+var muster                 # the screen before the match, until it starts
+var library := {}          # every saved unit; sim.builds has the ones this match offers
+var faction := {}          # what this match is played with, empty for none
 var camera := Camera2D.new()
 
 var selected: Array = []
@@ -45,7 +50,8 @@ func _ready() -> void:
 		camera.zoom = Vector2(1.25, 1.25)
 	sim = Sim.new(randi())
 	sim.new_game()
-	sim.builds = Builds.load_all()
+	library = Builds.load_all()
+	sim.builds = library.duplicate()
 	var ground := Ground.new()
 	ground.setup(sim)
 	add_child(ground)
@@ -59,6 +65,24 @@ func _ready() -> void:
 	hud.main = self
 	hud_layer.add_child(hud)
 	look_at_cell(Vector2(sim.HOME) + Vector2(4, 0))
+	hud.visible = false
+	muster = Muster.new()
+	muster.main = self
+	hud_layer.add_child(muster)
+
+
+## Starts the match with a faction, or with everything when it is empty.
+func begin(with: Dictionary = {}) -> void:
+	faction = with
+	sim.builds = Factions.roster(faction, library)
+	View.TEAM[Data.PLAYER] = Factions.COLOURS[faction.get("colour", 0)]
+	muster.queue_free()
+	muster = null
+	paused = false
+	hud.visible = true
+	hud.refresh_builds()
+	if not faction.is_empty():
+		sim.say("%s takes the field" % faction.name)
 
 
 func look_at_cell(cell: Vector2) -> void:
@@ -84,6 +108,8 @@ func army() -> Array:
 
 
 func _process(delta: float) -> void:
+	if muster != null:
+		return
 	if not paused:
 		backlog = minf(backlog + delta, 0.2)
 		while backlog >= STEP:
@@ -118,6 +144,8 @@ func _scroll(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if muster != null:
+		return
 	if event is InputEventScreenTouch:
 		_touch(event)
 	elif event is InputEventScreenDrag:
@@ -198,6 +226,10 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if workshop != null:
 			return  # the creator handles it
+		if muster != null:
+			if not muster.back():
+				get_tree().quit()
+			return
 		if placing or attack_mode:
 			placing = false
 			attack_mode = false
@@ -278,6 +310,15 @@ func import_build(path: String) -> void:
 	if r.error != "":
 		sim.say(r.error)
 		return
+	library[r.build.id] = r.build
+	if muster != null:
+		sim.builds = library.duplicate()
+		hud.refresh_builds()
+		muster.refresh()
+		return
+	if not faction.is_empty() and not r.build.id in faction.units:
+		sim.say("%s is saved. Add it to a faction before the next match." % r.build.name)
+		return
 	sim.builds[r.build.id] = r.build
 	hud.refresh_builds()
 	hud.show_page("recruit")
@@ -288,6 +329,13 @@ func import_build(path: String) -> void:
 
 func remove_build(id: String) -> void:
 	Builds.remove(id)
+	Factions.forget(id)
+	library.erase(id)
+	if muster != null:
+		muster.all = Factions.load_all()
+		muster.refresh()
+	if not sim.builds.has(id):
+		return
 	sim.say("%s removed from the list" % sim.builds[id].name)
 	while id in sim.recruits:
 		sim.cancel_recruit(id)
@@ -302,7 +350,7 @@ func select_army() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.device == InputEvent.DEVICE_ID_EMULATION:
+	if muster != null or event.device == InputEvent.DEVICE_ID_EMULATION:
 		return  # fingers are handled in _input
 	if event is InputEventMouseMotion:
 		if panning:

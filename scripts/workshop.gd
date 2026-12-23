@@ -36,7 +36,7 @@ func open(game) -> void:
 	app.grow_vertical = Control.GROW_DIRECTION_END
 	app.saved.connect(func(record): publish(main, record, app.pack))
 	app.removed.connect(func(id):
-		if main.sim.builds.has(id):
+		if main.library.has(id):
 			main.remove_build(id))
 	app.closed.connect(close)
 	frame.add_child(app)

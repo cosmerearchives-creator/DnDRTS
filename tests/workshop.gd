@@ -51,6 +51,8 @@ func shot(file: String) -> void:
 
 func _play() -> void:
 	await frames(5)
+	main.begin()
+	await frames(3)
 	var before: Array = Array(DirAccess.get_files_at(UNITS)) if DirAccess.dir_exists_absolute(UNITS) else []
 	var had: Array = main.sim.builds.keys()
 	var when: float = main.sim.time

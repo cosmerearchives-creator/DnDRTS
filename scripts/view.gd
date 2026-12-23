@@ -6,7 +6,7 @@ const Art = preload("res://scripts/art.gd")
 const Skills = preload("res://scripts/skills.gd")
 const Glow = preload("res://scripts/glow.gd")
 const HALF := Vector2(32, 16)
-const TEAM := [Color("4a86ff"), Color("ff4a3d")]
+static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
 const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 

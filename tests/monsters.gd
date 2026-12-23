@@ -13,6 +13,7 @@ func _initialize() -> void:
 func _play(main) -> void:
 	for i in 5:
 		await process_frame
+	main.begin()
 	var sim = main.sim
 	main.paused = true
 	sim.next_raid = INF
