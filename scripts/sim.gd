@@ -875,7 +875,7 @@ func _use(u, s: Dictionary) -> void:
 	var t = u.target
 	# Attacks that do no harm themselves are cast when ready, with a simple cantrip in between.
 	# Buildings cannot be held, cursed or frightened, so they get the cantrip as well.
-	if s.shape != "weapon" and s.dice[0] == 0 and s.kill == 0 or (t.is_building and s.shape == "curse"):
+	if s.shape != "weapon" and s.damage == 0 and s.kill == 0 or (t.is_building and s.shape == "curse"):
 		if t.is_building or u.spell_ready > time:
 			_strike(u, t, {"hit": u.stats.spell_hit, "dice": [Data.growth(u.level), 8], "mod": 0}, "shot", 0, s.col)
 			return
@@ -894,7 +894,7 @@ func _use(u, s: Dictionary) -> void:
 						_hurt(u, t, t.hp, 0.15, s.col)
 						continue
 					effects.append({"type": "flash", "col": s.col, "from": t.pos, "to": t.pos, "r": maxf(s.r, 0.6), "t": 0.0, "dur": 0.4})
-					var extra := Skills.average(s.dice)
+					var extra: int = s.damage
 					for o in _around(u, t.pos, s.r) if s.r > 0.0 else [t]:
 						if extra > 0:
 							_hurt(u, o, extra if o == t else ceili(extra / 2.0), 0.15, s.col)
@@ -912,23 +912,23 @@ func _use(u, s: Dictionary) -> void:
 				var hit := true
 				if s.sure:
 					effects.append({"type": "shot", "col": s.col, "kind": u.kind, "from": u.pos, "to": t.pos, "facing": u.facing, "t": -0.07 * i, "dur": 0.3})
-					_hurt(u, t, Skills.average(s.dice) + s.plus, 0.07 * i, s.col)
+					_hurt(u, t, s.damage, 0.07 * i, s.col)
 				else:
-					hit = _strike(u, t, {"hit": u.stats.spell_hit, "dice": s.dice, "mod": s.plus}, style, i, s.col)
+					hit = _strike(u, t, {"hit": u.stats.spell_hit, "dice": [0, 0], "mod": s.damage}, style, i, s.col)
 				if hit:
 					_afflict(u, t, s.does, s.secs)
 					if s.drain:
 						u.hp = mini(u.max_hp, u.hp + ceili((before - maxi(t.hp, 0)) / 2.0))
 		"curse":
 			var picked: Array = [t]
-			if s.dice[0] == 0 or s.count > 1:
+			if s.damage == 0 or s.count > 1:
 				# Prefer foes who are not already held, and spread out.
 				picked = _foes(u, u.pos, u.stats.range + 0.5).filter(func(o): return not _afflicted(o, s.does))
 				picked.sort_custom(func(a, b): return a.pos.distance_squared_to(t.pos) < b.pos.distance_squared_to(t.pos))
 				picked = picked.slice(0, s.count)
 			for o in picked:
 				effects.append({"type": "beam", "col": s.col, "kind": u.kind, "from": u.pos, "to": o.pos, "facing": u.facing, "t": 0.0, "dur": 0.4})
-				_afflict_or_hurt(u, o, s, Skills.average(s.dice) + s.plus)
+				_afflict_or_hurt(u, o, s, s.damage)
 		"chain":
 			var hit: Array = [t]
 			while hit.size() < s.count:
@@ -939,7 +939,7 @@ func _use(u, s: Dictionary) -> void:
 			for i in hit.size():
 				var from: Vector2 = u.pos if i == 0 else hit[i - 1].pos
 				effects.append({"type": "beam", "col": s.col, "kind": u.kind if i == 0 else "", "from": from, "to": hit[i].pos, "facing": u.facing, "t": -0.06 * i, "dur": 0.4})
-				_afflict_or_hurt(u, hit[i], s, Skills.average(s.dice) + s.plus)
+				_afflict_or_hurt(u, hit[i], s, s.damage)
 		"zone", "spirit":
 			zones.append({"by": u, "team": u.team, "pos": t.pos, "skill": s, "dc": 8 + u.stats.spell_hit, "from": time, "until": time + s.lasts, "next": time, "facing": u.facing})
 		_:
@@ -947,7 +947,7 @@ func _use(u, s: Dictionary) -> void:
 			var long: float = (s.range if u.stats.has("powers") or s.martial else u.stats.range) + 0.6
 			effects.append({"type": s.look if s.look != "" else s.shape, "falls": s.falls, "col": s.col, "kind": u.kind, "from": u.pos, "to": at if s.shape in ["blast", "burst"] else u.pos + u.facing * long,
 				"facing": u.facing, "r": s.r, "t": 0.0, "dur": 0.7})
-			var amount: int = Skills.average(s.dice) + s.plus
+			var amount: int = s.damage
 			var struck: Array = []
 			if s.shape in ["blast", "burst"]:
 				struck = _around(u, at, s.r)
@@ -1060,7 +1060,7 @@ func _tick_zones() -> void:
 					o = c
 			z.pos = o.pos
 			caught = [o]
-		var amount: int = Skills.average(s.dice) + s.plus
+		var amount: int = s.damage
 		for o in caught:
 			_afflict_or_hurt(z.by, o, s, amount, z.dc)
 	zones = zones.filter(func(z): return z.until > time)

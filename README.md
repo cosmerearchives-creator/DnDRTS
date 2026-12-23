@@ -22,11 +22,11 @@ Barbarians, Fighters, Monks and Rogues learn a new technique each time their sch
 
 | Level | Barbarian | Fighter | Monk | Rogue |
 | --- | --- | --- | --- | --- |
-| 3 | Reckless Blow | Trip Attack | Flurry of Blows | Crippling Strike |
-| 6 | Cleave | Sweeping Attack | Whirling Kick | Poisoned Edge |
-| 10 | Ground Slam | Action Surge | Flying Kick | Fan of Knives |
-| 15 | Leaping Slam | Whirlwind | Hundred Fists | Shadow Strike |
-| 20 | World Breaker | Champion's Onslaught | Quivering Palm | Assassinate |
+| 3 | Wild Swing | Leg Sweep | Rapid Fists | Crippling Strike |
+| 6 | Hew | Wide Arc | Whirling Kick | Venomed Edge |
+| 10 | Ground Slam | Battle Rush | Flying Kick | Spray of Knives |
+| 15 | Leaping Slam | Steel Tempest | Hundred Fists | Shadow Strike |
+| 20 | World Breaker | Champion's Onslaught | Heartstopper | Killing Stroke |
 
 They are rows of `MARTIAL` in `scripts/skills.gd`. An imported unit of these classes learns them too. If the creator ever exports one of their ids as an attack, that one is used instead.
 

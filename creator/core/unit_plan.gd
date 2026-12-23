@@ -1,15 +1,13 @@
 extends RefCounted
 
 # Index class-specific primary attacks by the first level of each spell tier.
+const Skills = preload("res://scripts/skills.gd")
 var tiers := {}
 var attacks := {}
 
-func _init(pack,items):
-	var catalog = pack.unit_attacks
-	for id in catalog.spells:
-		attacks[id] = items[id]
-	for entry in catalog.unit_only:
-		attacks[entry.id] = entry
+func _init(pack):
+	for entry in pack.unit_attacks:
+		attacks[entry.id] = entry.merged({"name":Skills.title(entry.id)})
 	for job in pack.entries:
 		if job.kind != "class":
 			continue

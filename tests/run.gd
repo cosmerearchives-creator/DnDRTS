@@ -44,6 +44,8 @@ func arena():
 
 
 func test_dnd_numbers() -> void:
+	for id in Skills.ROWS.keys() + Skills.MARTIAL.keys():
+		check(Skills.TEXT.has(id), "described: " + id)
 	check(Skills.average([8, 6]) == 28 and Skills.average([1, 8]) == 5 and Skills.average([0, 0]) == 0, "dice count as their average")
 	var field = Sim.new(5)
 	var caster = field.add_unit("fighter", 5, 0, Vector2(30, 30))
@@ -162,8 +164,8 @@ func test_builds() -> void:
 	var top := Builds.stats(b, 20)
 	check(top.hp == 142 and top.ac == 10 and top.spell_hit == 8, "level 20 matches the creator (hp %d, ac %d, spell %d)" % [top.hp, top.ac, top.spell_hit])
 	check(Builds.stats(b, 1).hp == 9, "level 1 health is a d6 plus 3 (%d)" % Builds.stats(b, 1).hp)
-	check(Builds.stats(b, 1).skill.name == "Magic Missile" and Builds.stats(b, 1).skill.count == 3, "three missiles at level 1")
-	check(Builds.stats(b, 16).skill.count == 10 and top.skill.name == "Meteor Swarm", "ten at level 16, then Meteor Swarm")
+	check(Builds.stats(b, 1).skill.name == "Seeking Motes" and Builds.stats(b, 1).skill.count == 3, "three missiles at level 1")
+	check(Builds.stats(b, 16).skill.count == 10 and top.skill.name == "Falling Stars", "ten at level 16, then Falling Stars")
 	var folder := "user://test_builds"
 	check(Builds.add("res://builds/hero_d023f40a2006284dd751.zip", folder).error == "", "import saves it")
 	check(Builds.load_all(folder).has(b.id), "and it is there next time")
@@ -198,7 +200,7 @@ func test_buying_builds() -> void:
 	check(school.cap() == 20, "the top school teaches to level 20")
 	s.order_train([s.units[0]], school)
 	run(s, 280.0, func(): return s.units[0].level == 20)
-	check(s.units[0].level == 20 and s.units[0].max_hp == 142 and s.units[0].stats.skill.name == "Meteor Swarm", "level 20 swaps in Meteor Swarm")
+	check(s.units[0].level == 20 and s.units[0].max_hp == 142 and s.units[0].stats.skill.name == "Falling Stars", "level 20 swaps in Falling Stars")
 	var short = s.add_unit("commoner", 0, 0, Vector2(12, 12))
 	short.build = a_build("wizard", "spell_fireball", 5, 6)
 	s.order_train([short], school)
@@ -465,7 +467,7 @@ func test_techniques() -> void:
 			check(not Skills.describe(u.stats.technique).contains("%"), "described: " + Skills.describe(u.stats.technique))
 		check(names.size() == 5, kind + " learns five")
 	check(Skills.technique("fighter", 2).is_empty() and Skills.technique("wizard", 20).is_empty(), "none too early, none for casters")
-	check(Skills.martial("rts_whirlwind", 19).dice[0] == Skills.martial("rts_whirlwind", 15).dice[0] + 2, "techniques grow with level")
+	check(Skills.martial("rts_whirlwind", 19).damage > Skills.martial("rts_whirlwind", 15).damage, "techniques grow with level")
 	# Leaping ends beside the target, on open ground.
 	var s = arena()
 	var monk = s.add_unit("monk", 10, 0, Vector2(20, 20))
@@ -479,6 +481,6 @@ func test_techniques() -> void:
 	check(monk.pos.distance_to(ogre.pos) < 2.0 and s.is_free(Vector2i(monk.pos.floor())), "a flying kick clears a rock (%s)" % monk.pos)
 	# Builds from the creator learn them too, unless an attack was chosen for them.
 	var b := a_build("fighter", "", 1)
-	check(b.plan.is_empty() and Builds.stats(b, 15).technique.name == "Whirlwind", "an imported fighter learns Whirlwind")
-	check(Builds.stats(a_build("fighter", "rts_cleave", 1), 20).technique.name == "Cleave", "or what the creator picked")
+	check(b.plan.is_empty() and Builds.stats(b, 15).technique.name == "Steel Tempest", "an imported fighter learns Steel Tempest")
+	check(Builds.stats(a_build("fighter", "rts_cleave", 1), 20).technique.name == "Hew", "or what the creator picked")
 	check(Builds.stats(a_build("paladin", "rts_sunlit_strike", 1), 20).technique.is_empty(), "a paladin keeps its own")

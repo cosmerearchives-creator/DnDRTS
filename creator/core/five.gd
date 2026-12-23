@@ -12,7 +12,7 @@ func _init(data: Dictionary):
 	pack = data
 	for entry in pack.entries:
 		items[entry.id] = entry
-	unit = preload("res://creator/core/unit_plan.gd").new(pack,items)
+	unit = preload("res://creator/core/unit_plan.gd").new(pack)
 	c.attacks = {}
 
 func casting(state):
@@ -407,8 +407,6 @@ func compatible(record: Dictionary) -> bool:
 			if state[key].count(value) != 1:
 				return false
 			if key == "skills" and not pack.skills.has(value):
-				return false
-			if key in ["prepared","cantrips"] and (not items.has(value) or items[value].kind != "spell" or (items[value].tier == 0) != (key == "cantrips")):
 				return false
 	var scores = state.scores.duplicate()
 	for score in scores:

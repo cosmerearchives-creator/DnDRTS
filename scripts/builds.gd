@@ -155,6 +155,6 @@ static func stats(b: Dictionary, level: int) -> Dictionary:
 		out.skill = s
 		if s.range > 0.0:
 			out.range = s.range
-		if s.dice[0] > 0 or s.kill > 0:
+		if s.damage > 0 or s.kill > 0:
 			out.every = s.every
 	return out

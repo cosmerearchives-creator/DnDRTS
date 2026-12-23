@@ -1,5 +1,6 @@
 extends VBoxContainer
 
+const Skills = preload("res://scripts/skills.gd")
 var ui
 var plan
 var steps
@@ -57,8 +58,7 @@ func turn(direction):
 	var step = steps[index]
 	heading.text = "Level %d   ·   Tier %d" % [step.level,step.tier]
 	for attack in step.pool:
-		var extra = " *" if attack.id.begins_with("rts_") else ""
-		button(grid,attack.name+extra,pick.bind(attack.id))
+		button(grid,attack.name,pick.bind(attack.id))
 	update_view()
 
 func pick(id):
@@ -75,10 +75,9 @@ func update_view():
 	var all_steps = plan.tiers[ui.c["class"]]
 	var end = all_steps[index+1].level-1 if index+1<all_steps.size() else 20
 	var count = plan.schedule(ui.c).size()
-	hint.text = "Levels %d–%d   ·   %d of %d chosen" % [step.level,end,count,steps.size()]
+	hint.text = Skills.about(chosen,ui.c["class"],ui.c.level) if chosen else "Tap a spell to choose it and read about it."
+	hint.text += "\n\nLevels %d–%d   ·   %d of %d chosen" % [step.level,end,count,steps.size()]
 	if count<steps.size() and chosen:
 		hint.text += "   ·   Use ‹ › for missing tiers"
 	elif index+1<all_steps.size() and end>=ui.c.level:
 		hint.text += "   ·   Next at level %d" % (end+1)
-	if step.pool.any(func(a):return a.id.begins_with("rts_")):
-		hint.text += "\n* RTS exclusive"

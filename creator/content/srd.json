@@ -1,235 +1,798 @@
 {
   "schema": 1,
-  "unit_attacks": {
-    "spells": [
-      "spell_magic_missile",
-      "spell_sleep",
-      "spell_burning_hands",
-      "spell_thunderwave",
-      "spell_command",
-      "spell_guiding_bolt",
-      "spell_inflict_wounds",
-      "spell_entangle",
-      "spell_hunters_mark",
-      "spell_hellish_rebuke",
-      "spell_hold_person",
-      "spell_bane",
-      "spell_acid_arrow",
-      "spell_branding_smite",
-      "spell_flame_blade",
-      "spell_flaming_sphere",
-      "spell_heat_metal",
-      "spell_moonbeam",
-      "spell_ray_of_enfeeblement",
-      "spell_scorching_ray",
-      "spell_shatter",
-      "spell_spike_growth",
-      "spell_spiritual_weapon",
-      "spell_web",
-      "spell_bestow_curse",
-      "spell_call_lightning",
-      "spell_conjure_animals",
-      "spell_fear",
-      "spell_fireball",
-      "spell_lightning_bolt",
-      "spell_spirit_guardians",
-      "spell_vampiric_touch",
-      "spell_wind_wall",
-      "spell_banishment",
-      "spell_black_tentacles",
-      "spell_blight",
-      "spell_confusion",
-      "spell_conjure_woodland_beings",
-      "spell_guardian_of_faith",
-      "spell_ice_storm",
-      "spell_phantasmal_killer",
-      "spell_wall_of_fire",
-      "spell_animate_objects",
-      "spell_arcane_hand",
-      "spell_cloudkill",
-      "spell_cone_of_cold",
-      "spell_contagion",
-      "spell_dominate_person",
-      "spell_flame_strike",
-      "spell_geas",
-      "spell_hold_monster",
-      "spell_insect_plague",
-      "spell_blade_barrier",
-      "spell_chain_lightning",
-      "spell_circle_of_death",
-      "spell_disintegrate",
-      "spell_eyebite",
-      "spell_harm",
-      "spell_irresistible_dance",
-      "spell_sunbeam",
-      "spell_wall_of_thorns",
-      "spell_arcane_sword",
-      "spell_delayed_blast_fireball",
-      "spell_divine_word",
-      "spell_finger_of_death",
-      "spell_fire_storm",
-      "spell_forcecage",
-      "spell_prismatic_spray",
-      "spell_dominate_monster",
-      "spell_earthquake",
-      "spell_feeblemind",
-      "spell_incendiary_cloud",
-      "spell_power_word_stun",
-      "spell_sunburst",
-      "spell_meteor_swarm",
-      "spell_power_word_kill",
-      "spell_prismatic_wall",
-      "spell_storm_of_vengeance",
-      "spell_true_polymorph",
-      "spell_weird"
-    ],
-    "unit_only": [
-      {
-        "id": "rts_discordant_chorus",
-        "name": "Discordant Chorus",
-        "classes": [
-          "bard"
-        ],
-        "tier": 4
-      },
-      {
-        "id": "rts_sunlit_verdict",
-        "name": "Sunlit Verdict",
-        "classes": [
-          "cleric"
-        ],
-        "tier": 8
-      },
-      {
-        "id": "rts_heavenfall",
-        "name": "Heavenfall",
-        "classes": [
-          "cleric"
-        ],
-        "tier": 9
-      },
-      {
-        "id": "rts_radiant_tempest",
-        "name": "Radiant Tempest",
-        "classes": [
-          "cleric"
-        ],
-        "tier": 9
-      },
-      {
-        "id": "rts_thorn_cyclone",
-        "name": "Thorn Cyclone",
-        "classes": [
-          "druid"
-        ],
-        "tier": 7
-      },
-      {
-        "id": "rts_wrath_of_the_grove",
-        "name": "Wrath of the Grove",
-        "classes": [
-          "druid"
-        ],
-        "tier": 9
-      },
-      {
-        "id": "rts_sunlit_strike",
-        "name": "Sunlit Strike",
-        "classes": [
-          "paladin"
-        ],
-        "tier": 1
-      },
-      {
-        "id": "rts_oathbound_blow",
-        "name": "Oathbound Blow",
-        "classes": [
-          "paladin"
-        ],
-        "tier": 2
-      },
-      {
-        "id": "rts_judgment_strike",
-        "name": "Judgment Strike",
-        "classes": [
-          "paladin"
-        ],
-        "tier": 3
-      },
-      {
-        "id": "rts_blazing_lance",
-        "name": "Blazing Lance",
-        "classes": [
-          "paladin"
-        ],
-        "tier": 3
-      },
-      {
-        "id": "rts_beacon_strike",
-        "name": "Beacon Strike",
-        "classes": [
-          "paladin"
-        ],
-        "tier": 4
-      },
-      {
-        "id": "rts_dawn_hammer",
-        "name": "Dawn Hammer",
-        "classes": [
-          "paladin"
-        ],
-        "tier": 5
-      },
-      {
-        "id": "rts_briar_shot",
-        "name": "Briar Shot",
-        "classes": [
-          "ranger"
-        ],
-        "tier": 1
-      },
-      {
-        "id": "rts_piercing_volley",
-        "name": "Piercing Volley",
-        "classes": [
-          "ranger"
-        ],
-        "tier": 2
-      },
-      {
-        "id": "rts_storm_arrow",
-        "name": "Storm Arrow",
-        "classes": [
-          "ranger"
-        ],
-        "tier": 4
-      },
-      {
-        "id": "rts_skyfall_volley",
-        "name": "Skyfall Volley",
-        "classes": [
-          "ranger"
-        ],
-        "tier": 5
-      },
-      {
-        "id": "rts_thorn_barrage",
-        "name": "Thorn Barrage",
-        "classes": [
-          "ranger"
-        ],
-        "tier": 5
-      },
-      {
-        "id": "rts_void_lance",
-        "name": "Void Lance",
-        "classes": [
-          "warlock"
-        ],
-        "tier": 5
-      }
-    ]
-  },
+  "unit_attacks": [
+    {
+      "id": "spell_magic_missile",
+      "tier": 1,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_sleep",
+      "tier": 1,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_burning_hands",
+      "tier": 1,
+      "classes": [
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_thunderwave",
+      "tier": 1,
+      "classes": [
+        "bard",
+        "druid",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_command",
+      "tier": 1,
+      "classes": [
+        "cleric",
+        "paladin",
+        "warlock"
+      ]
+    },
+    {
+      "id": "spell_guiding_bolt",
+      "tier": 1,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_inflict_wounds",
+      "tier": 1,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_entangle",
+      "tier": 1,
+      "classes": [
+        "druid"
+      ]
+    },
+    {
+      "id": "spell_hunters_mark",
+      "tier": 1,
+      "classes": [
+        "ranger"
+      ]
+    },
+    {
+      "id": "spell_hellish_rebuke",
+      "tier": 1,
+      "classes": [
+        "warlock"
+      ]
+    },
+    {
+      "id": "spell_hold_person",
+      "tier": 2,
+      "classes": [
+        "bard",
+        "cleric",
+        "druid",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_bane",
+      "tier": 1,
+      "classes": [
+        "bard",
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_acid_arrow",
+      "tier": 2,
+      "classes": [
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_branding_smite",
+      "tier": 2,
+      "classes": [
+        "paladin"
+      ]
+    },
+    {
+      "id": "spell_flame_blade",
+      "tier": 2,
+      "classes": [
+        "druid"
+      ]
+    },
+    {
+      "id": "spell_flaming_sphere",
+      "tier": 2,
+      "classes": [
+        "druid",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_heat_metal",
+      "tier": 2,
+      "classes": [
+        "bard",
+        "druid"
+      ]
+    },
+    {
+      "id": "spell_moonbeam",
+      "tier": 2,
+      "classes": [
+        "druid"
+      ]
+    },
+    {
+      "id": "spell_ray_of_enfeeblement",
+      "tier": 2,
+      "classes": [
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_scorching_ray",
+      "tier": 2,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_shatter",
+      "tier": 2,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_spike_growth",
+      "tier": 2,
+      "classes": [
+        "druid",
+        "ranger"
+      ]
+    },
+    {
+      "id": "spell_spiritual_weapon",
+      "tier": 2,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_web",
+      "tier": 2,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_bestow_curse",
+      "tier": 3,
+      "classes": [
+        "bard",
+        "cleric",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_call_lightning",
+      "tier": 3,
+      "classes": [
+        "druid"
+      ]
+    },
+    {
+      "id": "spell_conjure_animals",
+      "tier": 3,
+      "classes": [
+        "druid",
+        "ranger"
+      ]
+    },
+    {
+      "id": "spell_fear",
+      "tier": 3,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_fireball",
+      "tier": 3,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_lightning_bolt",
+      "tier": 3,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_spirit_guardians",
+      "tier": 3,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_vampiric_touch",
+      "tier": 3,
+      "classes": [
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_wind_wall",
+      "tier": 3,
+      "classes": [
+        "druid",
+        "ranger"
+      ]
+    },
+    {
+      "id": "spell_banishment",
+      "tier": 4,
+      "classes": [
+        "cleric",
+        "paladin",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_black_tentacles",
+      "tier": 4,
+      "classes": [
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_blight",
+      "tier": 4,
+      "classes": [
+        "druid",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_confusion",
+      "tier": 4,
+      "classes": [
+        "bard",
+        "druid",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_conjure_woodland_beings",
+      "tier": 4,
+      "classes": [
+        "druid",
+        "ranger"
+      ]
+    },
+    {
+      "id": "spell_guardian_of_faith",
+      "tier": 4,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_ice_storm",
+      "tier": 4,
+      "classes": [
+        "druid",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_phantasmal_killer",
+      "tier": 4,
+      "classes": [
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_wall_of_fire",
+      "tier": 4,
+      "classes": [
+        "druid",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_animate_objects",
+      "tier": 5,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_arcane_hand",
+      "tier": 5,
+      "classes": [
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_cloudkill",
+      "tier": 5,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_cone_of_cold",
+      "tier": 5,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_contagion",
+      "tier": 5,
+      "classes": [
+        "cleric",
+        "druid"
+      ]
+    },
+    {
+      "id": "spell_dominate_person",
+      "tier": 5,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_flame_strike",
+      "tier": 5,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_geas",
+      "tier": 5,
+      "classes": [
+        "bard",
+        "cleric",
+        "druid",
+        "paladin",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_hold_monster",
+      "tier": 5,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_insect_plague",
+      "tier": 5,
+      "classes": [
+        "cleric",
+        "druid",
+        "sorcerer"
+      ]
+    },
+    {
+      "id": "spell_blade_barrier",
+      "tier": 6,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_chain_lightning",
+      "tier": 6,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_circle_of_death",
+      "tier": 6,
+      "classes": [
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_disintegrate",
+      "tier": 6,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_eyebite",
+      "tier": 6,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_harm",
+      "tier": 6,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_irresistible_dance",
+      "tier": 6,
+      "classes": [
+        "bard",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_sunbeam",
+      "tier": 6,
+      "classes": [
+        "druid",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_wall_of_thorns",
+      "tier": 6,
+      "classes": [
+        "druid"
+      ]
+    },
+    {
+      "id": "spell_arcane_sword",
+      "tier": 7,
+      "classes": [
+        "bard",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_delayed_blast_fireball",
+      "tier": 7,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_divine_word",
+      "tier": 7,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "spell_finger_of_death",
+      "tier": 7,
+      "classes": [
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_fire_storm",
+      "tier": 7,
+      "classes": [
+        "cleric",
+        "druid",
+        "sorcerer"
+      ]
+    },
+    {
+      "id": "spell_forcecage",
+      "tier": 7,
+      "classes": [
+        "bard",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_prismatic_spray",
+      "tier": 7,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_dominate_monster",
+      "tier": 8,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_earthquake",
+      "tier": 8,
+      "classes": [
+        "cleric",
+        "druid",
+        "sorcerer"
+      ]
+    },
+    {
+      "id": "spell_feeblemind",
+      "tier": 8,
+      "classes": [
+        "bard",
+        "druid",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_incendiary_cloud",
+      "tier": 8,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_power_word_stun",
+      "tier": 8,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_sunburst",
+      "tier": 8,
+      "classes": [
+        "druid",
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_meteor_swarm",
+      "tier": 9,
+      "classes": [
+        "sorcerer",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_power_word_kill",
+      "tier": 9,
+      "classes": [
+        "bard",
+        "sorcerer",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_prismatic_wall",
+      "tier": 9,
+      "classes": [
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_storm_of_vengeance",
+      "tier": 9,
+      "classes": [
+        "druid"
+      ]
+    },
+    {
+      "id": "spell_true_polymorph",
+      "tier": 9,
+      "classes": [
+        "bard",
+        "warlock",
+        "wizard"
+      ]
+    },
+    {
+      "id": "spell_weird",
+      "tier": 9,
+      "classes": [
+        "wizard"
+      ]
+    },
+    {
+      "id": "rts_discordant_chorus",
+      "tier": 4,
+      "classes": [
+        "bard"
+      ]
+    },
+    {
+      "id": "rts_sunlit_verdict",
+      "tier": 8,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "rts_heavenfall",
+      "tier": 9,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "rts_radiant_tempest",
+      "tier": 9,
+      "classes": [
+        "cleric"
+      ]
+    },
+    {
+      "id": "rts_thorn_cyclone",
+      "tier": 7,
+      "classes": [
+        "druid"
+      ]
+    },
+    {
+      "id": "rts_wrath_of_the_grove",
+      "tier": 9,
+      "classes": [
+        "druid"
+      ]
+    },
+    {
+      "id": "rts_sunlit_strike",
+      "tier": 1,
+      "classes": [
+        "paladin"
+      ]
+    },
+    {
+      "id": "rts_oathbound_blow",
+      "tier": 2,
+      "classes": [
+        "paladin"
+      ]
+    },
+    {
+      "id": "rts_judgment_strike",
+      "tier": 3,
+      "classes": [
+        "paladin"
+      ]
+    },
+    {
+      "id": "rts_blazing_lance",
+      "tier": 3,
+      "classes": [
+        "paladin"
+      ]
+    },
+    {
+      "id": "rts_beacon_strike",
+      "tier": 4,
+      "classes": [
+        "paladin"
+      ]
+    },
+    {
+      "id": "rts_dawn_hammer",
+      "tier": 5,
+      "classes": [
+        "paladin"
+      ]
+    },
+    {
+      "id": "rts_briar_shot",
+      "tier": 1,
+      "classes": [
+        "ranger"
+      ]
+    },
+    {
+      "id": "rts_piercing_volley",
+      "tier": 2,
+      "classes": [
+        "ranger"
+      ]
+    },
+    {
+      "id": "rts_storm_arrow",
+      "tier": 4,
+      "classes": [
+        "ranger"
+      ]
+    },
+    {
+      "id": "rts_skyfall_volley",
+      "tier": 5,
+      "classes": [
+        "ranger"
+      ]
+    },
+    {
+      "id": "rts_thorn_barrage",
+      "tier": 5,
+      "classes": [
+        "ranger"
+      ]
+    },
+    {
+      "id": "rts_void_lance",
+      "tier": 5,
+      "classes": [
+        "warlock"
+      ]
+    }
+  ],
   "id": "srd.2014",
   "name": "D&D 5e (2014)",
   "version": 2,
@@ -926,219 +1489,6 @@
       "icon": 4
     },
     {
-      "kind": "spell",
-      "id": "spell_fire_bolt",
-      "name": "Fire Bolt",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 5,
-      "summary": "Hurl a spark of fire at a distant target.",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_light",
-      "name": "Light",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "summary": "Make an object shine like a torch.",
-      "classes": [
-        "bard",
-        "cleric",
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mage_hand",
-      "name": "Mage Hand",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 19,
-      "summary": "Move small objects with a floating spectral hand.",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_ray_of_frost",
-      "name": "Ray of Frost",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 7,
-      "summary": "A chilling beam slows its target.",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_minor_illusion",
-      "name": "Minor Illusion",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 17,
-      "summary": "Create a brief sound or an image of an object.",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_magic_missile",
-      "name": "Magic Missile",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 8,
-      "summary": "Send darts of force unerringly toward visible targets.",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_shield",
-      "name": "Shield",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 15,
-      "summary": "Raise a brief magical barrier in reaction to danger.",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_sleep",
-      "name": "Sleep",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 9,
-      "summary": "Lull nearby creatures into magical sleep.",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_detect_magic",
-      "name": "Detect Magic",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 17,
-      "summary": "Sense nearby magic and examine its aura.",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "paladin",
-        "ranger",
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mage_armor",
-      "name": "Mage Armor",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 16,
-      "summary": "Surround an unarmored creature with protective magic.",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_burning_hands",
-      "name": "Burning Hands",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 5,
-      "summary": "Fan flames from your fingertips in a short cone.",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_identify",
-      "name": "Identify",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 14,
-      "summary": "Learn the properties of a magic item or spell effect.",
-      "classes": [
-        "bard",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_thunderwave",
-      "name": "Thunderwave",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 18,
-      "summary": "Release a burst of thunder that can push creatures away.",
-      "classes": [
-        "bard",
-        "druid",
-        "sorcerer",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_misty_step",
-      "name": "Misty Step",
-      "detail": "2nd level",
-      "tier": 2,
-      "icon": 12,
-      "summary": "Teleport a short distance to a visible, open space.",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ]
-    },
-    {
-      "kind": "spell",
-      "id": "spell_invisibility",
-      "name": "Invisibility",
-      "detail": "2nd level",
-      "tier": 2,
-      "icon": 11,
-      "summary": "Conceal a touched creature from sight.",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ]
-    },
-    {
       "kind": "race",
       "id": "high",
       "name": "High elf",
@@ -1432,10 +1782,10 @@
         {
           "icon": "star",
           "name": "Infernal",
-          "text": "Know Thaumaturgy. At level 3 gain Hellish Rebuke once per long rest."
+          "text": "Born with a spark of dark fire in the blood."
         }
       ],
-      "detail": "See in darkness out to 60 feet. Take half damage from fire. Know Thaumaturgy. At level 3 gain Hellish Rebuke once per long rest.",
+      "detail": "See in darkness out to 60 feet. Take half damage from fire. Born with a spark of dark fire in the blood.",
       "resistance": "Fire",
       "tint": "543124",
       "portrait": 8
@@ -4322,4083 +4672,6 @@
       "armor": 11,
       "detail": "Leather armor · finesse",
       "icon": 0
-    },
-    {
-      "id": "spell_mending",
-      "kind": "spell",
-      "name": "Mending",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "summary": "Repair a small break or tear in an object."
-    },
-    {
-      "id": "spell_eldritch_blast",
-      "kind": "spell",
-      "name": "Eldritch Blast",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "warlock"
-      ],
-      "summary": "Strike a distant target with a beam of force."
-    },
-    {
-      "id": "spell_chill_touch",
-      "kind": "spell",
-      "name": "Chill Touch",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "summary": "A spectral hand deals necrotic damage and prevents healing briefly."
-    },
-    {
-      "id": "spell_guidance",
-      "kind": "spell",
-      "name": "Guidance",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "cleric",
-        "druid"
-      ],
-      "summary": "Add a d4 to a companion’s ability check."
-    },
-    {
-      "id": "spell_resistance",
-      "kind": "spell",
-      "name": "Resistance",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "cleric",
-        "druid"
-      ],
-      "summary": "Grant a d4 bonus to a saving throw."
-    },
-    {
-      "id": "spell_sacred_flame",
-      "kind": "spell",
-      "name": "Sacred Flame",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "cleric"
-      ],
-      "summary": "Call down radiant fire that tests a creature’s Dexterity."
-    },
-    {
-      "id": "spell_thaumaturgy",
-      "kind": "spell",
-      "name": "Thaumaturgy",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "cleric"
-      ],
-      "summary": "Create a brief supernatural sign, sound or tremor."
-    },
-    {
-      "id": "spell_druidcraft",
-      "kind": "spell",
-      "name": "Druidcraft",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "druid"
-      ],
-      "summary": "Predict the weather or create a minor natural effect."
-    },
-    {
-      "id": "spell_produce_flame",
-      "kind": "spell",
-      "name": "Produce Flame",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "druid"
-      ],
-      "summary": "Hold a small flame for light or throw it at a foe."
-    },
-    {
-      "id": "spell_shillelagh",
-      "kind": "spell",
-      "name": "Shillelagh",
-      "detail": "Cantrip",
-      "tier": 0,
-      "icon": 6,
-      "classes": [
-        "druid"
-      ],
-      "summary": "Empower a wooden club or staff with your casting ability."
-    },
-    {
-      "id": "spell_cure_wounds",
-      "kind": "spell",
-      "name": "Cure Wounds",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "paladin",
-        "ranger"
-      ],
-      "summary": "Restore hit points to a creature you touch."
-    },
-    {
-      "id": "spell_healing_word",
-      "kind": "spell",
-      "name": "Healing Word",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "bard",
-        "cleric",
-        "druid"
-      ],
-      "summary": "Heal an ally within earshot as a bonus action."
-    },
-    {
-      "id": "spell_faerie_fire",
-      "kind": "spell",
-      "name": "Faerie Fire",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "bard",
-        "druid"
-      ],
-      "summary": "Outline creatures in light to make them easier to hit."
-    },
-    {
-      "id": "spell_disguise_self",
-      "kind": "spell",
-      "name": "Disguise Self",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "summary": "Create an illusion that changes your apparent features and clothing."
-    },
-    {
-      "id": "spell_charm_person",
-      "kind": "spell",
-      "name": "Charm Person",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "bard",
-        "druid",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "summary": "Make a humanoid regard you as a friendly acquaintance."
-    },
-    {
-      "id": "spell_heroism",
-      "kind": "spell",
-      "name": "Heroism",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "bard",
-        "paladin"
-      ],
-      "summary": "Suppress fear and grant temporary hit points each turn."
-    },
-    {
-      "id": "spell_command",
-      "kind": "spell",
-      "name": "Command",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric",
-        "paladin",
-        "warlock"
-      ],
-      "summary": "Compel a creature to follow a one-word instruction."
-    },
-    {
-      "id": "spell_shield_of_faith",
-      "kind": "spell",
-      "name": "Shield of Faith",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric",
-        "paladin"
-      ],
-      "summary": "Surround an ally with a ward that adds 2 AC."
-    },
-    {
-      "id": "spell_detect_poison_and_disease",
-      "kind": "spell",
-      "name": "Detect Poison and Disease",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric",
-        "druid",
-        "paladin",
-        "ranger"
-      ],
-      "summary": "Sense nearby poisons, venomous creatures and diseases."
-    },
-    {
-      "id": "spell_detect_evil_and_good",
-      "kind": "spell",
-      "name": "Detect Evil and Good",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric",
-        "paladin"
-      ],
-      "summary": "Sense nearby supernatural creatures and consecrated ground."
-    },
-    {
-      "id": "spell_protection_from_evil_and_good",
-      "kind": "spell",
-      "name": "Protection from Evil and Good",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric",
-        "paladin",
-        "warlock",
-        "wizard"
-      ],
-      "summary": "Ward a creature against attacks and control by otherworldly beings."
-    },
-    {
-      "id": "spell_guiding_bolt",
-      "kind": "spell",
-      "name": "Guiding Bolt",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric"
-      ],
-      "summary": "A bolt of radiant light helps the next attack find its mark."
-    },
-    {
-      "id": "spell_inflict_wounds",
-      "kind": "spell",
-      "name": "Inflict Wounds",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric"
-      ],
-      "summary": "Channel necrotic energy through a melee spell attack."
-    },
-    {
-      "id": "spell_sanctuary",
-      "kind": "spell",
-      "name": "Sanctuary",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric"
-      ],
-      "summary": "Make attackers pass a Wisdom save to target a warded creature."
-    },
-    {
-      "id": "spell_bless",
-      "kind": "spell",
-      "name": "Bless",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "cleric",
-        "paladin"
-      ],
-      "summary": "Give up to three allies a d4 on attacks and saving throws."
-    },
-    {
-      "id": "spell_divine_favor",
-      "kind": "spell",
-      "name": "Divine Favor",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "paladin"
-      ],
-      "summary": "Imbue weapon attacks with extra radiant damage."
-    },
-    {
-      "id": "spell_fog_cloud",
-      "kind": "spell",
-      "name": "Fog Cloud",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "druid",
-        "ranger",
-        "sorcerer",
-        "wizard"
-      ],
-      "summary": "Obscure an area with a thick bank of mist."
-    },
-    {
-      "id": "spell_goodberry",
-      "kind": "spell",
-      "name": "Goodberry",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "summary": "Create ten nourishing berries that each restore one hit point."
-    },
-    {
-      "id": "spell_longstrider",
-      "kind": "spell",
-      "name": "Longstrider",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "bard",
-        "druid",
-        "ranger",
-        "wizard"
-      ],
-      "summary": "Increase a creature’s walking speed by 10 feet."
-    },
-    {
-      "id": "spell_jump",
-      "kind": "spell",
-      "name": "Jump",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "druid",
-        "ranger",
-        "sorcerer",
-        "wizard"
-      ],
-      "summary": "Triple the distance a creature can jump."
-    },
-    {
-      "id": "spell_entangle",
-      "kind": "spell",
-      "name": "Entangle",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "druid"
-      ],
-      "summary": "Raise grasping plants that can restrain creatures."
-    },
-    {
-      "id": "spell_hunters_mark",
-      "kind": "spell",
-      "name": "Hunter's Mark",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "ranger"
-      ],
-      "summary": "Mark a quarry for easier tracking and extra weapon damage."
-    },
-    {
-      "id": "spell_alarm",
-      "kind": "spell",
-      "name": "Alarm",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "ranger",
-        "wizard"
-      ],
-      "summary": "Set a magical alert around a door, window or small area."
-    },
-    {
-      "id": "spell_hellish_rebuke",
-      "kind": "spell",
-      "name": "Hellish Rebuke",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "warlock"
-      ],
-      "summary": "React to an injury with a burst of retaliatory fire."
-    },
-    {
-      "id": "spell_expeditious_retreat",
-      "kind": "spell",
-      "name": "Expeditious Retreat",
-      "detail": "1st level",
-      "tier": 1,
-      "icon": 7,
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "summary": "Dash as a bonus action while the spell lasts."
-    },
-    {
-      "id": "spell_hold_person",
-      "kind": "spell",
-      "name": "Hold Person",
-      "detail": "2nd level",
-      "tier": 2,
-      "icon": 8,
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "summary": "Paralyze a humanoid that fails a Wisdom save."
-    },
-    {
-      "id": "spell_enhance_ability",
-      "kind": "spell",
-      "name": "Enhance Ability",
-      "detail": "2nd level",
-      "tier": 2,
-      "icon": 8,
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "sorcerer"
-      ],
-      "summary": "Grant advantage on checks using a chosen ability."
-    },
-    {
-      "kind": "spell",
-      "id": "spell_acid_splash",
-      "name": "Acid Splash",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Conjuration · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_dancing_lights",
-      "name": "Dancing Lights",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Evocation · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_message",
-      "name": "Message",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Transmutation · 1 action · 120 feet · 1 round"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_poison_spray",
-      "name": "Poison Spray",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard",
-        "druid"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Conjuration · 1 action · 10 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_prestidigitation",
-      "name": "Prestidigitation",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Transmutation · 1 action · 10 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_shocking_grasp",
-      "name": "Shocking Grasp",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Evocation · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_spare_the_dying",
-      "name": "Spare the Dying",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Necromancy · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_true_strike",
-      "name": "True Strike",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Divination · 1 action · 30 feet · Up to 1 round"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_vicious_mockery",
-      "name": "Vicious Mockery",
-      "classes": [
-        "bard"
-      ],
-      "tier": 0,
-      "icon": 5,
-      "detail": "Cantrip",
-      "summary": "Enchantment · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_animal_friendship",
-      "name": "Animal Friendship",
-      "classes": [
-        "bard",
-        "druid",
-        "ranger"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Enchantment · 1 action · 30 feet · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_bane",
-      "name": "Bane",
-      "classes": [
-        "bard",
-        "cleric"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Enchantment · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_color_spray",
-      "name": "Color Spray",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Illusion · 1 action · Self · 1 round"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_comprehend_languages",
-      "name": "Comprehend Languages",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Divination · 1 action · Self · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_create_or_destroy_water",
-      "name": "Create or Destroy Water",
-      "classes": [
-        "cleric",
-        "druid"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Transmutation · 1 action · 30 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_false_life",
-      "name": "False Life",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Necromancy · 1 action · Self · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_feather_fall",
-      "name": "Feather Fall",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Transmutation · 1 reaction · 60 feet · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_find_familiar",
-      "name": "Find Familiar",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Conjuration · 1 hour · 10 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_floating_disk",
-      "name": "Floating Disk",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Conjuration · 1 action · 30 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_grease",
-      "name": "Grease",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Conjuration · 1 action · 60 feet · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_hideous_laughter",
-      "name": "Hideous Laughter",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Enchantment · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_illusory_script",
-      "name": "Illusory Script",
-      "classes": [
-        "bard",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Illusion · 1 minute · Touch · 10 days"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_purify_food_and_drink",
-      "name": "Purify Food and Drink",
-      "classes": [
-        "cleric",
-        "druid",
-        "paladin"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Transmutation · 1 action · 10 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_silent_image",
-      "name": "Silent Image",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Illusion · 1 action · 60 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_speak_with_animals",
-      "name": "Speak with Animals",
-      "classes": [
-        "bard",
-        "druid",
-        "ranger"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Divination · 1 action · Self · 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_unseen_servant",
-      "name": "Unseen Servant",
-      "classes": [
-        "bard",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 1,
-      "icon": 6,
-      "detail": "Level 1",
-      "summary": "Conjuration · 1 action · 60 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_acid_arrow",
-      "name": "Acid Arrow",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 action · 90 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_aid",
-      "name": "Aid",
-      "classes": [
-        "cleric",
-        "paladin"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Abjuration · 1 action · 30 feet · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_alter_self",
-      "name": "Alter Self",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · Self · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_animal_messenger",
-      "name": "Animal Messenger",
-      "classes": [
-        "bard",
-        "druid",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Enchantment · 1 action · 30 feet · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_arcane_lock",
-      "name": "Arcane Lock",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Abjuration · 1 action · Touch · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_arcanists_magic_aura",
-      "name": "Arcanist's Magic Aura",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Illusion · 1 action · Touch · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_augury",
-      "name": "Augury",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Divination · 1 minute · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_barkskin",
-      "name": "Barkskin",
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · Touch · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_blindness_deafness",
-      "name": "Blindness/Deafness",
-      "classes": [
-        "bard",
-        "cleric",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Necromancy · 1 action · 30 feet · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_blur",
-      "name": "Blur",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Illusion · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_branding_smite",
-      "name": "Branding Smite",
-      "classes": [
-        "paladin"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 bonus action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_calm_emotions",
-      "name": "Calm Emotions",
-      "classes": [
-        "bard",
-        "cleric"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Enchantment · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_continual_flame",
-      "name": "Continual Flame",
-      "classes": [
-        "cleric",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 action · Touch · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_darkness",
-      "name": "Darkness",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 action · 60 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_darkvision",
-      "name": "Darkvision",
-      "classes": [
-        "druid",
-        "ranger",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · Touch · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_detect_thoughts",
-      "name": "Detect Thoughts",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Divination · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_enlarge_reduce",
-      "name": "Enlarge/Reduce",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_enthrall",
-      "name": "Enthrall",
-      "classes": [
-        "bard",
-        "warlock"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Enchantment · 1 action · 60 feet · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_find_steed",
-      "name": "Find Steed",
-      "classes": [
-        "paladin"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Conjuration · 10 minutes · 30 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_find_traps",
-      "name": "Find Traps",
-      "classes": [
-        "cleric",
-        "druid",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Divination · 1 action · 120 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_flame_blade",
-      "name": "Flame Blade",
-      "classes": [
-        "druid"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 bonus action · Self · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_flaming_sphere",
-      "name": "Flaming Sphere",
-      "classes": [
-        "druid",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Conjuration · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_gentle_repose",
-      "name": "Gentle Repose",
-      "classes": [
-        "cleric",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Necromancy · 1 action · Touch · 10 days"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_gust_of_wind",
-      "name": "Gust of Wind",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_heat_metal",
-      "name": "Heat Metal",
-      "classes": [
-        "bard",
-        "druid"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_knock",
-      "name": "Knock",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_lesser_restoration",
-      "name": "Lesser Restoration",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "paladin",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Abjuration · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_levitate",
-      "name": "Levitate",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · 60 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_locate_animals_or_plants",
-      "name": "Locate Animals or Plants",
-      "classes": [
-        "bard",
-        "druid",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Divination · 1 action · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_locate_object",
-      "name": "Locate Object",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "paladin",
-        "ranger",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Divination · 1 action · Self · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_magic_mouth",
-      "name": "Magic Mouth",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Illusion · 1 minute · 30 feet · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_magic_weapon",
-      "name": "Magic Weapon",
-      "classes": [
-        "paladin",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 bonus action · Touch · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mirror_image",
-      "name": "Mirror Image",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Illusion · 1 action · Self · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_moonbeam",
-      "name": "Moonbeam",
-      "classes": [
-        "druid"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_pass_without_trace",
-      "name": "Pass Without Trace",
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Abjuration · 1 action · Self · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_prayer_of_healing",
-      "name": "Prayer of Healing",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 10 minutes · 30 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_protection_from_poison",
-      "name": "Protection from Poison",
-      "classes": [
-        "cleric",
-        "druid",
-        "paladin",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Abjuration · 1 action · Touch · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_ray_of_enfeeblement",
-      "name": "Ray of Enfeeblement",
-      "classes": [
-        "warlock",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Necromancy · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_rope_trick",
-      "name": "Rope Trick",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · Touch · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_scorching_ray",
-      "name": "Scorching Ray",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 action · 120 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_see_invisibility",
-      "name": "See Invisibility",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Divination · 1 action · Self · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_shatter",
-      "name": "Shatter",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_silence",
-      "name": "Silence",
-      "classes": [
-        "bard",
-        "cleric",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Illusion · 1 action · 120 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_spider_climb",
-      "name": "Spider Climb",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · Touch · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_spike_growth",
-      "name": "Spike Growth",
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Transmutation · 1 action · 150 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_spiritual_weapon",
-      "name": "Spiritual Weapon",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Evocation · 1 bonus action · 60 feet · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_suggestion",
-      "name": "Suggestion",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Enchantment · 1 action · 30 feet · Up to 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_warding_bond",
-      "name": "Warding Bond",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Abjuration · 1 action · Touch · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_web",
-      "name": "Web",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Conjuration · 1 action · 60 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_zone_of_truth",
-      "name": "Zone of Truth",
-      "classes": [
-        "bard",
-        "cleric",
-        "paladin"
-      ],
-      "tier": 2,
-      "icon": 7,
-      "detail": "Level 2",
-      "summary": "Enchantment · 1 action · 60 feet · 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_animate_dead",
-      "name": "Animate Dead",
-      "classes": [
-        "cleric",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Necromancy · 1 minute · 10 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_beacon_of_hope",
-      "name": "Beacon of Hope",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Abjuration · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_bestow_curse",
-      "name": "Bestow Curse",
-      "classes": [
-        "bard",
-        "cleric",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Necromancy · 1 action · Touch · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_blink",
-      "name": "Blink",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · Self · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_call_lightning",
-      "name": "Call Lightning",
-      "classes": [
-        "druid"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Conjuration · 1 action · 120 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_clairvoyance",
-      "name": "Clairvoyance",
-      "classes": [
-        "bard",
-        "cleric",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Divination · 10 minutes · 1 mile · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_conjure_animals",
-      "name": "Conjure Animals",
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Conjuration · 1 action · 60 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_counterspell",
-      "name": "Counterspell",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Abjuration · 1 reaction · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_create_food_and_water",
-      "name": "Create Food and Water",
-      "classes": [
-        "cleric",
-        "druid",
-        "paladin"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Conjuration · 1 action · 30 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_daylight",
-      "name": "Daylight",
-      "classes": [
-        "cleric",
-        "druid",
-        "paladin",
-        "ranger",
-        "sorcerer"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Evocation · 1 action · 60 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_dispel_magic",
-      "name": "Dispel Magic",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "paladin",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Abjuration · 1 action · 120 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_fear",
-      "name": "Fear",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Illusion · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_fireball",
-      "name": "Fireball",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Evocation · 1 action · 150 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_fly",
-      "name": "Fly",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · Touch · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_gaseous_form",
-      "name": "Gaseous Form",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · Touch · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_glyph_of_warding",
-      "name": "Glyph of Warding",
-      "classes": [
-        "bard",
-        "cleric",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Abjuration · 1 hour · Touch · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_haste",
-      "name": "Haste",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_hypnotic_pattern",
-      "name": "Hypnotic Pattern",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Illusion · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_lightning_bolt",
-      "name": "Lightning Bolt",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Evocation · 1 action · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_magic_circle",
-      "name": "Magic Circle",
-      "classes": [
-        "cleric",
-        "paladin",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Abjuration · 1 minute · 10 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_major_image",
-      "name": "Major Image",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Illusion · 1 action · 120 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mass_healing_word",
-      "name": "Mass Healing Word",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Evocation · 1 bonus action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_meld_into_stone",
-      "name": "Meld Into Stone",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · Touch · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_nondetection",
-      "name": "Nondetection",
-      "classes": [
-        "bard",
-        "ranger",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Abjuration · 1 action · Touch · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_phantom_steed",
-      "name": "Phantom Steed",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Illusion · 1 minute · 30 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_plant_growth",
-      "name": "Plant Growth",
-      "classes": [
-        "bard",
-        "druid",
-        "ranger"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · 150 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_protection_from_energy",
-      "name": "Protection From Energy",
-      "classes": [
-        "cleric",
-        "druid",
-        "ranger",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Abjuration · 1 action · Touch · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_remove_curse",
-      "name": "Remove Curse",
-      "classes": [
-        "cleric",
-        "paladin",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Abjuration · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_revivify",
-      "name": "Revivify",
-      "classes": [
-        "cleric",
-        "paladin"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Conjuration · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_sending",
-      "name": "Sending",
-      "classes": [
-        "bard",
-        "cleric",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Evocation · 1 action · Unlimited · 1 round"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_sleet_storm",
-      "name": "Sleet Storm",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Conjuration · 1 action · 150 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_slow",
-      "name": "Slow",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_speak_with_dead",
-      "name": "Speak with Dead",
-      "classes": [
-        "bard",
-        "cleric"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Necromancy · 1 action · 10 feet · 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_speak_with_plants",
-      "name": "Speak with Plants",
-      "classes": [
-        "bard",
-        "druid",
-        "ranger"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · Self · 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_spirit_guardians",
-      "name": "Spirit Guardians",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Conjuration · 1 action · Self · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_stinking_cloud",
-      "name": "Stinking Cloud",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Conjuration · 1 action · 90 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_tiny_hut",
-      "name": "Tiny Hut",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Evocation · 1 minute · Self · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_tongues",
-      "name": "Tongues",
-      "classes": [
-        "bard",
-        "cleric",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Divination · 1 action · Touch · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_vampiric_touch",
-      "name": "Vampiric Touch",
-      "classes": [
-        "warlock",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Necromancy · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_water_breathing",
-      "name": "Water Breathing",
-      "classes": [
-        "druid",
-        "ranger",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · 30 feet · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_water_walk",
-      "name": "Water Walk",
-      "classes": [
-        "cleric",
-        "druid",
-        "ranger",
-        "sorcerer"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Transmutation · 1 action · 30 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_wind_wall",
-      "name": "Wind Wall",
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "tier": 3,
-      "icon": 8,
-      "detail": "Level 3",
-      "summary": "Evocation · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_arcane_eye",
-      "name": "Arcane Eye",
-      "classes": [
-        "cleric",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Divination · 1 action · 30 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_banishment",
-      "name": "Banishment",
-      "classes": [
-        "cleric",
-        "paladin",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Abjuration · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_black_tentacles",
-      "name": "Black Tentacles",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Conjuration · 1 action · 90 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_blight",
-      "name": "Blight",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Necromancy · 1 action · 30 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_compulsion",
-      "name": "Compulsion",
-      "classes": [
-        "bard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Enchantment · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_confusion",
-      "name": "Confusion",
-      "classes": [
-        "bard",
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Enchantment · 1 action · 90 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_conjure_minor_elementals",
-      "name": "Conjure Minor Elementals",
-      "classes": [
-        "druid",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Conjuration · 1 minute · 90 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_conjure_woodland_beings",
-      "name": "Conjure Woodland Beings",
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Conjuration · 1 action · 60 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_control_water",
-      "name": "Control Water",
-      "classes": [
-        "cleric",
-        "druid",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Transmutation · 1 action · 300 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_death_ward",
-      "name": "Death Ward",
-      "classes": [
-        "cleric",
-        "paladin"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Abjuration · 1 action · Touch · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_dimension_door",
-      "name": "Dimension Door",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Conjuration · 1 action · 500 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_divination",
-      "name": "Divination",
-      "classes": [
-        "druid"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Divination · 1 action · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_dominate_beast",
-      "name": "Dominate Beast",
-      "classes": [
-        "druid",
-        "sorcerer"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Enchantment · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_fabricate",
-      "name": "Fabricate",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Transmutation · 10 minutes · 120 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_faithful_hound",
-      "name": "Faithful Hound",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Conjuration · 1 action · 30 feet · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_fire_shield",
-      "name": "Fire Shield",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Evocation · 1 action · Self · 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_freedom_of_movement",
-      "name": "Freedom of Movement",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "ranger"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Abjuration · 1 action · Touch · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_giant_insect",
-      "name": "Giant Insect",
-      "classes": [
-        "druid"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Transmutation · 1 action · 30 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_greater_invisibility",
-      "name": "Greater Invisibility",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Illusion · 1 action · Touch · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_guardian_of_faith",
-      "name": "Guardian of Faith",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Conjuration · 1 action · 30 feet · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_hallucinatory_terrain",
-      "name": "Hallucinatory Terrain",
-      "classes": [
-        "bard",
-        "druid",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Illusion · 10 minutes · 300 feet · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_ice_storm",
-      "name": "Ice Storm",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Evocation · 1 action · 300 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_locate_creature",
-      "name": "Locate Creature",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "paladin",
-        "ranger",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Divination · 1 action · Self · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_phantasmal_killer",
-      "name": "Phantasmal Killer",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Illusion · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_polymorph",
-      "name": "Polymorph",
-      "classes": [
-        "bard",
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Transmutation · 1 action · 60 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_private_sanctum",
-      "name": "Private Sanctum",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Abjuration · 10 minutes · 120 feet · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_resilient_sphere",
-      "name": "Resilient Sphere",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Evocation · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_secret_chest",
-      "name": "Secret Chest",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Conjuration · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_stone_shape",
-      "name": "Stone Shape",
-      "classes": [
-        "cleric",
-        "druid",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Transmutation · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_stoneskin",
-      "name": "Stoneskin",
-      "classes": [
-        "druid",
-        "ranger",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Abjuration · 1 action · Touch · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_wall_of_fire",
-      "name": "Wall of Fire",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 4,
-      "icon": 9,
-      "detail": "Level 4",
-      "summary": "Evocation · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_animate_objects",
-      "name": "Animate Objects",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Transmutation · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_antilife_shell",
-      "name": "Antilife Shell",
-      "classes": [
-        "druid"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Abjuration · 1 action · Self · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_arcane_hand",
-      "name": "Arcane Hand",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Evocation · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_awaken",
-      "name": "Awaken",
-      "classes": [
-        "bard",
-        "druid"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Transmutation · 8 hours · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_cloudkill",
-      "name": "Cloudkill",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Conjuration · 1 action · 120 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_commune",
-      "name": "Commune",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Divination · 1 minute · Self · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_commune_with_nature",
-      "name": "Commune With Nature",
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Divination · 1 minute · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_cone_of_cold",
-      "name": "Cone of Cold",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Evocation · 1 action · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_conjure_elemental",
-      "name": "Conjure Elemental",
-      "classes": [
-        "druid",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Conjuration · 1 minute · 90 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_contact_other_plane",
-      "name": "Contact Other Plane",
-      "classes": [
-        "warlock",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Divination · 1 minute · Self · 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_contagion",
-      "name": "Contagion",
-      "classes": [
-        "cleric",
-        "druid"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Necromancy · 1 action · Touch · 7 days"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_creation",
-      "name": "Creation",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Illusion · 1 minute · 30 feet · Special"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_dispel_evil_and_good",
-      "name": "Dispel Evil and Good",
-      "classes": [
-        "cleric",
-        "paladin"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Abjuration · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_dominate_person",
-      "name": "Dominate Person",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Enchantment · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_dream",
-      "name": "Dream",
-      "classes": [
-        "bard",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Illusion · 1 minute · Special · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_flame_strike",
-      "name": "Flame Strike",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Evocation · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_geas",
-      "name": "Geas",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "paladin",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Enchantment · 1 minute · 60 feet · 30 days"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_greater_restoration",
-      "name": "Greater Restoration",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Abjuration · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_hallow",
-      "name": "Hallow",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Evocation · 24 hours · Touch · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_hold_monster",
-      "name": "Hold Monster",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Enchantment · 1 action · 90 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_insect_plague",
-      "name": "Insect Plague",
-      "classes": [
-        "cleric",
-        "druid",
-        "sorcerer"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Conjuration · 1 action · 300 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_legend_lore",
-      "name": "Legend Lore",
-      "classes": [
-        "bard",
-        "cleric",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Divination · 10 minutes · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mass_cure_wounds",
-      "name": "Mass Cure Wounds",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Conjuration · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mislead",
-      "name": "Mislead",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Illusion · 1 action · Self · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_modify_memory",
-      "name": "Modify Memory",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Enchantment · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_passwall",
-      "name": "Passwall",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Transmutation · 1 action · 30 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_planar_binding",
-      "name": "Planar Binding",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Abjuration · 1 hour · 60 feet · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_raise_dead",
-      "name": "Raise Dead",
-      "classes": [
-        "bard",
-        "cleric",
-        "paladin"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Necromancy · 1 hour · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_reincarnate",
-      "name": "Reincarnate",
-      "classes": [
-        "druid"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Transmutation · 1 hour · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_scrying",
-      "name": "Scrying",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Divination · 10 minutes · Self · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_seeming",
-      "name": "Seeming",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Illusion · 1 action · 30 feet · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_telekinesis",
-      "name": "Telekinesis",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Transmutation · 1 action · 60 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_telepathic_bond",
-      "name": "Telepathic Bond",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Divination · 1 action · 30 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_teleportation_circle",
-      "name": "Teleportation Circle",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Conjuration · 1 minute · 10 feet · 1 round"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_tree_stride",
-      "name": "Tree Stride",
-      "classes": [
-        "druid",
-        "ranger"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Conjuration · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_wall_of_force",
-      "name": "Wall of Force",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Evocation · 1 action · 120 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_wall_of_stone",
-      "name": "Wall of Stone",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 5,
-      "icon": 10,
-      "detail": "Level 5",
-      "summary": "Evocation · 1 action · 120 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_blade_barrier",
-      "name": "Blade Barrier",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Evocation · 1 action · 90 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_chain_lightning",
-      "name": "Chain Lightning",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Evocation · 1 action · 150 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_circle_of_death",
-      "name": "Circle of Death",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Necromancy · 1 action · 150 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_conjure_fey",
-      "name": "Conjure Fey",
-      "classes": [
-        "druid",
-        "warlock"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Conjuration · 1 minute · 90 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_contingency",
-      "name": "Contingency",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Evocation · 10 minutes · Self · 10 days"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_create_undead",
-      "name": "Create Undead",
-      "classes": [
-        "cleric",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Necromancy · 1 minute · 10 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_disintegrate",
-      "name": "Disintegrate",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Transmutation · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_eyebite",
-      "name": "Eyebite",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Necromancy · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_find_the_path",
-      "name": "Find the Path",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Divination · 1 minute · Self · Up to 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_flesh_to_stone",
-      "name": "Flesh to Stone",
-      "classes": [
-        "warlock",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Transmutation · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_forbiddance",
-      "name": "Forbiddance",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Abjuration · 10 minutes · Touch · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_freezing_sphere",
-      "name": "Freezing Sphere",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Evocation · 1 action · 300 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_globe_of_invulnerability",
-      "name": "Globe of Invulnerability",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Abjuration · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_guards_and_wards",
-      "name": "Guards and Wards",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Abjuration · 10 minutes · Touch · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_harm",
-      "name": "Harm",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Necromancy · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_heal",
-      "name": "Heal",
-      "classes": [
-        "cleric",
-        "druid"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Evocation · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_heroes_feast",
-      "name": "Heroes' Feast",
-      "classes": [
-        "cleric",
-        "druid"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Conjuration · 10 minutes · 30 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_instant_summons",
-      "name": "Instant Summons",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Conjuration · 1 minute · Touch · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_irresistible_dance",
-      "name": "Irresistible Dance",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Enchantment · 1 action · 30 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_magic_jar",
-      "name": "Magic Jar",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Necromancy · 1 minute · Self · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mass_suggestion",
-      "name": "Mass Suggestion",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Enchantment · 1 action · 60 feet · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_move_earth",
-      "name": "Move Earth",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Transmutation · 1 action · 120 feet · Up to 2 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_planar_ally",
-      "name": "Planar Ally",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Conjuration · 10 minutes · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_programmed_illusion",
-      "name": "Programmed Illusion",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Illusion · 1 action · 120 feet · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_sunbeam",
-      "name": "Sunbeam",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Evocation · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_transport_via_plants",
-      "name": "Transport via Plants",
-      "classes": [
-        "druid"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Conjuration · 1 action · 10 feet · 1 round"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_true_seeing",
-      "name": "True Seeing",
-      "classes": [
-        "bard",
-        "cleric",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Divination · 1 action · Touch · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_wall_of_ice",
-      "name": "Wall of Ice",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Evocation · 1 action · 120 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_wall_of_thorns",
-      "name": "Wall of Thorns",
-      "classes": [
-        "druid"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Conjuration · 1 action · 120 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_wind_walk",
-      "name": "Wind Walk",
-      "classes": [
-        "druid"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Transmutation · 1 minute · 30 feet · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_word_of_recall",
-      "name": "Word of Recall",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 6,
-      "icon": 11,
-      "detail": "Level 6",
-      "summary": "Conjuration · 1 action · 5 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_arcane_sword",
-      "name": "Arcane Sword",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Evocation · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_conjure_celestial",
-      "name": "Conjure Celestial",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Conjuration · 1 minute · 90 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_delayed_blast_fireball",
-      "name": "Delayed Blast Fireball",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Evocation · 1 action · 150 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_divine_word",
-      "name": "Divine Word",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Evocation · 1 bonus action · 30 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_etherealness",
-      "name": "Etherealness",
-      "classes": [
-        "bard",
-        "cleric",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Transmutation · 1 action · Self · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_finger_of_death",
-      "name": "Finger of Death",
-      "classes": [
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Necromancy · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_fire_storm",
-      "name": "Fire Storm",
-      "classes": [
-        "cleric",
-        "druid",
-        "sorcerer"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Evocation · 1 action · 150 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_forcecage",
-      "name": "Forcecage",
-      "classes": [
-        "bard",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Evocation · 1 action · 100 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_magnificent_mansion",
-      "name": "Magnificent Mansion",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Conjuration · 1 minute · 300 feet · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mirage_arcane",
-      "name": "Mirage Arcane",
-      "classes": [
-        "bard",
-        "druid",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Illusion · 10 minutes · Sight · 10 days"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_plane_shift",
-      "name": "Plane Shift",
-      "classes": [
-        "cleric",
-        "druid",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Conjuration · 1 action · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_prismatic_spray",
-      "name": "Prismatic Spray",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Evocation · 1 action · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_project_image",
-      "name": "Project Image",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Illusion · 1 action · 500 miles · Up to 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_regenerate",
-      "name": "Regenerate",
-      "classes": [
-        "bard",
-        "cleric",
-        "druid"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Transmutation · 1 minute · Touch · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_resurrection",
-      "name": "Resurrection",
-      "classes": [
-        "bard",
-        "cleric"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Necromancy · 1 hour · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_reverse_gravity",
-      "name": "Reverse Gravity",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Transmutation · 1 action · 100 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_sequester",
-      "name": "Sequester",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Transmutation · 1 action · Touch · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_simulacrum",
-      "name": "Simulacrum",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Illusion · 12 hours · Touch · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_symbol",
-      "name": "Symbol",
-      "classes": [
-        "bard",
-        "cleric",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Abjuration · 1 minute · Touch · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_teleport",
-      "name": "Teleport",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 7,
-      "icon": 12,
-      "detail": "Level 7",
-      "summary": "Conjuration · 1 action · 10 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_animal_shapes",
-      "name": "Animal Shapes",
-      "classes": [
-        "druid"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Transmutation · 1 action · 30 feet · Up to 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_antimagic_field",
-      "name": "Antimagic Field",
-      "classes": [
-        "cleric",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Abjuration · 1 action · Self · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_antipathy_sympathy",
-      "name": "Antipathy/Sympathy",
-      "classes": [
-        "druid",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Enchantment · 1 hour · 60 feet · 10 days"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_clone",
-      "name": "Clone",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Necromancy · 1 hour · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_control_weather",
-      "name": "Control Weather",
-      "classes": [
-        "cleric",
-        "druid",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Transmutation · 10 minutes · Self · Up to 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_demiplane",
-      "name": "Demiplane",
-      "classes": [
-        "warlock",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Conjuration · 1 action · 60 feet · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_dominate_monster",
-      "name": "Dominate Monster",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Enchantment · 1 action · 60 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_earthquake",
-      "name": "Earthquake",
-      "classes": [
-        "cleric",
-        "druid",
-        "sorcerer"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Evocation · 1 action · 500 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_feeblemind",
-      "name": "Feeblemind",
-      "classes": [
-        "bard",
-        "druid",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Enchantment · 1 action · 150 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_glibness",
-      "name": "Glibness",
-      "classes": [
-        "bard",
-        "warlock"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Transmutation · 1 action · Self · 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_holy_aura",
-      "name": "Holy Aura",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Abjuration · 1 action · Self · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_incendiary_cloud",
-      "name": "Incendiary Cloud",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Conjuration · 1 action · 150 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_maze",
-      "name": "Maze",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Conjuration · 1 action · 60 feet · Up to 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mind_blank",
-      "name": "Mind Blank",
-      "classes": [
-        "bard",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Abjuration · 1 action · Touch · 24 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_power_word_stun",
-      "name": "Power Word Stun",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Enchantment · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_sunburst",
-      "name": "Sunburst",
-      "classes": [
-        "druid",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 8,
-      "icon": 13,
-      "detail": "Level 8",
-      "summary": "Evocation · 1 action · 150 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_astral_projection",
-      "name": "Astral Projection",
-      "classes": [
-        "cleric",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Necromancy · 1 hour · 10 feet · Special"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_foresight",
-      "name": "Foresight",
-      "classes": [
-        "bard",
-        "druid",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Divination · 1 minute · Touch · 8 hours"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_gate",
-      "name": "Gate",
-      "classes": [
-        "cleric",
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Conjuration · 1 action · 60 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_imprisonment",
-      "name": "Imprisonment",
-      "classes": [
-        "warlock",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Abjuration · 1 minute · 30 feet · Until dispelled"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_mass_heal",
-      "name": "Mass Heal",
-      "classes": [
-        "cleric"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Conjuration · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_meteor_swarm",
-      "name": "Meteor Swarm",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Evocation · 1 action · 1 mile · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_power_word_kill",
-      "name": "Power Word Kill",
-      "classes": [
-        "bard",
-        "sorcerer",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Enchantment · 1 action · 60 feet · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_prismatic_wall",
-      "name": "Prismatic Wall",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Abjuration · 1 action · 60 feet · 10 minutes"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_shapechange",
-      "name": "Shapechange",
-      "classes": [
-        "druid",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Transmutation · 1 action · Self · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_storm_of_vengeance",
-      "name": "Storm of Vengeance",
-      "classes": [
-        "druid"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Conjuration · 1 action · Sight · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_time_stop",
-      "name": "Time Stop",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Transmutation · 1 action · Self · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_true_polymorph",
-      "name": "True Polymorph",
-      "classes": [
-        "bard",
-        "warlock",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Transmutation · 1 action · 30 feet · Up to 1 hour"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_true_resurrection",
-      "name": "True Resurrection",
-      "classes": [
-        "cleric",
-        "druid"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Necromancy · 1 hour · Touch · Instantaneous"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_weird",
-      "name": "Weird",
-      "classes": [
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Illusion · 1 action · 120 feet · Up to 1 minute"
-    },
-    {
-      "kind": "spell",
-      "id": "spell_wish",
-      "name": "Wish",
-      "classes": [
-        "sorcerer",
-        "wizard"
-      ],
-      "tier": 9,
-      "icon": 14,
-      "detail": "Level 9",
-      "summary": "Conjuration · 1 action · Self · Instantaneous"
     },
     {
       "kind": "subclass",
