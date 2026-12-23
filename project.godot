@@ -3,15 +3,21 @@ config_version=5
 [application]
 
 config/name="DnDRTS"
+config/version="0.17"
 config/icon="res://icon.svg"
 config/quit_on_go_back=false
-run/main_scene="res://main.tscn"
+run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[autoload]
+
+WindowKeys="*res://scripts/window.gd"
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/mode.windows=2
 window/handheld/orientation=4
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"

@@ -76,10 +76,11 @@ A unit has one main attack, which changes at the levels chosen in the creator. A
 | Attack move, then tap | Advance and fight anything on the way |
 | Android back | Cancel, deselect, then pause |
 
-## Mouse and keyboard (for testing on a PC)
+## Mouse and keyboard (Windows)
 
 Left click or drag to select and give orders, right click to deselect or cancel, wheel to zoom,
-arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P pause, Ctrl+1-9 groups.
+arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P pause, Ctrl+1-9 groups,
+F11 or Alt+Enter full screen.
 
 ## Code
 
@@ -96,10 +97,12 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `art/`: every picture, rendered from 3D models. `tools/models.py` builds the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
 - `scripts/glow.gd`: torchlight and magic light
 - `scripts/main.gd`: input and camera
+- `scripts/boot.gd`: runs first, looks for a newer version on GitHub and starts it
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
 - `tests/workshop.gd`: makes a unit in the creator, recruits it and deletes it again
 - `tests/factions.gd`: builds a faction, plays with it and deletes it again
+- `tests/update.py`: the updater against a stand-in for GitHub, with everything that can go wrong
 - `tests/creator.gd`: the creator's own checks (`-- rules`, `-- library` and so on for one part)
 - `tests/classes.gd`: takes close-ups of all twelve classes fighting
 - `tests/builds.gd`: pictures of imported builds and their attacks
@@ -108,5 +111,14 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `tests/balance.gd`: which armies beat which raids, and how the classes compare
 - `tests/bench.gd`: times a 120 unit battle
 
-Android build: `godot --headless --path . --export-debug Android build/DnDRTS.apk`
-(needs the Godot 4.8 Android export templates and Android SDK build-tools 36.1.0)
+Tests that need a window can run out of sight: `python tools/hidden.py 100 godot --path . --windowed --resolution 1600x720 -s tests/shots.gd -- folder`
+
+## Releases and updates
+
+`bash tools/release.sh 0.18` builds the APK, the Windows EXE, `data.pck` and `update.json`. `bash tools/release.sh 0.18 publish "Title"`
+puts them on GitHub with the text in `build/notes.md`. It needs the Godot 4.8 export templates for Android and Windows and Android SDK build-tools 36.1.0.
+
+When the game starts, it reads `update.json` of the newest full release (not a pre-release). If that is newer, it downloads
+`data.pck` (all scripts and pictures), checks it and starts it, on Android and Windows alike, with nothing to install. An update that fails to start twice
+is dropped again. The APK or EXE itself only has to be replaced when `SHELL` in `scripts/boot.gd` goes up, for instance for another Godot version;
+the game then points to the download page.

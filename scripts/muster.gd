@@ -4,6 +4,7 @@ extends Control
 const Data = preload("res://scripts/data.gd")
 const Factions = preload("res://scripts/factions.gd")
 const Perks = preload("res://scripts/perks.gd")
+const Version = preload("res://scripts/version.gd")
 const GOLD := Color("f0cf8a")
 
 var main
@@ -101,6 +102,10 @@ func _choose_page() -> void:
 	row.add_child(_button("New faction", func(): edit(Factions.create(all.factions.size())), 180))
 	row.add_child(_button("Your units", func(): main.open_workshop(), 180))
 	row.add_child(_button("Import ZIP", func(): main.pick_build(), 160))
+	var version := _label("Version " + Version.NAME, 15, Color("8b909b"))
+	version.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	version.size_flags_vertical = SIZE_FILL
+	row.add_child(version)
 	_gap(row)
 	start_button = _button("Start", start, 260)
 	start_button.add_theme_font_size_override("font_size", 24)
