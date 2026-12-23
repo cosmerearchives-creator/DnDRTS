@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Heroes = preload("res://creator/core/heroes.gd")
-const Rules = preload("res://creator/core/five.gd")
+const Rules = preload("res://creator/core/rules.gd")
 var host
 var rules
 var c: Dictionary
@@ -12,7 +12,6 @@ var last_saved := {}
 var saved_status := "draft"
 var expanded := false
 var look_tab := 0
-var feature_tab := "traits"
 var notice := ""
 const CARD_STAGES = ["race","background","class"]
 var option_buttons := {}
@@ -24,7 +23,7 @@ func _init(view, pack):
 	host = view
 	rules = Rules.new(pack)
 	c = rules.c
-	rules.settle_skills(c)
+	rules.settle(c)
 	last_saved = c.duplicate(true)
 	banner = preload("res://creator/ui/frame.gd").new(self)
 	host.add_child(banner)
@@ -43,10 +42,6 @@ func go(id):
 	expanded = false
 	notice = ""
 	refresh()
-
-func go_features(tab):
-	feature_tab = tab
-	go("features")
 
 func button(title, callback, selected := false):
 	var b = host.action(title,callback,selected)
@@ -138,17 +133,11 @@ func update_traits():
 		trait_strip.remove_child(tile)
 		tile.queue_free()
 	var selected = rules.items[c[stage]]
-	var summary = ""
-	if stage == "class":
-		summary = "Hit die  d%d    ·    Saves  %s" % [selected.die," & ".join(selected.saves)]
-	elif stage == "background":
-		summary = "Skills   ·   " + ", ".join(selected.skills)
-	else:
-		var gains = range(6).filter(func(i): return selected.bonus[i]).map(func(i): return "%+d %s" % [selected.bonus[i],rules.pack.attributes[i]])
-		summary = "Speed  %d ft    ·    %s" % [selected.speed,"All scores +1" if gains.size()==6 else ", ".join(gains)]
+	var tiles = rules.traits(selected)
+	var summary = "Health  %d, and %d more each level" % [selected.health[0],selected.health[1]] if stage == "class" else tiles[0].text
 	var description = description_label
 	show_description(summary)
-	for trait_data in selected.get("traits",[]):
+	for trait_data in tiles:
 		var tile := Button.new()
 		tile.flat = true
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -212,7 +201,7 @@ func draw_page():
 	var stages = rules.stages()
 	var index = stages.find_custom(func(entry): return entry.id == stage)
 	if index < 0:
-		go("features")
+		go("specialty")
 		return
 	banner.update_view(result,stages,index)
 	host.layout()
@@ -228,7 +217,7 @@ func draw_page():
 			return
 		"attacks":
 			host.box.add_child(preload("res://creator/ui/attacks.gd").new(self))
-		"scores","features","gear":
+		"scores","specialty","gear":
 			host.box.add_child(preload("res://creator/ui/choices.gd").new(self))
 			return
 		"appearance":
@@ -237,31 +226,9 @@ func draw_page():
 		"sheet":
 			host.box.add_child(preload("res://creator/ui/profile.gd").new(self))
 
-func details(result):
-	var s = result.stats
-	var job = rules.items[c["class"]]
-	var race = rules.items[c.race]
-	var bg = rules.items[c.background]
-	heading("Defense & attacks")
-	note("HP %d · %s\nAC %d · %s" % [s.HP,result.sources.HP,s.AC,result.sources.AC])
-	note("Proficiency +%d · Passive perception %d · Carry %d lb" % [s.Proficiency,s.Passive,s.Capacity])
-	if s.has("Attack"):
-		note("%s · %+d attack\n%s\n%s" % [rules.items[c.gear].name,s.Attack,result.sources.Attack,result.damage])
-		note(rules.items[c.gear].detail)
-	else:
-		note("Select compatible equipment.")
-	if rules.casting(c):
-		heading("Primary attack progression")
-		for line in rules.unit.lines(c):
+func details(_result):
+	var groups = Heroes.sections(rules)
+	for key in groups:
+		heading("Overview" if key=="Profile" else key)
+		for line in groups[key]:
 			note(line)
-	heading("Attributes & saves")
-	for key in rules.pack.attributes:
-		note("%s %d (%+d)  ·  save %+d%s\n%s" % [key,s[key],result.mods[key],s[key+" save"]," trained" if key in job.saves else "",result.sources[key]])
-	heading("Training & traits")
-	note(race.name + " · " + race.detail)
-	note(bg.name + " · " + bg.detail)
-	note(job.training + " " + race.get("training",""))
-	for feature in result.features:
-		note(feature)
-	for line in rules.choice_lines(c):
-		note(line)

@@ -86,7 +86,7 @@ func reload():
 		if valid:
 			var row = HBoxContainer.new()
 			column.add_child(row)
-			var c = record.choices
+			var c = rules.c
 			var portrait = preload("res://creator/ui/avatar.gd").new()
 			portrait.bust = true
 			portrait.apply(c)
@@ -101,6 +101,7 @@ func reload():
 			caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			caption.add_theme_color_override("font_color",host.GOLD)
 			caption.text = "%sLevel %d\n%s  ·  %s" % ["Draft  ·  " if draft else "",c.level,rules.items[c.race].name,rules.items[c["class"]].name]
+			caption.text += "\n" + (rules.specialty(c.specialty).name if record.choices.has("specialty") else "Open and save to add a specialty")
 			var attack = rules.unit.current(c)
 			if attack:
 				caption.text += "\nAttack · " + rules.unit.attacks[attack].name

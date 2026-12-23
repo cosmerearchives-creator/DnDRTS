@@ -73,12 +73,13 @@ func _play() -> void:
 	ui.c.level = 20
 	Heroes.roll(ui.rules, "all")
 	ui.c["class"] = "sorcerer"
-	for key in ["gear", "choices", "points"]:
+	for key in ["specialty", "gear", "points"]:
 		Heroes.roll(ui.rules, key)
 	ui.c.name = "Test Hero"
-	ui.go("features")
+	ui.go("specialty")
 	await frames(4)
-	expect(app.box.get_global_rect().end.x <= 400.0, "the traits page fits")
+	await shot("w8_specialty.png")
+	expect(app.box.get_global_rect().end.x <= 400.0, "the specialty page fits")
 	ui.go("attacks")
 	await frames(4)
 	# Choose the spell of every tier by hand: always the last one offered.
@@ -118,6 +119,7 @@ func _play() -> void:
 	if main.sim.builds.has(id):
 		var b: Dictionary = main.sim.builds[id]
 		expect(b.kind == kind and b.max_level == 20 and b.plan.size() > 0 and b.unknown.is_empty() and b.portrait != null, "with its class, level, attacks and portrait (%s %s, %d attacks, unknown %s)" % [kind, b.kind, b.plan.size(), b.unknown])
+		expect(b.special == ui.c.specialty and not b.perks.is_empty(), "and its specialty (%s)" % b.special)
 		var got: Array = b.plan.map(func(step): return step.skill)
 		got.sort()
 		expect(got == wanted and got.size() == 9, "each spell is the one chosen by hand (%d)" % got.size())

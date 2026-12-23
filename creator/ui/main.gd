@@ -5,15 +5,15 @@ signal closed                 # back to the game
 signal saved(record)          # a unit was saved for the game
 signal removed(id)            # a unit was deleted from the library
 
+const Heroes = preload("res://creator/core/heroes.gd")
 const Storage = preload("res://creator/core/storage.gd")
 const BUILDER := "Unit Builder"
 const LIBRARY := "Your Units"
-const CREDITS := "Credits"
 const GOLD := Color("e6c487")
 const INK := Color("f4efe6")
 const MUTED := Color("b1c1d5")
 var storage = Storage.new()
-var pack := Storage.read("res://creator/content/srd.json")
+var pack := Storage.read("res://creator/content/units.json")
 var creator
 var page := LIBRARY
 var box := VBoxContainer.new()
@@ -114,11 +114,6 @@ func show_page(destination: String):
 		if writable:
 			box.add_child(preload("res://creator/ui/library.gd").new(self))
 		action("Back to the Game", close, true)
-		action(CREDITS, CREDITS)
-		return
-	action("Back", LIBRARY)
-	label("Level and spell data adapted from 5e-bits/5e-database (2014)\n"+pack.get("credits",""),13)
-	label("Includes material adapted from the System Reference Document 5.1 by Wizards of the Coast LLC, https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Descriptions condensed and starter choices curated.",13)
 
 func _notification(what):
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -136,13 +131,11 @@ func open_draft(record):
 		creator.banner.queue_free()
 		creator = null
 	show_page(BUILDER)
-	if record and creator:
+	var rules = Heroes.restore(record,pack) if record else null
+	if rules and creator:
 		creator.draft_id = record.id
-		creator.c = record.choices.duplicate(true)
-		creator.c.level = int(creator.c.level)
-		creator.c.scores = creator.c.scores.map(func(n): return int(n))
-		creator.rules.c = creator.c
+		creator.rules = rules
+		creator.c = rules.c
 		creator.saved_status = record.get("status","draft")
-		creator.rules.settle_skills(creator.c)
 		creator.last_saved = creator.c.duplicate(true) if FileAccess.file_exists(storage.root.path_join("characters").path_join(record.id+".json")) else {}
 		creator.go("sheet")

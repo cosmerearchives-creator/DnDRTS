@@ -4,6 +4,7 @@ extends RefCounted
 const Data = preload("res://scripts/data.gd")
 const Unit = preload("res://scripts/unit.gd")
 const Skills = preload("res://scripts/skills.gd")
+const Perks = preload("res://scripts/perks.gd")
 const Building = preload("res://scripts/building.gd")
 
 const SIZE := 128
@@ -580,10 +581,10 @@ func _tick_trainee(u, b, dt: float) -> void:
 		return
 	var next: int = u.level + 1
 	if u.train_progress <= 0.0:
-		if gold < Data.train_cost(next):
+		if gold < _lesson_cost(u):
 			return
-		gold -= Data.train_cost(next)
-	u.train_progress += dt / Data.train_time(next)
+		gold -= _lesson_cost(u)
+	u.train_progress += dt * (1.0 + u.perk("study")) / Data.train_time(next)
 	if u.train_progress >= 1.0:
 		u.train_progress = 0.0
 		if u.kind == "commoner":
@@ -593,6 +594,10 @@ func _tick_trainee(u, b, dt: float) -> void:
 		u.refresh(true)
 		if u.level >= mini(b.target_level, u.cap()):
 			_leave(u, b)
+
+
+func _lesson_cost(u) -> int:
+	return roundi(Data.train_cost(u.level + 1) * (1.0 - u.perk("thrift")))
 
 
 func _enter(u, b) -> void:
@@ -606,7 +611,7 @@ func _enter(u, b) -> void:
 func _leave(u, b) -> void:
 	# Leaving mid-lesson refunds the unfinished level.
 	if u.train_progress > 0.0:
-		gold += Data.train_cost(u.level + 1)
+		gold += _lesson_cost(u)
 		u.train_progress = 0.0
 	b.trainees.erase(u)
 	u.inside = null
@@ -671,6 +676,18 @@ func raid_party(number: int) -> Array:
 func _tick_unit(u, dt: float) -> void:
 	if u.turned > 0.0 and time >= u.turned:
 		_turn(u, 0.0)
+	if time >= u.expires:
+		_kill(u, null)
+		return
+	if u.burn_left > 0.0 and time >= u.burn_tick:
+		u.burn_tick = time + 1.0
+		var burn := ceili(u.burn_left * 0.4)
+		u.burn_left = maxf(0.0, u.burn_left - burn)
+		_hurt(u.burn_by, u, burn, 0.0, "fire", true)
+		if not u.alive:
+			return
+	if not u.build.is_empty() and u.level > 0:
+		_tick_perks(u, dt)
 	if u.stunned > time or u.asleep > time:
 		return
 	if u.feared > 0.0:
@@ -699,7 +716,7 @@ func _tick_unit(u, dt: float) -> void:
 		elif u.order == "amove":
 			_set_path(u, u.dest)
 
-	if (u.kind in ["paladin", "shaman"] or (u.kind == "cleric" and u.build.is_empty())) and u.mend_ready <= time and (u.id + ticks) % 8 == 0:
+	if (u.kind in ["paladin", "shaman"] or (u.kind == "cleric" and u.build.is_empty()) or u.perk("mend") > 0.0) and u.mend_ready <= time and (u.id + ticks) % 8 == 0:
 		_mend(u)
 	# Finish the swing or spell before stepping off, unless told to move.
 	if u.order != "move" and u.order != "train" and time - u.struck < 0.45:
@@ -734,13 +751,34 @@ func _tick_unit(u, dt: float) -> void:
 		u.order = "idle"
 
 
+func _tick_perks(u, dt: float) -> void:
+	if u.perk("regen") > 0.0 and u.hp < u.max_hp:
+		u.regrown += u.max_hp * u.perk("regen") * dt / Data.ROUND
+		var whole := floori(u.regrown)
+		u.hp = mini(u.max_hp, u.hp + whole)
+		u.regrown -= whole
+	if (u.id + ticks) % 15 != 0:
+		return
+	var ward: float = u.perk("ward")
+	var might: float = u.perk("might")
+	if ward > 0.0 or might > 0.0:
+		# Two of a kind do not add up.
+		for o in _allies(u, u.pos, 4.0) + [u]:
+			if ward > 0.0:
+				o.ward = ward
+				o.warded = time + 0.8
+			if might > 0.0:
+				o.might = might
+				o.mighty = time + 0.8
+
+
 func _fight(u, dt: float) -> void:
 	if gap(u, u.target) <= _reach(u):
 		u.path = PackedVector2Array()
 		u.path_i = 0
 		u.facing = (u.target.pos - u.pos).normalized()
 		if u.cooldown <= 0.0:
-			u.cooldown = u.stats.get("every", Data.ROUND) * rng.randf_range(0.95, 1.05)
+			u.cooldown = u.stats.get("every", Data.ROUND) * rng.randf_range(0.95, 1.05) / (1.0 + u.perk("quick"))
 			_attack(u)
 		_separate(u, dt)
 		return
@@ -767,6 +805,8 @@ func _technique_ready(u) -> bool:
 ## One round of attacks. Each swing or beam rolls separately and may pick a new target.
 func _attack(u) -> void:
 	u.struck = time
+	if u.perk("raise") > 0.0 and u.raise_ready <= time and _raise(u, 6.0, int(u.perk("raise"))):
+		u.raise_ready = time + 8.0
 	if u.kind == "barbarian" and u.second_ready <= time:
 		u.raging = time + 20.0
 		u.second_ready = time + 35.0
@@ -829,13 +869,74 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col
 	var amount: int = Skills.average(weapon.dice) + weapon.mod
 	if not attacker.is_building:
 		amount += _extra_damage(attacker, t)
+	amount = _worth(attacker, t, amount)
 	effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount),
 		"t": -0.12 * index, "dur": 0.8})
 	damage(t, amount, attacker, col if col != "" else {"druid": "fire", "sorcerer": "fire"}.get(attacker.kind, ""))
+	if not attacker.is_building:
+		if not t.is_building and t.perk("thorns") > 0.0 and gap(attacker, t) < 2.0:
+			_hurt(t, attacker, ceili(amount * t.perk("thorns")), 0.2, "", true)
+		_after(attacker, t, amount)
 	return true
 
 
-## What a class adds to a hit: extra dice, and conditions on the target.
+## Damage after what both sides' specialties, races, backgrounds and helpers make of it.
+func _worth(by, t, amount: int) -> int:
+	if amount <= 0:
+		return amount
+	var more := 1.0
+	if by != null and not by.is_building:
+		if by.mighty > time:
+			more += by.might
+		if not by.build.is_empty():
+			more += by.perk("power")
+			if by.hp * 2 < by.max_hp:
+				more += by.perk("rage")
+			if not t.is_building:
+				if t.hp * 2 < t.max_hp:
+					more += by.perk("finish")
+				if t.hp == t.max_hp:
+					more += by.perk("opener")
+				if t.max_hp >= Perks.BIG:
+					more += by.perk("giants")
+				if by.perk("pack") > 0.0 and not _allies(by, t.pos, 1.9 + t.radius()).is_empty():
+					more += by.perk("pack")
+	if not t.is_building:
+		more *= 1.0 - t.perk("tough") - (t.ward if t.warded > time else 0.0)
+	return maxi(1, roundi(amount * more))
+
+
+## What a unit's specialty does once it has hurt someone.
+func _after(by, t, amount: int) -> void:
+	if by == null or by.is_building or by.build.is_empty() or amount <= 0:
+		return
+	if by.perk("drain") > 0.0 and by.alive:
+		by.hp = mini(by.max_hp, by.hp + ceili(amount * by.perk("drain")))
+	if by.perk("splash") > 0.0 and by.splashed != by.struck:
+		by.splashed = by.struck
+		for o in _foes(by, t.pos, 1.6 + t.radius()):
+			if o != t:
+				_hurt(by, o, ceili(amount * by.perk("splash")), 0.1, "storm", true)
+	if t.is_building or not t.alive:
+		return
+	if by.perk("burn") > 0.0:
+		if t.burn_left <= 0.0:
+			t.burn_tick = time + 1.0
+		t.burn_left += amount * by.perk("burn")
+		t.burn_by = by
+	if by.perk("chill") > 0.0:
+		_afflict(by, t, "slow", by.perk("chill"))
+	if by.trick_ready <= time and by.perk("weaken") + by.perk("root") + by.perk("mock") > 0.0:
+		by.trick_ready = time + Perks.TRICK
+		if by.perk("weaken") > 0.0:
+			_afflict(by, t, "weak", by.perk("weaken"))
+		if by.perk("root") > 0.0:
+			_afflict(by, t, "root", by.perk("root"))
+		if by.perk("mock") > 0.0:
+			t.mocked = true
+
+
+## What a class adds to a hit: extra damage, and conditions on the target.
 func _extra_damage(u, t) -> int:
 	var extra := 0
 	if not u.build.is_empty() and u.kind in ["ranger", "bard", "wizard"]:
@@ -891,7 +992,7 @@ func _use(u, s: Dictionary) -> void:
 					u.target = t
 				if _strike(u, t, u.stats, style, i, s.col) and (i == 0 or s.each):
 					if s.kill > 0 and not t.is_building and t.alive and t.hp <= s.kill:
-						_hurt(u, t, t.hp, 0.15, s.col)
+						_hurt(u, t, t.hp, 0.15, s.col, true)
 						continue
 					effects.append({"type": "flash", "col": s.col, "from": t.pos, "to": t.pos, "r": maxf(s.r, 0.6), "t": 0.0, "dur": 0.4})
 					var extra: int = s.damage
@@ -973,7 +1074,7 @@ func _afflict_or_hurt(u, o, s: Dictionary, amount: int, dc: int = 0) -> void:
 	if dc == 0:
 		dc = 8 + (u.stats.hit if s.martial else u.stats.spell_hit)
 	if s.kill > 0 and not o.is_building and o.hp <= s.kill:
-		_hurt(u, o, o.hp, 0.2)
+		_hurt(u, o, o.hp, 0.2, "", true)
 		return
 	var saved: bool = not o.is_building and not s.sure and rng.randi_range(1, 20) + o.stats.get("save", 2) + floori(o.level / 4.0) >= dc
 	if amount > 0 and not (saved and s.none):
@@ -1154,15 +1255,17 @@ func _use_power(u) -> bool:
 	return false
 
 
-## Up to four of those who fell nearby get up again as skeletons.
-func _raise(u, reach: float) -> bool:
+## Some of those who fell nearby get up again as skeletons. The ones a saved unit calls do not last.
+func _raise(u, reach: float, most: int = 4) -> bool:
 	var near := fallen.filter(func(f): return f.pos.distance_to(u.pos) <= reach)
 	if near.is_empty() or units.size() > 220:
 		return false
-	for f in near.slice(-4):
+	for f in near.slice(-most):
 		fallen.erase(f)
 		var o = add_unit("skeleton", 0, u.team, f.pos)
 		o.stats.xp = 0
+		if not u.build.is_empty():
+			o.expires = time + 40.0
 		o.guard = u.guard
 		o.home = u.home
 		if u.order == "amove":
@@ -1183,10 +1286,15 @@ func _blast(u, t, type: String, dice: Array, r: float) -> void:
 		_hurt(u, o, ceili(amount / 2.0) if saved else amount, 0.2, "fire" if type == "fireball" else "storm")
 
 
-func _hurt(u, t, amount: int, delay: float, col: String = "") -> void:
+## plain: the amount is final and sets off nothing else.
+func _hurt(u, t, amount: int, delay: float, col: String = "", plain: bool = false) -> void:
 	if t.alive:
+		if not plain:
+			amount = _worth(u, t, amount)
 		effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount), "t": -delay, "dur": 0.8})
 		damage(t, amount, u, col)
+		if not plain:
+			_after(u, t, amount)
 
 
 ## Clerics keep healing whoever is worst hurt. Paladins save someone close to death now and then.
@@ -1203,6 +1311,10 @@ func _mend(u) -> void:
 		return
 	u.mend_ready = time + (40.0 if holy else 4.0)
 	var amount: int = 5 * u.level if holy else Skills.average([2 if u.level >= 5 or u.level == 0 else 1, 8]) + Data.ability(u.level)
+	if u.perk("mend") > 0.0:
+		amount = maxi(amount if u.kind in ["cleric", "paladin"] else 0, 6 + u.level)
+		if holy:
+			u.mend_ready = time + 4.0
 	amount = mini(amount, worst.max_hp - worst.hp)
 	worst.hp += amount
 	effects.append({"type": "heal", "kind": u.kind, "from": u.pos, "to": worst.pos, "text": "+%d" % amount, "t": 0.0, "dur": 0.9})
@@ -1222,6 +1334,11 @@ func damage(t, amount: int, attacker, col: String = "") -> void:
 	if attacker != null and not attacker.is_building and attacker.weak > time:
 		amount = ceili(amount / 2.0)
 	t.hp -= amount
+	if t.hp <= 0 and not t.is_building and t.perk("undying") > 0.0 and t.undying_ready <= time:
+		t.undying_ready = time + 60.0
+		t.hp = ceili(t.max_hp * t.perk("undying"))
+		effects.append({"type": "heal", "kind": t.kind, "from": t.pos, "to": t.pos, "text": "Stands!", "t": 0.0, "dur": 0.9})
+		return
 	if t.hp <= 0:
 		_kill(t, attacker)
 		return
@@ -1252,6 +1369,8 @@ func _kill(t, attacker) -> void:
 		fallen = fallen.filter(func(f): return time - f.time < 20.0)
 		fallen.append({"pos": t.pos, "time": time})
 	if attacker != null and not attacker.is_building:
+		if attacker.team == Data.PLAYER and attacker.turned <= 0.0:
+			gold += roundi(attacker.perk("gold"))
 		_gain_xp(attacker, t.stats.xp)
 
 

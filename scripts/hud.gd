@@ -4,6 +4,7 @@ extends Control
 
 const Data = preload("res://scripts/data.gd")
 const Skills = preload("res://scripts/skills.gd")
+const Perks = preload("res://scripts/perks.gd")
 const Minimap = preload("res://scripts/minimap.gd")
 const WIDTH := 280.0
 const HOLD := 0.5          # seconds to hold a tile to cancel it
@@ -491,7 +492,7 @@ func _update_selection() -> void:
 		return
 	if sel.size() == 1:
 		var s = sel[0]
-		info.text = "%s\nHP %d / %d   AC %d" % [s.title(), s.hp, s.max_hp, s.ac()]
+		info.text = "%s\nHP %d / %d   Armor %d" % [s.title(), s.hp, s.max_hp, s.ac()]
 		if s.is_building:
 			if school.visible:
 				level_label.text = "Train to\nLv %d" % s.target_level
@@ -505,6 +506,8 @@ func _update_selection() -> void:
 					else "Upgrade to Lv %d (%d)" % [Data.TIER_CAP[s.tier + 1], Data.UPGRADE_COST[s.tier]])
 				eject_button.disabled = s.trainees.is_empty()
 		elif not s.build.is_empty() and s.level > 0:
+			if s.build.special != "":
+				info.text += "\n" + Perks.title(s.build.special)
 			if s.stats.skill.is_empty() or s.stats.skill.shape == "weapon":
 				info.text += "\n%s: %d x %d damage" % [s.stats.weapon, s.stats.attacks, Skills.average(s.stats.dice) + s.stats.mod]
 			if not s.stats.skill.is_empty():

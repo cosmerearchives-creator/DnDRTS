@@ -3,8 +3,8 @@ extends Control
 const ART = preload("res://creator/ui/heroes.png")
 const GOLD = Color("f5d393")
 const IVORY = Color("fff0d4")
-const SHORT = {"race":"Race","appearance":"Looks","background":"Origin","class":"Class","scores":"Scores","features":"Traits","attacks":"Attack","gear":"Gear","sheet":"Review"}
-const TITLES = {"race":"Select Your Race","class":"Select Your Class","background":"Select Your Background","gear":"Select Equipment"}
+const SHORT = {"race":"Race","appearance":"Looks","background":"Origin","class":"Class","scores":"Scores","specialty":"Special","attacks":"Attack","gear":"Gear","sheet":"Review"}
+const TITLES = {"race":"Select Your Race","class":"Select Your Class","background":"Select Your Background","specialty":"Choose a Specialty","gear":"Select Equipment"}
 var owner_ui
 var rail := ScrollContainer.new()
 var steps := VBoxContainer.new()
@@ -119,10 +119,6 @@ func _init(controller):
 func adjust_level(delta):
 	var ui = owner_ui
 	ui.c.level = clampi(ui.c.level+delta,1,int(ui.rules.pack.max_level))
-	if ui.stage=="features" and ui.host.box.get_child_count():
-		var panel = ui.host.box.get_child(-1)
-		if panel.get("tab") != null:
-			ui.feature_tab = panel.tab
 	ui.notice = ""
 	ui.refresh(true)
 
@@ -192,7 +188,7 @@ const CARDS = {
 	"background":[preload("res://creator/ui/backgrounds.png"),3,2]
 }
 
-# Path atlases share the grid and class order of classes.png. Icons are used until a sheet exists.
+# The specialty portraits.
 var path_sheets := {}
 
 func path_sheet(index: int):
@@ -283,10 +279,9 @@ func populate_stats(result):
 	values.set_anchors_and_offsets_preset(PRESET_FULL_RECT,PRESET_MODE_MINSIZE,4)
 	values.mouse_filter = MOUSE_FILTER_IGNORE
 	values.add_theme_constant_override("separation",0)
-	var race: bool = owner_ui.stage == "race"
-	var s = result.stats
-	var keys = ["Abilities","STR","DEX","CON","INT","WIS","CHA","HP","AC","Initiative","Speed","Proficiency","Details"]
-	var names = {"Abilities":"Race bonus" if race else "Abilities","Initiative":"Init","Proficiency":"Prof","Details":"Details  ›"}
+	var s = result.stats.merged(result.shown,true)
+	var keys = ["Abilities","STR","DEX","CON","INT","WIS","CHA","HP","AC","Damage","Speed","To hit","Details"]
+	var names = {"HP":"Health","AC":"Armor","Details":"Details  ›"}
 	var icon := 0
 	for key in keys:
 		var row := HBoxContainer.new()
@@ -303,11 +298,6 @@ func populate_stats(result):
 			parts.append(str(s[key]))
 			if result.mods.has(key):
 				bonus = int(s[key] - owner_ui.c.scores[owner_ui.rules.pack.attributes.find(key)])
-				if race:
-					bonus = int(owner_ui.rules.items[owner_ui.c.race].bonus[owner_ui.rules.pack.attributes.find(key)])
-					parts.append("(%+d)" % bonus if bonus else "")
-			elif key == "Speed":
-				parts[1] += " ft"
 		for column in parts.size():
 			var line := Label.new()
 			line.text = parts[column]
@@ -315,7 +305,7 @@ func populate_stats(result):
 			if header:
 				line.add_theme_font_override("font",serif)
 			var color := GOLD if header else IVORY
-			if bonus != 0 and column == (2 if race else 1):
+			if bonus != 0 and column == 1:
 				color = Color("b5e580") if bonus > 0 else Color("ed9984")
 			line.add_theme_color_override("font_color",color)
 			line.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -327,7 +317,7 @@ func populate_stats(result):
 				line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			elif column > 0:
 				line.size_flags_horizontal = SIZE_FILL
-				line.custom_minimum_size.x = (27 if column==2 else 18) if parts.size()==3 else 36
+				line.custom_minimum_size.x = 28
 				line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			row.add_child(line)
 

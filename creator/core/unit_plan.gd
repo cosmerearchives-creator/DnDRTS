@@ -13,13 +13,9 @@ func _init(pack):
 			continue
 		var steps = []
 		tiers[job.id] = steps
-		var slots = job.get("slots",[])
-		for i in slots.size():
-			var tier = slots[i].size()
-			if tier <= steps.size():
-				continue
-			var pool = attacks.values().filter(func(a): return job.id in a.classes and a.tier==tier)
-			steps.append({"level":i+1,"tier":tier,"pool":pool})
+		for i in job.get("tiers",[]).size():
+			var pool = attacks.values().filter(func(a): return job.id in a.classes and a.tier==i+1)
+			steps.append({"level":int(job.tiers[i]),"tier":i+1,"pool":pool})
 
 func unlocked(c):
 	return tiers[c["class"]].filter(func(step): return step.level<=c.level)
@@ -36,7 +32,7 @@ func assign(c,step,id):
 	c.attacks[job][str(step.level)] = id
 
 func valid(c):
-	if not c.get("attacks") is Dictionary or not c.cantrips.is_empty() or not c.prepared.is_empty():
+	if not c.get("attacks") is Dictionary:
 		return false
 	for job in c.attacks:
 		var picks = c.attacks[job]

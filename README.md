@@ -1,6 +1,6 @@
 # DnDRTS
 
-A mobile RTS in the style of Red Alert 2 where you train individual people in D&D classes instead of building finished units. Made with Godot 4.8.
+A mobile RTS in the style of Red Alert 2 where you train individual people in fantasy classes instead of building finished units. Made with Godot 4.8.
 
 Run it: open the folder in Godot and press F5, or run `godot --path .`
 
@@ -55,6 +55,8 @@ Units exported from the separate app with Save RTS ZIP still work: tap Import ZI
 
 Each tap on a portrait buys one: they walk to the right school and train as that build. Hold a portrait to cancel one, or hold twice with none queued to take the build off the page (it stays in the library).
 
+Units made in the unit builder also get one of three specialties for their class, and one bonus each from their race and background. All of them are listed in `scripts/perks.gd`.
+
 Damage never varies: every spell and weapon does its average, and there are no critical hits. Attacks can still miss and foes can still resist.
 
 A unit has one main attack, which changes at the levels chosen in the creator. All 98 attacks the creator offers work here; they are rows in `scripts/skills.gd`. Units with no attack chosen use their weapon.
@@ -82,7 +84,8 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/data.gd`: all costs, stats and balance numbers
 - `scripts/skills.gd`: every attack from the Character Creator, one row each
 - `scripts/builds.gd`: reads the creator's ZIP files
-- `creator/`: the unit builder, trimmed from the Character Creator's alpha 12. Its rules content is under the licences in `creator/5e-database-LICENSE.md` and on its Credits page
+- `creator/`: the unit builder, trimmed from the Character Creator's alpha 12.
+- `scripts/perks.gd`: what every specialty, race and background does, for the game and the builder alike
 - `scripts/workshop.gd`: opens the unit builder over the game and hands saved units over
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar

@@ -57,6 +57,20 @@ var marked := false            # the next attack against it rolls twice and take
 var mocked := false            # rolls its next attack twice and takes the worse
 var inspired := false          # adds 1d6 to its next attack roll
 
+# What specialties do; see perks.gd.
+var burn_left := 0.0           # fire damage still to come
+var burn_tick := 0.0
+var burn_by = null
+var ward := 0.0                # an ally's protection, until warded
+var warded := 0.0
+var might := 0.0
+var mighty := 0.0
+var trick_ready := 0.0
+var raise_ready := 0.0
+var undying_ready := 0.0
+var splashed := -9.0
+var expires := INF             # raised skeletons fall apart again
+
 var size := 0.28
 var flying := false
 var burned := -9.0             # when fire or acid last hurt it; trolls stop healing
@@ -82,6 +96,11 @@ func refresh(full_heal: bool) -> void:
 	stats = Builds.stats(build, level) if not build.is_empty() and level > 0 else Data.stats(kind, level)
 	max_hp = stats.hp
 	hp = max_hp if full_heal else maxi(1, max_hp - missing)
+
+
+## How strong one effect from perks.gd is on this unit, 0 without it.
+func perk(key: String) -> float:
+	return build.perks.get(key, 0.0) if not build.is_empty() else 0.0
 
 
 func radius() -> float:

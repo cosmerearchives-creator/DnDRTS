@@ -122,7 +122,7 @@ func progression():
 	picker.item_selected.connect(func(i):advance(i+1))
 	row.add_child(picker)
 	action(row,"+",advance.bind(c.level+1)).disabled = c.level==rules.pack.max_level
-	text_line(body,"%s   ·   HP %d   ·   Proficiency +%d" % [job.name,r.stats.HP,r.stats.Proficiency],16,true)
+	text_line(body,"%s   ·   Health %d   ·   Damage %d" % [job.name,r.shown.HP,r.shown.Damage],16,true)
 	var points = rules.allocations(c)
 	var left = rules.point_budget(c)-points.size()
 	if rules.point_budget(c)>0:
@@ -132,42 +132,26 @@ func progression():
 		body.add_child(grid)
 		for key in rules.pack.attributes:
 			var total = r.stats[key]
-			var cap = 24 if job.id=="barbarian" and c.level==20 and key in ["STR","CON"] else 20
-			action(grid,"%s  %d" % [key,total],spend.bind(key)).disabled = left==0 or total>=cap
+			action(grid,"%s  %d" % [key,total],spend.bind(key)).disabled = left==0 or total>=20
 		action(body,"Reset increases",spend.bind("")).disabled = points.is_empty()
-	var chosen = rules.path(c)
-	if chosen.size():
-		action(body,chosen.name if c.level>=chosen.level else "%s   ·   Level %d" % [job.path_title,chosen.level],ui.go_features.bind("path"))
-	var made := 0
-	var needed := 0
-	for group in rules.groups(c):
-		made += rules.picks(c,group).size()
-		needed += rules.picks(c,group).size()+rules.open_picks(c,group)
-	if needed:
-		action(body,"Class choices   ·   %d / %d" % [made,needed],ui.go_features.bind("picks"))
-	var feat_slots = rules.improvement_slots(c).size()
-	if feat_slots:
-		action(body,"Feats   ·   %d / %d improvements" % [rules.feats(c).size(),feat_slots],ui.go_features.bind("feats"))
+	action(body,"Specialty   ·   " + rules.specialty(c.specialty).name,ui.go.bind("specialty"))
 	if rules.casting(c):
 		action(body,"Edit primary attacks",ui.go.bind("attacks"))
-	for n in range(c.level,0,-1):
-		var active = rules.tags(c,n)
-		if active.size():
-			text_line(body,"Level %d" % n,17,true)
-			text_line(body,"   •   ".join(active),15)
-	for n in range(c.level+1,int(rules.pack.max_level)+1):
-		var tags = rules.tags(c,n)
-		if tags.is_empty():
-			continue
-		text_line(body,"Next unlock   ·   Level %d" % n,17,true)
-		text_line(body,"   •   ".join(tags),15)
-		break
+	# What comes next.
+	for step in rules.unit.tiers[job.id]:
+		if step.level>c.level:
+			text_line(body,"Level %d   ·   A stronger spell" % step.level,15)
+			break
+	for n in job.improvements:
+		if n>c.level:
+			text_line(body,"Level %d   ·   2 ability points" % n,15)
+			break
 
 func review(index):
 	if index==2:
 		progression()
 		return
-	var items = [["Profile"],["Tags","Path & feats","Traits","Training","Equipment","Attacks"]][index]
+	var items = [["Profile"],["Specialty","Traits","Equipment","Attacks"]][index]
 	var r = ui.rules.calculate(c)
 	if index == 0:
 		if r.issues.size():
@@ -183,18 +167,13 @@ func review(index):
 			var plate = PanelContainer.new()
 			plate.add_theme_stylebox_override("panel",ui.banner.style(false))
 			plate.size_flags_horizontal = SIZE_EXPAND_FILL
-			plate.custom_minimum_size.y = 61
+			plate.custom_minimum_size.y = 44
 			row.add_child(plate)
 			var lines = VBoxContainer.new()
 			lines.alignment = BoxContainer.ALIGNMENT_CENTER
 			plate.add_child(lines)
 			var stat = text_line(lines,"%s  %d  (%+d)" % [key,r.stats[key],r.mods[key]],15,true)
 			stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			var save_line = text_line(lines,"Save %+d" % r.stats[key+" save"],13)
-			save_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			if r.stats[key+" save"]!=r.mods[key]:
-				save_line.add_theme_color_override("font_color",Color("b5e580"))
-		text_line(body,"Green saves include proficiency.",13)
 	for key in items:
 		if not groups.has(key):
 			continue
@@ -219,11 +198,9 @@ func review(index):
 	action(actions,"Units",ui.host.show_page.bind(ui.host.LIBRARY))
 
 func roll_menu():
-	var keys = ["race","background","class","subclass","choices","scores","points","gear","name"]
+	var keys = ["race","background","class","specialty","scores","points","gear","name"]
 	if ui.rules.casting(c):
 		keys.append("attacks")
-	elif c["class"]=="fighter":
-		keys.append("style")
 	choose(0)
 	text_line(body,"Replace one category. Review other choices after rolling.",15,true)
 	var row = HBoxContainer.new()

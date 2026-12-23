@@ -3,23 +3,24 @@ extends RefCounted
 
 const Data = preload("res://scripts/data.gd")
 const Skills = preload("res://scripts/skills.gd")
+const Perks = preload("res://scripts/perks.gd")
 const FOLDER := "user://builds"
 const MOST_BYTES := 20000000
 const DIE := {"barbarian": 12, "fighter": 10, "paladin": 10, "ranger": 10, "bard": 8, "cleric": 8, "druid": 8, "monk": 8, "rogue": 8, "warlock": 8, "sorcerer": 6, "wizard": 6}
-# The creator's gear: name, dice, reach in cells.
+# The builder's gear: name, damage, reach in cells.
 const GEAR := {
-	"blade": ["Longsword", [1, 8], 1.3], "great": ["Greatsword", [2, 6], 1.3], "bow": ["Longbow", [1, 8], 7.5],
-	"staff": ["Quarterstaff", [1, 8], 1.3], "knife": ["Dagger", [1, 4], 1.3],
-	"barbarian_kit0": ["Greataxe", [1, 12], 1.3], "barbarian_kit1": ["Handaxe", [1, 6], 1.3],
-	"bard_kit0": ["Rapier", [1, 8], 1.3], "bard_kit1": ["Shortbow", [1, 6], 6.0],
-	"cleric_kit0": ["Mace", [1, 6], 1.3], "cleric_kit1": ["Light crossbow", [1, 8], 6.0],
-	"druid_kit0": ["Club", [1, 4], 1.3], "druid_kit1": ["Scimitar", [1, 6], 1.3],
-	"monk_kit0": ["Quarterstaff", [1, 8], 1.3], "monk_kit1": ["Shortsword", [1, 6], 1.3],
-	"paladin_kit0": ["Sword", [1, 8], 1.3], "paladin_kit1": ["Maul", [2, 6], 1.3],
-	"ranger_kit0": ["Longbow", [1, 8], 7.5], "ranger_kit1": ["Shortswords", [1, 6], 1.3],
-	"rogue_kit0": ["Rapier", [1, 8], 1.3], "rogue_kit1": ["Shortbow", [1, 6], 6.0],
-	"sorcerer_kit0": ["Quarterstaff", [1, 8], 1.3], "sorcerer_kit1": ["Dagger", [1, 4], 1.3],
-	"warlock_kit0": ["Shortbow", [1, 6], 6.0], "warlock_kit1": ["Dagger", [1, 4], 1.3],
+	"blade": ["Longsword", 5, 1.3], "great": ["Greatsword", 7, 1.3], "bow": ["Longbow", 5, 7.5],
+	"staff": ["Quarterstaff", 5, 1.3], "knife": ["Dagger", 3, 1.3],
+	"barbarian_kit0": ["Greataxe", 7, 1.3], "barbarian_kit1": ["Handaxe", 4, 1.3],
+	"bard_kit0": ["Rapier", 5, 1.3], "bard_kit1": ["Shortbow", 4, 6.0],
+	"cleric_kit0": ["Mace", 4, 1.3], "cleric_kit1": ["Light crossbow", 5, 6.0],
+	"druid_kit0": ["Club", 3, 1.3], "druid_kit1": ["Scimitar", 4, 1.3],
+	"monk_kit0": ["Quarterstaff", 5, 1.3], "monk_kit1": ["Shortsword", 4, 1.3],
+	"paladin_kit0": ["Sword", 5, 1.3], "paladin_kit1": ["Maul", 7, 1.3],
+	"ranger_kit0": ["Longbow", 5, 7.5], "ranger_kit1": ["Shortswords", 4, 1.3],
+	"rogue_kit0": ["Rapier", 5, 1.3], "rogue_kit1": ["Shortbow", 4, 6.0],
+	"sorcerer_kit0": ["Quarterstaff", 5, 1.3], "sorcerer_kit1": ["Dagger", 3, 1.3],
+	"warlock_kit0": ["Shortbow", 4, 6.0], "warlock_kit1": ["Dagger", 3, 1.3],
 }
 
 
@@ -123,7 +124,15 @@ static func parse(data) -> Dictionary:
 				elif attack != "":
 					unknown.append(attack)
 	plan.sort_custom(func(a, b): return a.level < b.level)
+	# Units saved before specialties existed have none, and fight as they always did.
+	var special := str(picks.get("specialty", ""))
+	var perks := {}
+	if Perks.SPECIAL.has(special) and Perks.SPECIAL[special][0] == kind:
+		perks = Perks.of(special, str(picks.get("race", "")), str(picks.get("background", "")))
+	else:
+		special = ""
 	return {"error": "", "build": {
+		"special": special, "perks": perks,
 		"id": id, "name": str(unit.get("name", "Unnamed")).strip_edges().left(40), "kind": kind, "max_level": level,
 		"die": die, "average": average, "hp_level": (_num(s, "HP", die + (level - 1) * average) - die - (level - 1) * average) / level,
 		"ac": int(_num(s, "AC", 10)), "hit": int(_num(s, "Attack", prof + 3)) - prof, "mod": int(_num(s, "Damage", 3)),
@@ -143,7 +152,8 @@ static func stats(b: Dictionary, level: int) -> Dictionary:
 	var prof := Data.proficiency(level)
 	var g: Array = GEAR[b.gear]
 	var id := skill_at(b, level)
-	var out := {"hp": maxi(1, roundi(b.die + (level - 1) * b.average + level * b.hp_level)), "ac": b.ac, "hit": prof + b.hit, "dice": g[1], "mod": b.mod,
+	var p: Dictionary = b.perks
+	var out := {"hp": maxi(1, roundi(b.die + (level - 1) * b.average + level * b.hp_level)), "ac": b.ac, "hit": prof + b.hit, "dice": [0, 0], "mod": g[1] + b.mod,
 		"attacks": Data.attacks(b.kind, level) if b.kind in ["barbarian", "fighter", "monk", "paladin", "ranger"] else 1,
 		"range": g[2], "speed": 2.2 * b.speed / 30.0, "xp": 50 * level, "weapon": g[0], "spell_hit": prof + b.spell, "skill": {}, "every": Data.ROUND, "technique": {}}
 	if id == "":
@@ -157,4 +167,11 @@ static func stats(b: Dictionary, level: int) -> Dictionary:
 			out.range = s.range
 		if s.damage > 0 or s.kill > 0:
 			out.every = s.every
+	out.hp = roundi(out.hp * (1.0 + p.get("hp", 0.0)))
+	out.ac += int(p.get("ac", 0))
+	out.hit += int(p.get("hit", 0))
+	out.spell_hit += int(p.get("hit", 0))
+	out.speed *= 1.0 + p.get("speed", 0.0)
+	if out.range > 2.0:
+		out.range += p.get("range", 0.0)
 	return out

@@ -484,3 +484,164 @@ func test_techniques() -> void:
 	check(b.plan.is_empty() and Builds.stats(b, 15).technique.name == "Steel Tempest", "an imported fighter learns Steel Tempest")
 	check(Builds.stats(a_build("fighter", "rts_cleave", 1), 20).technique.name == "Hew", "or what the creator picked")
 	check(Builds.stats(a_build("paladin", "rts_sunlit_strike", 1), 20).technique.is_empty(), "a paladin keeps its own")
+
+
+## A saved unit with these effects, standing in a quiet field.
+func a_hero(s, kind: String, perks: Dictionary, at: Vector2, team: int = 0, level: int = 10):
+	var b := a_build(kind, "", 1)
+	b.perks = perks
+	var u = s.add_unit("commoner", 0, team, at)
+	u.build = b
+	u.kind = kind
+	u.level = level
+	u.refresh(true)
+	return u
+
+
+func a_dummy(s, at: Vector2, hp: int = 1000):
+	var o = s.add_unit("ogre", 0, 1, at)
+	o.max_hp = hp
+	o.hp = hp
+	o.rooted = INF
+	o.stats.attacks = 0
+	return o
+
+
+func test_specialties() -> void:
+	const Perks = preload("res://scripts/perks.gd")
+	const Unit = preload("res://scripts/unit.gd")
+	# Every specialty can be saved, read and fought with.
+	for id in Perks.SPECIAL:
+		var kind: String = Perks.SPECIAL[id][0]
+		var made: Dictionary = Builds.parse({"format": "character-creator-rts-unit", "schema": 1, "stats": {"HP": 80, "AC": 13, "Attack": 9, "Damage": 5, "Speed": 30, "Proficiency": 4},
+			"unit": {"id": "x", "choices": {"class": kind, "level": 10, "race": "human", "background": "scribe", "specialty": id, "gear": kind + "_kit0" if kind not in ["fighter", "wizard"] else "staff"}}}).build
+		check(made.special == id and made.perks.has("study") and made.perks.has("thrift") and made.perks.size() >= 3, "%s arrives in the game" % id)
+		var f = arena()
+		var u = f.add_unit("commoner", 0, 0, Vector2(20, 20))
+		u.build = made
+		u.kind = kind
+		u.level = 10
+		u.refresh(true)
+		var o = a_dummy(f, Vector2(21, 20))
+		f.order_attack([u], o)
+		run(f, 6.0)
+		check(o.hp < 1000, "%s fights" % id)
+	check(Builds.read("res://builds/hero_d023f40a2006284dd751.zip").build.perks.is_empty(), "units from before have none")
+	# Plain numbers.
+	var base := Builds.stats(a_build("ranger", "", 1).merged({"gear": "bow"}, true), 10)
+	var more := Builds.stats(a_build("ranger", "", 1).merged({"gear": "bow", "perks": {"hp": 0.1, "ac": 2, "hit": 1, "speed": 0.2, "range": 2}}, true), 10)
+	check(more.hp == roundi(base.hp * 1.1) and more.ac == base.ac + 2 and more.hit == base.hit + 1 and is_equal_approx(more.speed, base.speed * 1.2) and more.range == base.range + 2, "health, armor, aim, speed, reach")
+	# Damage given and taken.
+	var s = arena()
+	var o = a_dummy(s, Vector2(21, 20))
+	for row in [[{"power": 0.1}, 1000, 110], [{"finish": 0.4}, 1000, 100], [{"finish": 0.4}, 499, 140], [{"opener": 0.75}, 1000, 175], [{"opener": 0.75}, 900, 100], [{"giants": 0.35}, 900, 135], [{"rage": 0.5}, 900, 100], [{"pack": 0.25}, 900, 100]]:
+		o.hp = row[1]
+		check(s._worth(a_hero(s, "fighter", row[0], Vector2(40, 40)), o, 100) == row[2], "%s makes 100 into %d" % [row[0], row[2]])
+	var angry = a_hero(s, "barbarian", {"rage": 0.5, "pack": 0.25}, Vector2(20, 20))
+	angry.hp = 1
+	a_hero(s, "fighter", {}, Vector2(21, 21))
+	check(s._worth(angry, o, 100) == 175, "hurt and with a friend beside the foe")
+	check(s._worth(o, a_hero(s, "monk", {"tough": 0.2}, Vector2(50, 50)), 100) == 80, "tough")
+	# Helpers: guards and horns reach friends nearby, not far ones, and end with their bearer.
+	s = arena()
+	var near = s.add_unit("fighter", 5, 0, Vector2(21, 20))
+	var far = s.add_unit("fighter", 5, 0, Vector2(35, 20))
+	var helper = a_hero(s, "bard", {"ward": 0.12, "might": 0.12}, Vector2(20, 20))
+	var foe = a_dummy(s, Vector2(60, 60))
+	run(s, 1.0)
+	check(s._worth(foe, near, 100) == 88 and s._worth(near, foe, 100) == 112 and s._worth(foe, far, 100) == 100, "ward and might")
+	s._kill(helper, null)
+	run(s, 1.5)
+	check(s._worth(foe, near, 100) == 100, "until the helper falls")
+	# What a hit sets off.
+	s = arena()
+	var hero = a_hero(s, "rogue", {"burn": 0.3, "chill": 2.5, "weaken": 3.0, "root": 2.5, "mock": 1, "drain": 0.15, "splash": 0.5}, Vector2(20, 20))
+	hero.hp = 10
+	hero.struck = 1.0
+	o = a_dummy(s, Vector2(21, 20))
+	o.rooted = 0.0
+	var beside = a_dummy(s, Vector2(21, 21))
+	var away = a_dummy(s, Vector2(28, 20))
+	s._hurt(hero, o, 100, 0.0)
+	s._hurt(hero, o, 100, 0.0)
+	check(o.hp == 800 and beside.hp == 950 and away.hp == 1000, "splash once an attack, only beside (%d, %d)" % [o.hp, beside.hp])
+	check(hero.hp == 40, "drain (%d)" % hero.hp)
+	check(o.slowed > s.time and o.weak > s.time and o.rooted > s.time and o.mocked, "slowed, weakened, rooted and distracted")
+	hero.stats.attacks = 0
+	run(s, 12.0)
+	check(o.hp == 740, "burns for 30%% more (%d)" % o.hp)
+	# Thorns, up close only.
+	s = arena()
+	hero = a_hero(s, "druid", {"thorns": 0.4}, Vector2(20, 20))
+	hero.max_hp = 999
+	hero.hp = 999
+	o = a_dummy(s, Vector2(21, 20))
+	while hero.hp == 999:
+		s._strike(o, hero, {"hit": 30, "dice": [0, 0], "mod": 50}, "melee")
+	check(hero.hp == 949 and o.hp == 980, "thorns (%d)" % o.hp)
+	# Too stubborn to die, once a minute.
+	hero = a_hero(s, "fighter", {"undying": 0.2}, Vector2(60, 20))
+	hero.second_wind = 60.0
+	s.damage(hero, 9999, null)
+	check(hero.alive and hero.hp == ceili(hero.max_hp * 0.2), "stands up once")
+	s.damage(hero, 9999, null)
+	check(not hero.alive, "but not twice")
+	# Healing.
+	s = arena()
+	hero = a_hero(s, "cleric", {"regen": 0.02}, Vector2(20, 20))
+	hero.hp = 1
+	run(s, 10.0)
+	check(absi(hero.hp - 1 - roundi(hero.max_hp * 0.1)) <= 1, "regrows a tenth in 10 seconds (%d of %d)" % [hero.hp, hero.max_hp])
+	near = s.add_unit("fighter", 5, 0, Vector2(41, 20))
+	near.second_wind = 99.0
+	near.hp = 5
+	a_hero(s, "bard", {"mend": 1}, Vector2(40, 20))
+	run(s, 1.0)
+	check(near.hp == 21, "mends an ally (%d)" % near.hp)
+	# Skeletons.
+	s = arena()
+	hero = a_hero(s, "warlock", {"raise": 1}, Vector2(20, 20))
+	s.fallen = [{"pos": Vector2(22, 22), "time": 0.0}, {"pos": Vector2(22, 23), "time": 0.0}]
+	o = a_dummy(s, Vector2(21, 20), 99999)
+	s.order_attack([hero], o)
+	run(s, 3.0)
+	var risen: Array = s.units.filter(func(u): return u.kind == "skeleton")
+	check(risen.size() == 1 and risen[0].team == 0, "one gets up for you")
+	run(s, 45.0)
+	check(not risen[0].alive, "and falls apart later")
+	# Gold and lessons.
+	s = arena()
+	s.gold = 0
+	s._kill(a_dummy(s, Vector2(20, 20)), a_hero(s, "rogue", {"gold": 6}, Vector2(21, 20)))
+	check(s.gold == 6, "a purse from a foe")
+	check(s._lesson_cost(a_hero(s, "wizard", {"thrift": 0.2}, Vector2(30, 30))) == roundi(Data.train_cost(11) * 0.8), "cheaper lessons")
+	var times: Array = []
+	for perks in [{}, {"study": 0.25}, {"quick": 0.2}]:
+		s = arena()
+		s.gold = 100000
+		var b = s.add_building("shrine", 0, Vector2i(12, 5))
+		s.add_building("house", 0, Vector2i(5, 12))
+		b.tier = 3
+		b.target_level = 10
+		hero = a_hero(s, "wizard", perks, Vector2(14, 9), 0, 1)
+		s.order_train([hero], b)
+		var t0: float = s.time
+		while hero.level < 5 and s.time < 200.0:
+			s.tick(DT)
+		times.append(s.time - t0)
+	check(times[1] < times[0] * 0.86 and absf(times[2] - times[0]) < 1.0, "learns faster %s" % [times])
+	var hits: Array = []
+	for perks in [{}, {"quick": 0.2}]:
+		s = arena()
+		hero = a_hero(s, "barbarian", perks, Vector2(20, 20))
+		o = a_dummy(s, Vector2(21, 20), 9999999)
+		s.order_attack([hero], o)
+		var n := 0
+		var last := -9.0
+		for i in 30 * 60:
+			s.tick(DT)
+			if hero.struck != last:
+				last = hero.struck
+				n += 1
+		hits.append(n)
+	check(absf(float(hits[1]) / hits[0] - 1.2) < 0.06, "attacks faster %s" % [hits])
