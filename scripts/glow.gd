@@ -6,6 +6,9 @@ const FIRE := Color("ff9238")
 const ELDRITCH := Color("6dff3a")
 const MANA := Color("3aa8ff")
 const KINDS := {"fire": FIRE, "eld": ELDRITCH, "mana": MANA}
+const SPELLS := {"bard": Color("d65cff"), "cleric": Color("ffcf6a"), "druid": Color("ff8a2a"), "sorcerer": Color("ff6a1c"), "wizard": Color("5ab4ff")}
+# Classes that carry a light: its colour, size and strength.
+const CARRIED := {"warlock": [ELDRITCH, 13, 0.6], "wizard": [MANA, 13, 0.6], "druid": [Color("a8ff3a"), 9, 0.4], "cleric": [Color("ffcf6a"), 11, 0.5], "sorcerer": [FIRE, 15, 0.55]}
 
 var view
 
@@ -17,7 +20,7 @@ func _ready() -> void:
 
 
 func light(p: Vector2, r: float, col: Color, strength: float) -> void:
-	draw_texture_rect_region(Art.ATLAS, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Art.SPRITES.glow[0], Color(col, strength))
+	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Art.SPRITES.glow[0], Color(col, strength))
 
 
 func _draw() -> void:
@@ -30,8 +33,9 @@ func _draw() -> void:
 			var flicker := 0.9 + 0.1 * sin(time * 7.0 + t.id) * sin(time * 4.3 + t.id * 2.0)
 			for l in Art.LIGHTS.get(t.kind, []):
 				light(p + l[0], l[1], KINDS[l[2]], l[3] * flicker)
-		elif t.kind == "warlock":
-			light(p + Art.TIPS[view.direction(t.facing) * 11 + view.frame(t)], 13, ELDRITCH, 0.6)
+		elif CARRIED.has(t.kind):
+			var c: Array = CARRIED[t.kind]
+			light(p + Art.TIPS[t.kind][view.direction(t.facing) * 11 + view.frame(t)], c[1], c[0], c[2])
 	for e in view.main.sim.effects:
 		if e.t < 0.0:
 			continue
@@ -43,6 +47,17 @@ func _draw() -> void:
 				draw_polyline(pts, Color(ELDRITCH, 0.16 * f), 16)
 				draw_polyline(pts, Color(ELDRITCH, 0.4 * f), 7)
 				light(to, 34, ELDRITCH, 0.5 * f)
+			"shot":
+				light((view.to_screen(e.from) + view.tip(e)).lerp(to, 1.0 - f), 20, SPELLS.get(e.kind, Color.WHITE), 0.8)
+			"fireball":
+				light(to, 60 + e.r * 45, FIRE, f)
+				light(to, 25 + e.r * 25, Color("ffe08a"), f)
+			"lightning":
+				light(to, 90, Color("9cc4ff"), 0.9 * f)
+			"smite":
+				light(to, 48, Color("ffcf6a"), 0.9 * f)
+			"heal":
+				light(to, 34, Color("6dff8a"), 0.7 * f)
 			"levelup":
 				light(to, 46, Color.GOLD, 0.6 * f)
 			"boom":

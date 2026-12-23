@@ -36,9 +36,9 @@ def lay(items, cols, w, h, ax, ay):
         o = m.place(me, at, rot, scale, bevel, smooth); lit.objects.link(o)
         spin = Matrix.Rotation(rot, 3, 'Z')
         if isinstance(mod, m.Model):
-            L = list(mod.lights) + [(p, "eld", .9) for k, p in mod.marks.items()]
+            L = list(mod.lights) + [(p, m.TIP_LIGHT[sheet], .9) for p in mod.marks.values() if sheet in m.TIP_LIGHT]
             for p, kind, power in L:
-                l = bpy.data.lights.new("p", 'POINT'); l.color = m.rgb({"fire": "ff8a35", "eld": "5dff6a", "mana": "3aa8ff"}[kind]); l.energy = power; l.shadow_soft_size = .06
+                l = bpy.data.lights.new("p", 'POINT'); l.color = m.rgb({"fire": "ff8a35", "eld": "5dff6a", "mana": "3aa8ff", "frost": "4aa8ff", "leaf": "b8ff3a", "holy": "ffcf6a"}[kind]); l.energy = power; l.shadow_soft_size = .06
                 lo = bpy.data.objects.new("p", l); sc.collection.objects.link(lo); q = spin @ (Vector(p) * scale); lo.location = at + q + (spin @ Vector((0, -.05, .03)) if mod.marks else Vector())
                 lo.light_linking.receiver_collection = lit
             if mod.lights: info["lights"][name] = [[*project(spin @ (Vector(p) * scale)), kind, power] for p, kind, power in mod.lights]
@@ -46,13 +46,13 @@ def lay(items, cols, w, h, ax, ay):
         info["sprites"].append([name, x, y, w, h, x + ax, y + ay])
     W = max(W, min(cols, len(items)) * w); H = y0 + math.ceil(len(items) / cols) * h
 
-BIG = {"ogre": 1.75, "orc": 1.22, "goblin": 0.82, "wagon": 1.2}
+BIG = {"ogre": 1.75, "orc": 1.22, "goblin": 0.82, "wagon": 1.2, "barbarian": 1.08}
 def turned(d): return math.pi / 2 - d * math.pi / 4   # d: map direction, 0 = +x, 2 = +y
 if sheet == "buildings":
     three = [("hall", m.hall, .95), ("refinery", m.refinery, 1), ("stronghold", m.stronghold, 1)]
-    two = [("well", m.well, .98), ("barracks", m.barracks, .97), ("shrine", m.pillar_shrine, .95), ("hut", m.hut, .98), ("tower", m.watch, .8)]
+    two = [("house", m.house, .98), ("range", m.archery, .97), ("barracks", m.barracks, .97), ("shrine", m.pillar_shrine, .95), ("hut", m.hut, .98), ("tower", m.watch, .8)]
     lay([(n, f(), 0, s, .011, False) for n, f, s in three], 3, 420, 330, 150, 250)
-    lay([(n, f(), 0, s, .011, False) for n, f, s in two], 5, 300, 240, 100, 175)
+    lay([(n, f(), 0, s, .011, False) for n, f, s in two], 6, 300, 240, 100, 175)
 elif sheet == "nature":
     tree = m.dead_tree if m.L["trees"] == "dead" else m.pine
     lay([("tree%d" % i, tree(i + (3 if look == "dead" else 0)), i * 1.7, (.92, .8, 1.0, .72)[i], 0, False) for i in range(4)], 4, 260, 200, 90, 160)

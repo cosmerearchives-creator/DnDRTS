@@ -42,8 +42,8 @@ func arena():
 
 
 func test_dnd_numbers() -> void:
-	check(Data.beams(4) == 1 and Data.beams(5) == 2 and Data.beams(10) == 2, "eldritch blast beams")
-	check(Data.beams(11) == 3 and Data.beams(17) == 4, "high level beams")
+	check(Data.stats("warlock", 4).attacks == 1 and Data.stats("warlock", 5).attacks == 2, "eldritch blast beams")
+	check(Data.stats("wizard", 5).dice == [2, 8], "cantrips grow at level 5")
 	check(Data.stats("warlock", 10).hit == 9, "level 10 warlock to-hit")
 	check(Data.stats("fighter", 5).attacks == 2, "extra attack")
 
@@ -52,11 +52,11 @@ func test_training() -> void:
 	var s = arena()
 	s.gold = 100000
 	var b = s.add_building("shrine", 0, Vector2i(12, 5))
-	s.add_building("well", 0, Vector2i(5, 12))
+	s.add_building("house", 0, Vector2i(5, 12))
 	var group: Array = []
 	for i in 7:
 		group.append(s.add_unit("commoner", 0, 0, Vector2(10 + i, 12)))
-	check(s.order_train(group, b) == 7, "all commoners accepted")
+	check(s.order_train(group, b, "warlock") == 7, "all commoners accepted")
 	run(s, 10.0, func(): return b.trainees.size() == 5)
 	check(b.trainees.size() == 5, "five slots fill, got %d" % b.trainees.size())
 	run(s, 60.0)
@@ -75,16 +75,76 @@ func test_training() -> void:
 	check(s.order_train([fighter], b) == 0, "fighters cannot join the shrine")
 
 
+func test_schools() -> void:
+	var taught: Array = []
+	for kind in Data.BUILDINGS:
+		taught += Data.BUILDINGS[kind].get("teaches", [])
+	check(taught.size() == 12 and Data.CLASSES.keys().all(func(k): return taught.count(k) == 1), "each class is taught in exactly one place")
+	var s = arena()
+	s.gold = 100000
+	s.add_building("house", 0, Vector2i(5, 12))
+	s.add_building("house", 0, Vector2i(5, 16))
+	var x := 8
+	for kind in ["barracks", "range", "shrine"]:
+		var b = s.add_building(kind, 0, Vector2i(x, 5))
+		x += 6
+		for c in b.def.teaches:
+			s.order_train([s.add_unit("commoner", 0, 0, Vector2(x, 10))], b, c)
+	run(s, 80.0, func(): return s.units.all(func(u): return u.level == 3))
+	check(Data.CLASSES.keys().all(func(k): return s.units.any(func(u): return u.kind == k and u.level == 3)), "all twelve classes can be trained")
+
+
+func test_housing() -> void:
+	var s = arena()
+	s.add_building("shrine", 0, Vector2i(12, 5))
+	var before: Vector2i = s.housing()
+	check(before == Vector2i(10, 8) and s.work_rate() == 1.0, "the hall houses the first workers")
+	for i in 30:
+		s.add_unit("fighter", 1, 0, Vector2(15 + i % 6, 15 + floori(i / 6.0)))
+	check(s.housing() == before, "an army needs no housing")
+	s.add_building("barracks", 0, Vector2i(16, 5))
+	check(s.work_rate() == 0.5, "too few homes means half speed")
+	s.add_building("house", 0, Vector2i(20, 5))
+	check(s.work_rate() == 1.0, "cottages fix it")
+
+
+## Every class fights the same orcs beside two fighters, and uses its own tricks.
+func test_classes() -> void:
+	var tricks := {"cleric": "heal", "paladin": "smite", "monk": "stun", "wizard": "fireball", "druid": "lightning", "bard": "inspire", "sorcerer": "shot", "ranger": "arrow", "rogue": "arrow", "warlock": "eldritch"}
+	for kind in Data.CLASSES:
+		var s = arena()
+		var seen := {}
+		for i in 4:
+			s.add_unit(kind, 6, 0, Vector2(20, 20 + i))
+		for i in 2:
+			s.add_unit("fighter", 6, 0, Vector2(21, 21 + i))
+		for i in 8:
+			s.add_unit("orc", 0, 1, Vector2(30 + i % 2, 19 + floori(i / 2.0)))
+		s.order_move(s.units.filter(func(u): return u.team == 0), Vector2(30, 21), true)
+		var took := 0.0
+		while took < 60.0 and s.units.any(func(u): return u.team == 1) and s.units.any(func(u): return u.team == 0):
+			s.tick(DT)
+			took += DT
+			for e in s.effects:
+				seen[e.type] = true
+			if kind == "barbarian" and s.units.any(func(u): return u.raging > s.time):
+				seen["rage"] = true
+		var left: int = s.units.filter(func(u): return u.team == 0).size()
+		print("   %-10s %4.1f s, %d of 6 left" % [kind, took, left])
+		check(not s.units.any(func(u): return u.team == 1), kind + "s beat the orcs")
+		check(seen.has(tricks.get(kind, "rage" if kind == "barbarian" else "melee")), kind + " uses its ability")
+
+
 func test_economy() -> void:
 	var s = Sim.new()
 	s.new_game()
 	s.next_raid = INF
-	check(not s.start_build("refinery"), "refinery needs a well")
-	check(s.start_build("well"), "well starts")
+	check(not s.start_build("refinery"), "refinery needs a cottage")
+	check(s.start_build("house"), "cottages start")
 	run(s, 7.0)
 	check(s.build.ready and s.gold == Data.START_GOLD - 300, "price drained exactly")
 	check(not s.place_build(Vector2i(60, 64)), "cannot build away from base")
-	check(s.place_build(s.HOME + Vector2i(4, -1)), "place well")
+	check(s.place_build(s.HOME + Vector2i(4, -1)), "place cottages")
 	s.start_build("refinery")
 	run(s, 11.0)
 	check(s.place_build(s.HOME + Vector2i(3, -6)), "place refinery")

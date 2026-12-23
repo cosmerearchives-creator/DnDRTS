@@ -6,11 +6,13 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 
 ## How to play
 
-1. Build a Mana Well, then a Gold Refinery (comes with a wagon that mines gold for you).
-2. Build a Barracks (fighters), then a Pact Shrine (warlocks).
-3. Recruit commoners, select them and click a school to train them.
+1. Build Cottages, then a Gold Refinery (comes with a wagon that mines gold for you).
+2. Build schools: a Barracks for melee (Barbarian, Fighter, Monk, Paladin), an Archery Range for archers (Ranger, Rogue) and an Arcane Circle for spellcasters (Bard, Cleric, Druid, Sorcerer, Warlock, Wizard).
+3. Recruit commoners, select them, tap a school and pick a class. Or tap a school and then a class to train one commoner at a time.
 4. Upgrade schools to raise the level cap: 3, then 6, then 10. Units can go back for more training.
 5. Destroy the warchief's camp in the dead lands and the goblin outpost in the snow. Raids start after about 3.5 minutes.
+
+Gold is the only resource. Buildings need workers, and cottages house them: run short and everything you build or train takes twice as long. Your army needs no housing.
 
 The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
 
@@ -42,6 +44,7 @@ arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P
 - `scripts/main.gd`: input and camera
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
+- `tests/classes.gd`: takes close-ups of all twelve classes fighting
 - `tests/bench.gd`: times a 120 unit battle
 
 Android build: `godot --headless --path . --export-debug Android build/DnDRTS.apk`

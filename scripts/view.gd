@@ -208,7 +208,7 @@ func _ore(c: Vector2i, amount: int, screen: Rect2) -> void:
 	var flip := -1.0 if h % 2 == 0 else 1.0
 	p += Vector2(floori(h / 8.0) % 15 - 7, floori(h / 128.0) % 9 - 4)
 	var grow: float = a[2] * (0.8 + (floori(h / 2048.0) % 5) * 0.08)
-	draw_texture_rect_region(Art.ATLAS, Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
+	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
 
 
 ## Draws an atlas sprite with its anchor at p, in the current transform.
@@ -217,7 +217,7 @@ func _sprite(sprite: String, p: Vector2) -> void:
 
 
 func _draw_art(a: Array, p: Vector2) -> void:
-	draw_texture_rect_region(Art.ATLAS, Rect2(p - a[1] * a[2], a[0].size * a[2]), a[0])
+	draw_texture_rect_region(Art.SHEETS[a[3]], Rect2(p - a[1] * a[2], a[0].size * a[2]), a[0])
 
 
 ## A little contact shadow plus a faint team colour, so both sides are easy to tell apart in the dark.
@@ -225,8 +225,8 @@ func _shadow(u) -> void:
 	var p := to_screen(u.pos)
 	var w: float = 30.0 if u.radius() < 0.4 else 54.0
 	var region: Rect2 = Art.SPRITES.glow[0]
-	draw_texture_rect_region(Art.ATLAS, Rect2(p - Vector2(w, w * 0.5) * 0.75, Vector2(w, w * 0.5) * 1.5), region, Color(TEAM[u.team], 0.55))
-	draw_texture_rect_region(Art.ATLAS, Rect2(p - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), region, Color(0, 0, 0, 0.45))
+	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w * 0.5) * 0.75, Vector2(w, w * 0.5) * 1.5), region, Color(TEAM[u.team], 0.55))
+	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), region, Color(0, 0, 0, 0.45))
 
 
 func _bar(at: Vector2, w: float, frac: float, col: Color) -> void:
@@ -269,6 +269,8 @@ func _unit(u) -> void:
 	else:
 		i = i * FRAMES + frame(u)
 	_draw_art(Art.UNITS[u.kind][i], p)
+	if u.raging > main.sim.time:
+		_ring(u.pos, 0.42, Color(1, 0.25, 0.1, 0.8))
 	var top := p - Vector2(0, TALL.get(u.kind, 41.0) + 5.0)
 	var frac: float = float(u.hp) / u.max_hp
 	if u in main.selected or frac < 1.0:
@@ -277,11 +279,16 @@ func _unit(u) -> void:
 		levels.append([top + Vector2(-9, -3), str(u.level), Color.GOLD if u.level >= 10 else Color.WHITE])
 
 
+## Where a spell or arrow leaves the attacker, from its feet.
+static func tip(e: Dictionary) -> Vector2:
+	return Art.TIPS[e.kind][direction(e.facing) * FRAMES + 9] if Art.TIPS.has(e.kind) else Vector2(0, -24)
+
+
 ## The jagged path of an Eldritch Blast. It flickers, but both layers must agree within a frame.
 static func beam_points(e: Dictionary) -> PackedVector2Array:
 	var to := to_screen(e.to) - Vector2(0, 14)
 	var from := to_screen(e.from)
-	from += Art.TIPS[direction(e.facing) * FRAMES + 9]  # the tip of the staff
+	from += tip(e)
 	var n := (to - from).orthogonal().normalized()
 	var pts := PackedVector2Array()
 	for i in 9:
@@ -311,6 +318,46 @@ func _effect(e: Dictionary) -> void:
 			var from := to_screen(e.from) - Vector2(0, 80 if e.tower else 14)
 			var head := from.lerp(to, f)
 			draw_line(head, head - (to - from).normalized() * 16, Color("d9c7a0"), 2.5)
+		"arrow":
+			var from := to_screen(e.from) + tip(e)
+			var head := from.lerp(to, f)
+			draw_line(head, head - (to - from).normalized() * 13, Color("d9c7a0"), 1.6)
+		"shot":
+			var from := to_screen(e.from) + tip(e)
+			var head := from.lerp(to, f)
+			var col: Color = Glow.SPELLS.get(e.kind, Color.WHITE)
+			draw_line(head, head - (to - from) * minf(f, 0.25), Color(col, 0.7), 3.0)
+			draw_circle(head, 2.6, col.lightened(0.6))
+		"lightning":
+			var pts := PackedVector2Array()
+			for i in 9:
+				var off := float(absi(hash(Vector3i(Engine.get_process_frames() >> 1, i, int(to.x)))) % 100) / 5.0 - 10.0
+				pts.append(to + Vector2(0.0 if i == 8 else off, 12 - (8 - i) * 34))
+			draw_polyline(pts, Color(0.75, 0.88, 1, 1 - f), 3.5)
+			draw_polyline(pts, Color(1, 1, 1, 1 - f), 1.4)
+		"roots":
+			# Thorny vines around everyone caught.
+			var fade := minf(1.0, (1.0 - f) * 4.0)
+			for i in 26:
+				var a := i * 2.4
+				var root: Vector2 = to_screen(e.to + Vector2.from_angle(a) * e.r * sqrt((i + 0.5) / 26.0))
+				var tall := (9.0 + i * 7 % 8) * minf(1.0, f * 14.0)
+				var curl := cos(a) * 7.0
+				var pts := PackedVector2Array()
+				for k in 7:
+					var h := k / 6.0
+					pts.append(root + Vector2(curl * sin(h * 4.2), -tall * sin(h * 2.2)))
+				draw_polyline(pts, Color(0.1, 0.13, 0.04, fade), 3.4)
+				draw_polyline(pts, Color(0.27, 0.36, 0.12, fade), 1.8)
+		"stun":
+			for i in 3:
+				_star(to - Vector2(0, 24) + Vector2(cos(e.t * 6.0 + i * TAU / 3.0) * 9.0, sin(e.t * 6.0 + i * TAU / 3.0) * 4.0), 3.5, Color(1, 0.9, 0.4, 1 - f * f))
+		"smite":
+			draw_line(to + Vector2(0, 12), to - Vector2(0, 70), Color(1, 0.93, 0.65, 1 - f), 5.0 * (1 - f) + 1.0)
+		"inspire":
+			_label(to - Vector2(0, 24 + f * 14), "+d6", Color("e39bff"), 1 - f, 12)
+		"heal":
+			_label(to - Vector2(0, 18 + f * 18), e.text, Color("8dff9a"), 1 - f, 13)
 		"melee":
 			var a := (to - to_screen(e.from)).angle()
 			draw_arc(to, 9, a - 1.2 + f, a + 1.2 + f, 8, Color(1, 1, 1, 1 - f), 2.5)

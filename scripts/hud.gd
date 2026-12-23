@@ -11,7 +11,7 @@ var main
 var wide := WIDTH          # sidebar width including any camera cutout
 var panel := PanelContainer.new()
 var gold_label := Label.new()
-var mana_label := Label.new()
+var house_label := Label.new()
 var pages := {}
 var tabs := {}
 var page := "build"
@@ -21,6 +21,8 @@ var last_selection: Array = []
 var info := Label.new()
 var school := VBoxContainer.new()
 var level_label := Label.new()
+var class_grid: GridContainer
+var class_buttons := {}
 var upgrade_button: Button
 var eject_button: Button
 var sell_button: Button
@@ -65,9 +67,9 @@ func _ready() -> void:
 	map.main = main
 	map.custom_minimum_size = Vector2(0, 128)
 	col.add_child(map)
-	_text(mana_label, 16, Color.WHITE)
-	mana_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(mana_label)
+	_text(house_label, 16, Color.WHITE)
+	house_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(house_label)
 
 	var row := HBoxContainer.new()
 	col.add_child(row)
@@ -232,26 +234,35 @@ func _info_page() -> VBoxContainer:
 	box.add_child(info)
 	box.add_child(school)
 	school.add_theme_constant_override("separation", 8)
+	class_grid = _grid(school)
+	for kind in Data.CLASSES:
+		var b := _button(Data.CLASSES[kind].name, func(): main.learn(_building(), kind), Vector2(123, 44))
+		class_grid.add_child(b)
+		class_buttons[kind] = b
 	var row := HBoxContainer.new()
 	school.add_child(row)
-	row.add_child(_button("-", func(): _change_target(-1), Vector2(62, 60)))
+	row.add_child(_button("-", func(): _change_target(-1), Vector2(62, 54)))
 	_text(level_label, 17, Color.WHITE)
 	level_label.size_flags_horizontal = SIZE_EXPAND_FILL
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(level_label)
-	row.add_child(_button("+", func(): _change_target(1), Vector2(62, 60)))
+	row.add_child(_button("+", func(): _change_target(1), Vector2(62, 54)))
 	upgrade_button = _button("", func():
 		if _building() != null and not main.sim.upgrade(_building()):
-			main.sim.say("Not enough gold"), Vector2(0, 58))
+			main.sim.say("Not enough gold"), Vector2(0, 50))
 	school.add_child(upgrade_button)
-	eject_button = _button("Send everyone out", func():
+	eject_button = _button("Send all\nout", func():
 		if _building() != null:
 			main.sim.eject(_building()), Vector2(0, 58))
-	school.add_child(eject_button)
 	sell_button = _button("", func():
 		if _building() != null:
 			main.sim.sell(_building()), Vector2(0, 58))
-	box.add_child(sell_button)
+	var last := HBoxContainer.new()
+	last.add_theme_constant_override("separation", 8)
+	box.add_child(last)
+	for x in [eject_button, sell_button]:
+		x.size_flags_horizontal = SIZE_EXPAND_FILL
+		last.add_child(x)
 	return box
 
 
@@ -298,9 +309,9 @@ func _process(delta: float) -> void:
 			held = ""
 	shown_gold = move_toward(shown_gold, sim.gold, maxf(200.0, absf(sim.gold - shown_gold) * 6.0) * delta)
 	gold_label.text = "%d gold" % roundi(shown_gold)
-	var mana: Vector2i = sim.mana()
-	mana_label.text = "LOW MANA %d / %d: half speed" % [mana.y, mana.x] if mana.y > mana.x else "Mana %d / %d" % [mana.y, mana.x]
-	mana_label.modulate = Color.TOMATO if mana.y > mana.x else Color.LIGHT_SKY_BLUE
+	var rooms: Vector2i = sim.housing()
+	house_label.text = "HOUSING %d / %d: half speed" % [rooms.y, rooms.x] if rooms.y > rooms.x else "Housing %d / %d used" % [rooms.y, rooms.x]
+	house_label.modulate = Color.TOMATO if rooms.y > rooms.x else Color("e8d3a2")
 	for kind in tiles:
 		_update_tile(kind)
 	tabs.build.text = "Ready!" if not sim.build.is_empty() and sim.build.ready else "Build"
@@ -367,10 +378,11 @@ func _update_selection() -> void:
 	var b = _building()
 	school.visible = b != null and b.def.has("teaches")
 	sell_button.visible = b != null
+	eject_button.visible = school.visible
 	if b != null:
-		sell_button.text = "Sell for %d" % floori(b.def.cost * 0.5)
+		sell_button.text = "Sell for\n%d" % floori(b.def.cost * 0.5)
 	if sel.is_empty():
-		info.text = "Nothing selected.\n\nSelect commoners, then tap a Barracks or Pact Shrine to train them."
+		info.text = "Nothing selected.\n\nSelect commoners, then tap a school to train them:\n\nBarracks: melee\nArchery Range: archers\nArcane Circle: spellcasters"
 		return
 	if sel.size() == 1:
 		var s = sel[0]
@@ -378,15 +390,18 @@ func _update_selection() -> void:
 		if s.is_building:
 			if school.visible:
 				level_label.text = "Train to\nLv %d" % s.target_level
-				info.text += "\nTraining %d of %d %ss" % [s.trainees.size(), Data.TRAIN_SLOTS, s.def.teaches]
+				for kind in class_buttons:
+					class_buttons[kind].visible = kind in s.def.teaches
+					_lit(class_buttons[kind], not main.pupils.is_empty())
+				info.text = "%s\nTraining %d of %d\n%s" % [s.title(), s.trainees.size(), Data.TRAIN_SLOTS,
+					"Pick a class for these %d:" % main.pupils.size() if not main.pupils.is_empty() else "Tap a class to train one:"]
 				upgrade_button.disabled = s.tier >= 3 or s.upgrading > 0.0
 				upgrade_button.text = "Highest tier" if s.tier >= 3 else ("Upgrading..." if s.upgrading > 0.0 \
 					else "Upgrade to Lv %d (%d)" % [Data.TIER_CAP[s.tier + 1], Data.UPGRADE_COST[s.tier]])
 				eject_button.disabled = s.trainees.is_empty()
-		elif s.kind == "warlock":
-			info.text += "\nEldritch Blast: %d x 1d10+%d" % [s.stats.attacks, s.stats.mod]
-		elif s.kind == "fighter":
-			info.text += "\nLongsword: %d x 1d8+%d" % [s.stats.attacks, s.stats.mod]
+		elif Data.CLASSES.has(s.kind):
+			var c: Dictionary = Data.CLASSES[s.kind]
+			info.text += "\n%s: %d x %dd%d%s\n%s" % [c.weapon, s.stats.attacks, s.stats.dice[0], s.stats.dice[1], "+%d" % s.stats.mod if s.stats.mod > 0 else "", c.about]
 		if not s.is_building and s.level > 0 and s.level < Data.MAX_LEVEL:
 			info.text += "\nXP %d / %d" % [s.xp, Data.xp_needed(s.level)]
 		return

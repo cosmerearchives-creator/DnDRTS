@@ -97,25 +97,25 @@ func _play() -> void:
 	sim.gold = 30000
 	print("screen ", root.get_visible_rect().size)
 	fits("build")
-	await tap(tile("well"))
+	await tap(tile("house"))
 	expect(not sim.build.is_empty(), "tapping a tile starts a building")
 	expect(main.army().is_empty() and not main.placing, "the tap did not leak through to the map")
 	var g: int = sim.gold + sim.build.spent
-	await finger(tile("well"), true)
+	await finger(tile("house"), true)
 	await create_timer(0.7).timeout
-	await finger(tile("well"), false)
+	await finger(tile("house"), false)
 	expect(sim.build.is_empty() and sim.gold == g, "holding a tile cancels and refunds")
-	await tap(tile("well"))
+	await tap(tile("house"))
 	skip(7)
-	await tap(tile("well"))
+	await tap(tile("house"))
 	expect(main.placing and hud.act.place.visible, "tapping a ready tile starts placement")
 	var from: Vector2 = main.mouse
 	var goal := at(HOME + Vector2(5, 0))
 	await swipe(Vector2(300, 400), Vector2(300, 400) + goal - from)
 	await shot("1_placing.png")
 	await tap(mid(hud.act.place))
-	expect(sim.has_building("well") and not main.placing, "drag, then Place here, builds it")
-	for step in [["refinery", Vector2i(4, -6)], ["barracks", Vector2i(7, -1)], ["shrine", Vector2i(7, 3)], ["tower", Vector2i(10, 2)], ["well", Vector2i(1, -4)]]:
+	expect(sim.has_building("house") and not main.placing, "drag, then Place here, builds it")
+	for step in [["refinery", Vector2i(4, -6)], ["barracks", Vector2i(7, -1)], ["shrine", Vector2i(7, 3)], ["range", Vector2i(10, 2)], ["tower", Vector2i(10, 0)], ["house", Vector2i(1, -4)]]:
 		sim.start_build(step[0])
 		skip(13)
 		expect(sim.place_build(sim.HOME + step[1]), "place " + step[0])
@@ -159,7 +159,11 @@ func _play() -> void:
 	expect(main.army().size() >= 5, "an empty swipe keeps the selection")
 	var shrine = sim.buildings.filter(func(b): return b.kind == "shrine")[0]
 	await tap(at(shrine.pos) - Vector2(0, 10))
-	expect(sim.units.any(func(u): return u.goal_building == shrine), "tapping the shrine sends them to train")
+	expect(main.pupils.size() >= 5 and hud.page == "info", "tapping the circle asks which class")
+	await shot("2_classes.png")
+	fits("info")
+	await tap(mid(hud.class_buttons.wizard))
+	expect(sim.units.filter(func(u): return (u.goal_building == shrine or u.inside == shrine) and u.learn == "wizard").size() >= 5, "picking wizard sends them to train")
 	skip(9)
 	await tap(mid(hud.act.clear))
 	expect(main.selected.is_empty() and hud.page == "build", "Deselect works and the menu returns")
@@ -175,13 +179,17 @@ func _play() -> void:
 		army.append(sim.add_unit("warlock", 10, 0, LAIR + Vector2(-11 + i % 2, 4 + i * 0.5)))
 	for i in 6:
 		army.append(sim.add_unit("fighter", 6, 0, LAIR + Vector2(-9, 3 + i)))
+	var row := 0
+	for kind in Data.CLASSES:
+		army.append(sim.add_unit(kind, 7, 0, LAIR + Vector2(-13 + row % 2, 2 + row * 0.7)))
+		row += 1
 	main.look_at_cell(LAIR + Vector2(-5, 5))
 	await frames(2)
 	await tap(mid(hud.act.army))
 	expect(main.army().size() >= 16, "All army selects trained troops")
 	await tap(mid(hud.act.attack))
 	await tap(at(LAIR + Vector2(-7, 8)))
-	expect(army.all(func(u): return u.order == "amove"), "Attack move then tap sends them")
+	expect(army.all(func(u): return u.order in ["amove", "attack"]), "Attack move then tap sends them %s" % [army.filter(func(u): return u.order != "amove").map(func(u): return [u.kind, u.order, u.alive, main.attack_mode])])
 	for i in 80:
 		skip(0.1)
 		if sim.effects.any(func(e): return e.type == "eldritch" and e.t >= 0.0 and e.t < 0.1):

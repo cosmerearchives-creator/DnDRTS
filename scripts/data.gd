@@ -14,17 +14,48 @@ const TRAIN_SLOTS := 5
 const WAGON_LOAD := 400
 const BUILD_RADIUS := 4                # new buildings must be this close to your base
 
+# Positive housing is room for workers, negative is the workers a building needs.
 const BUILDINGS := {
-	"hall": {"name": "Town Hall", "size": 3, "hp": 600, "cost": 0, "time": 1.0, "mana": 50, "needs": [], "height": 100.0, "color": Color("8d99ae")},
-	"well": {"name": "Mana Well", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "mana": 100, "needs": ["hall"], "height": 52.0, "color": Color("5f7fa8")},
-	"refinery": {"name": "Gold Refinery", "size": 3, "hp": 300, "cost": 1000, "time": 10.0, "mana": -30, "needs": ["well"], "height": 95.0, "color": Color("a58a56")},
-	"barracks": {"name": "Barracks", "size": 2, "hp": 300, "cost": 500, "time": 8.0, "mana": -20, "needs": ["well"], "height": 62.0, "color": Color("9c6644"), "teaches": "fighter"},
-	"shrine": {"name": "Pact Shrine", "size": 2, "hp": 250, "cost": 800, "time": 12.0, "mana": -40, "needs": ["barracks"], "height": 62.0, "color": Color("5a4080"), "teaches": "warlock"},
-	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "mana": -15, "needs": ["barracks"], "height": 84.0, "color": Color("8a8478"), "weapon": {"hit": 6, "dice": [2, 8], "mod": 3, "range": 7.5}},
-	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 500, "mana": 0, "height": 104.0, "color": Color("6b4a35")},
-	"hut": {"name": "War Hut", "size": 2, "hp": 220, "mana": 0, "height": 66.0, "color": Color("7a5a3c")},
+	"hall": {"name": "Town Hall", "size": 3, "hp": 600, "cost": 0, "time": 1.0, "housing": 10, "needs": [], "height": 100.0},
+	"house": {"name": "Cottages", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 50.0},
+	"refinery": {"name": "Gold Refinery", "size": 3, "hp": 300, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["house"], "height": 95.0},
+	"barracks": {"name": "Barracks", "size": 2, "hp": 300, "cost": 500, "time": 8.0, "housing": -4, "needs": ["house"], "height": 62.0, "teaches": ["barbarian", "fighter", "monk", "paladin"]},
+	"range": {"name": "Archery Range", "size": 2, "hp": 250, "cost": 600, "time": 9.0, "housing": -5, "needs": ["barracks"], "height": 52.0, "teaches": ["ranger", "rogue"]},
+	"shrine": {"name": "Arcane Circle", "size": 2, "hp": 250, "cost": 800, "time": 12.0, "housing": -8, "needs": ["barracks"], "height": 62.0, "teaches": ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]},
+	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["barracks"], "height": 84.0, "weapon": {"hit": 6, "dice": [2, 8], "mod": 3, "range": 7.5}},
+	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 500, "housing": 0, "height": 104.0},
+	"hut": {"name": "War Hut", "size": 2, "hp": 220, "housing": 0, "height": 66.0},
 }
-const BUILD_MENU := ["well", "refinery", "barracks", "shrine", "tower"]
+const BUILD_MENU := ["house", "refinery", "barracks", "range", "shrine", "tower"]
+
+# hp: at level 1, then per level. ac: at levels 1, 4 and 8. style: how the attack looks.
+# attacks: at levels 1 and 5. grows: the damage dice double at level 5, as cantrips do.
+const CLASSES := {
+	"barbarian": {"name": "Barbarian", "hp": [14, 9], "ac": [14, 14, 15], "dice": [1, 12], "bonus": 0, "attacks": [1, 2], "range": 1.3, "speed": 2.6, "style": "melee",
+		"weapon": "Greataxe", "about": "Rage: takes half damage and hits harder."},
+	"bard": {"name": "Bard", "hp": [10, 7], "ac": [14, 14, 15], "dice": [1, 6], "grows": true, "attacks": [1, 1], "range": 6.0, "speed": 2.3, "style": "shot",
+		"weapon": "Vicious Mockery", "about": "Mocked foes miss more. Inspires nearby allies to hit more."},
+	"cleric": {"name": "Cleric", "hp": [10, 7], "ac": [17, 17, 18], "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 5.5, "speed": 2.2, "style": "shot",
+		"weapon": "Sacred Flame", "about": "Healing Word: mends the worst hurt ally nearby."},
+	"druid": {"name": "Druid", "hp": [10, 7], "ac": [14, 14, 15], "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 5.5, "speed": 2.2, "style": "shot",
+		"weapon": "Produce Flame", "about": "Entangle roots groups. Level 5: Call Lightning."},
+	"fighter": {"name": "Fighter", "hp": [12, 8], "ac": [18, 18, 18], "dice": [1, 8], "bonus": 2, "attacks": [1, 2], "range": 1.3, "speed": 2.2, "style": "melee",
+		"weapon": "Longsword", "about": "Second Wind: heals when badly hurt."},
+	"monk": {"name": "Monk", "hp": [10, 7], "ac": [15, 16, 17], "dice": [1, 6], "bonus": 0, "attacks": [2, 3], "range": 1.3, "speed": 3.0, "style": "melee",
+		"weapon": "Martial arts", "about": "Fast, many blows. Level 5: Stunning Strike."},
+	"paladin": {"name": "Paladin", "hp": [12, 8], "ac": [18, 18, 19], "dice": [1, 8], "bonus": 0, "attacks": [1, 2], "range": 1.3, "speed": 2.1, "style": "melee",
+		"weapon": "Holy blade", "about": "Divine Smite from level 2. Lay on Hands heals the dying."},
+	"ranger": {"name": "Ranger", "hp": [12, 8], "ac": [15, 15, 16], "dice": [1, 8], "bonus": 0, "attacks": [1, 2], "range": 7.5, "speed": 2.4, "style": "arrow",
+		"weapon": "Longbow", "about": "Longest reach. Hunter's Mark adds 1d6 from level 2."},
+	"rogue": {"name": "Rogue", "hp": [10, 7], "ac": [14, 15, 16], "dice": [1, 6], "bonus": 0, "attacks": [1, 1], "range": 6.0, "speed": 2.7, "style": "arrow",
+		"weapon": "Hand crossbow", "about": "Sneak Attack: far more damage to a foe already fighting an ally."},
+	"sorcerer": {"name": "Sorcerer", "hp": [8, 6], "ac": [13, 13, 14], "dice": [1, 10], "grows": true, "attacks": [1, 1], "range": 6.0, "speed": 2.2, "style": "shot",
+		"weapon": "Fire Bolt", "about": "Level 3: Scorching Ray, a burst of fire rays."},
+	"warlock": {"name": "Warlock", "hp": [10, 7], "ac": [13, 13, 13], "dice": [1, 10], "bonus": 0, "attacks": [1, 2], "range": 6.0, "speed": 2.2, "style": "eldritch",
+		"weapon": "Eldritch Blast", "about": "Steady, heavy damage every round."},
+	"wizard": {"name": "Wizard", "hp": [8, 6], "ac": [13, 13, 14], "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 6.5, "speed": 2.1, "style": "shot",
+		"weapon": "Ray of Frost", "about": "Magic Missile never misses. Level 5: Fireball."},
+}
 
 const RECRUITS := {
 	"commoner": {"name": "Commoner", "cost": 50, "time": 2.5, "needs": "hall"},
@@ -50,26 +81,26 @@ static func xp_needed(level: int) -> int:
 	return 100 * level
 
 
-static func beams(level: int) -> int:
-	if level >= 17:
-		return 4
-	if level >= 11:
-		return 3
-	return 2 if level >= 5 else 1
+static func proficiency(level: int) -> int:
+	return 2 + floori((maxi(level, 1) - 1) / 4.0)
+
+
+static func ability(level: int) -> int:
+	return 3 + (1 if level >= 4 else 0) + (1 if level >= 8 else 0)
 
 
 ## Combat stats for any unit kind at a given class level.
 static func stats(kind: String, level: int) -> Dictionary:
-	var prof: int = 2 + floori((maxi(level, 1) - 1) / 4.0)
-	var ability: int = 3 + (1 if level >= 4 else 0) + (1 if level >= 8 else 0)
+	if CLASSES.has(kind):
+		var c: Dictionary = CLASSES[kind]
+		var step := 2 if level >= 8 else (1 if level >= 4 else 0)
+		var mod: int = 0 if c.has("grows") else ability(level) + c.bonus
+		if kind == "warlock" and level < 2:
+			mod = 0  # Agonizing Blast adds Charisma to every beam from level 2
+		return {"hp": c.hp[0] + c.hp[1] * (level - 1), "ac": c.ac[step], "hit": proficiency(level) + ability(level),
+			"dice": [c.dice[0] * 2, c.dice[1]] if c.has("grows") and level >= 5 else c.dice, "mod": mod,
+			"attacks": c.attacks[1 if level >= 5 else 0], "range": c.range, "speed": c.speed, "xp": 50 * level}
 	match kind:
-		"fighter":
-			return {"hp": 12 + 8 * (level - 1), "ac": 18, "hit": prof + ability, "dice": [1, 8], "mod": ability + 2,
-				"attacks": 2 if level >= 5 else 1, "range": 1.3, "speed": 2.2, "xp": 50 * level}
-		"warlock":
-			# Agonizing Blast adds Charisma to every beam from level 2.
-			return {"hp": 10 + 7 * (level - 1), "ac": 13, "hit": prof + ability, "dice": [1, 10], "mod": ability if level >= 2 else 0,
-				"attacks": beams(level), "range": 6.0, "speed": 2.2, "xp": 50 * level}
 		"commoner":
 			return {"hp": 4, "ac": 10, "hit": 2, "dice": [1, 4], "mod": 0, "attacks": 1, "range": 1.3, "speed": 2.3, "xp": 10}
 		"wagon":

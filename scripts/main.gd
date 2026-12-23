@@ -16,6 +16,7 @@ var camera := Camera2D.new()
 
 var selected: Array = []
 var groups := {}
+var pupils: Array = []    # commoners waiting for you to pick their class
 var placing := false
 var attack_mode := false
 var drag_from := Vector2.ZERO
@@ -85,6 +86,8 @@ func _process(delta: float) -> void:
 			backlog -= STEP
 			sim.tick(STEP)
 	selected = selected.filter(func(s): return s.alive and (s.is_building or s.inside == null))
+	if not pupils.is_empty() and not (selected.size() == 1 and selected[0].is_building):
+		pupils = []
 	if placing and (sim.build.is_empty() or not sim.build.ready):
 		placing = false
 	_scroll(delta)
@@ -221,6 +224,21 @@ func clear_selection() -> void:
 	attack_mode = false
 
 
+## Sends the waiting commoners to learn a class, or else the nearest free one.
+func learn(school, kind: String) -> void:
+	var group := pupils.filter(func(u): return u.alive and u.inside == null and u.kind == "commoner")
+	pupils = []
+	if group.is_empty():
+		var free: Array = sim.units.filter(func(u): return u.team == Data.PLAYER and u.kind == "commoner" and u.inside == null and u.order != "train")
+		free.sort_custom(func(a, b): return a.pos.distance_to(school.pos) < b.pos.distance_to(school.pos))
+		group = free.slice(0, 1)
+	if group.is_empty():
+		sim.say("No free commoners: recruit some first")
+		return
+	var sent: int = sim.order_train(group, school, kind)
+	sim.say("%d will train as %s" % [sent, Data.CLASSES[kind].name])
+
+
 func select_army() -> void:
 	selected = sim.units.filter(func(u): return u.team == Data.PLAYER and u.inside == null and u.level > 0)
 	if selected.is_empty():
@@ -295,9 +313,14 @@ func _click(twice: bool, add: bool) -> void:
 		return
 	if hit != null and hit.team == Data.PLAYER:
 		if hit.is_building and hit.def.has("teaches") and not troops.is_empty():
-			var sent: int = sim.order_train(troops, hit)
+			var novices := troops.filter(func(u): return u.kind == "commoner")
+			var sent: int = sim.order_train(troops.filter(func(u): return u.kind != "commoner"), hit)
 			if sent > 0:
 				sim.say("%d heading to the %s" % [sent, hit.def.name])
+			if not novices.is_empty():
+				selected = [hit]
+				pupils = novices
+			if sent > 0 or not novices.is_empty():
 				return
 		if not hit.is_building and twice:
 			select_type(hit)

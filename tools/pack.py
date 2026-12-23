@@ -1,4 +1,4 @@
-"""Trims the rendered sheets and packs them into art/atlas.png, plus scripts/art.gd and the ground pictures.
+"""Trims the rendered sheets and packs them into art/atlas0.png and up, plus scripts/art.gd and the ground pictures.
 blender -b -P tools/pack.py   (from the project folder; Blender is only used for its numpy and image library)"""
 import glob, json, os
 import numpy as np, OpenImageIO as oiio
@@ -41,21 +41,32 @@ for f in sorted(glob.glob(SRC + "/*.json")):
         if name in d["lights"] and look == "forest": lights[name] = d["lights"][name]
 g = np.linspace(-1, 1, 256); gx, gy = np.meshgrid(g, g); v = np.clip(1 - np.hypot(gx, gy), 0, 1); glow = np.full((256, 256, 4), 255, np.uint8); glow[..., 3] = (v * v * (3 - 2 * v) * 255).astype(np.uint8)
 sprites["glow"] = (glow, 128, 128, 1)
-# Tallest first, each in the lowest gap it fits.
-at, top = {}, np.zeros(W // 4, int)
-for n in sorted(sprites, key=lambda n: -sprites[n][0].shape[0]):
-    h, w = sprites[n][0].shape[:2]; c = -(-(w + 4) // 4); y = np.lib.stride_tricks.sliding_window_view(top, c).max(1); i = int(y.argmin()); at[n] = (i * 4 + 2, int(y[i]) + 2); top[i:i + c] = y[i] + h + 4
-H = -(-int(top.max()) // 4) * 4; sheet = np.zeros((H, W, 4), np.uint8)
-for n, (x, y) in at.items(): a = sprites[n][0]; sheet[y:y + a.shape[0], x:x + a.shape[1]] = a
-os.makedirs("art", exist_ok=True); save("art/atlas.png", sheet)
+# No phone is sure to load a picture over 4096, so the classes get a sheet of their own.
+COMMON = ("commoner", "goblin", "orc", "ogre", "wagon"); at = {}; sheets = []
+def pack(names):
+    """Tallest first, each in the lowest gap it fits. Returns the names that did not fit."""
+    top, rest, mine = np.zeros(W // 4, int), [], []
+    for n in sorted(names, key=lambda n: -sprites[n][0].shape[0]):
+        h, w = sprites[n][0].shape[:2]; c = -(-(w + 4) // 4); y = np.lib.stride_tricks.sliding_window_view(top, c).max(1); i = int(y.argmin())
+        if y[i] + h + 4 > W: rest.append(n); continue
+        at[n] = (i * 4 + 2, int(y[i]) + 2, len(sheets)); top[i:i + c] = y[i] + h + 4; mine.append(n)
+    H = -(-int(top.max()) // 4) * 4; sheet = np.zeros((H, W, 4), np.uint8)
+    for n in mine: x, y, _ = at[n]; a = sprites[n][0]; sheet[y:y + a.shape[0], x:x + a.shape[1]] = a
+    sheets.append(sheet); return rest
+groups = [[n for n in sprites if "/" not in n or n.split("/")[0] in COMMON], [n for n in sprites if "/" in n and n.split("/")[0] not in COMMON]]
+rest = []
+for g in groups: rest = pack(g + rest)
+while rest: rest = pack(rest)
+os.makedirs("art", exist_ok=True)
+for i, a in enumerate(sheets): save("art/atlas%d.png" % i, a)
 for k in ("forest", "dead", "snow", "dirt"): save("art/ground_%s.png" % k, tint(load_raw("%s/%s_ground.png" % (SRC, k))[..., :3].copy(), TINT[k]))
-def entry(n): a, ax, ay, k = sprites[n]; x, y = at[n]; return "[Rect2(%d, %d, %d, %d), Vector2(%g, %g), %.4f]" % (x, y, a.shape[1], a.shape[0], ax, ay, k)
+def entry(n): a, ax, ay, k = sprites[n]; x, y, i = at[n]; return "[Rect2(%d, %d, %d, %d), Vector2(%g, %g), %.4f, %d]" % (x, y, a.shape[1], a.shape[0], ax, ay, k, i)
 units = {}
 for n in sprites:
     if "/" in n: k, d, f = n.split("/"); units.setdefault(k, {})[(int(d), int(f))] = n
-out = "extends RefCounted\n## Made by tools/pack.py. Do not edit by hand.\n\nconst ATLAS = preload(\"res://art/atlas.png\")\n\n# name: [region in the atlas, point that sits on the map position, world pixels per picture pixel]\nconst SPRITES := {\n"
+out = "extends RefCounted\n## Made by tools/pack.py. Do not edit by hand.\n\nconst SHEETS := [" + ", ".join("preload(\"res://art/atlas%d.png\")" % i for i in range(len(sheets))) + "]\n\n# name: [region in the atlas, point that sits on the map position, world pixels per picture pixel, which atlas]\nconst SPRITES := {\n"
 out += "".join('\t"%s": %s,\n' % (n, entry(n)) for n in sorted(sprites) if "/" not in n) + "}\n\n# Eight directions, clockwise on screen from map +x, each with every frame in turn.\nconst UNITS := {\n"
 for k, fr in sorted(units.items()): out += '\t"%s": [\n' % k + "".join("\t\t%s,\n" % entry(fr[i]) for i in sorted(fr)) + "\t],\n"
-out += "}\n\n# Where the tip of a warlock's staff is in each of those frames.\nconst TIPS := [\n" + "".join("\tVector2(%g, %g),\n" % tuple(marks["warlock/%d/%d" % (d, f)]) for d in range(8) for f in range(11)) + "]\n\n# Building lights: offset, size, kind, strength.\nconst LIGHTS := {\n"
+out += "}\n\n# Where spells and arrows leave from in each of those frames.\nconst TIPS := {\n" + "".join('\t"%s": [' % k + ", ".join("Vector2(%g, %g)" % tuple(marks["%s/%d/%d" % (k, d, f)]) for d in range(8) for f in range(11)) + "],\n" for k in sorted({n.split("/")[0] for n in marks if "/" in n})) + "}\n\n# Building lights: offset, size, kind, strength.\nconst LIGHTS := {\n"
 for k, l in sorted(lights.items()): out += '\t"%s": [%s],\n' % (k, ", ".join('[Vector2(%g, %g), %d, "%s", %g]' % (x, y, 24 + 8 * p ** .5, c, .4 if c == "fire" else .5) for x, y, c, p in l))
-open("scripts/art.gd", "w", newline="\n").write(out + "}\n"); print("PACKED", len(sprites), "sprites", W, H)
+open("scripts/art.gd", "w", newline="\n").write(out + "}\n"); print("PACKED", len(sprites), "sprites", [a.shape[:2] for a in sheets])

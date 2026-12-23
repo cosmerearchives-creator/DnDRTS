@@ -32,6 +32,19 @@ var struck := -9.0            # when the last attack began
 var think := 0.0
 var second_wind := 0.0
 var train_progress := 0.0
+var learn := ""                # the class a commoner is on the way to learn
+
+# Spells and conditions: the game time at which each ends, or is ready again.
+var spell_ready := 0.0
+var second_ready := 0.0
+var mend_ready := 0.0
+var raging := 0.0
+var rooted := 0.0
+var stunned := 0.0
+var slowed := 0.0
+var sneaked := -9.0
+var mocked := false            # rolls its next attack twice and takes the worse
+var inspired := false          # adds 1d6 to its next attack roll
 
 var cargo := 0
 var gather := 0.0
