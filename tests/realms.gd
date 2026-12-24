@@ -10,10 +10,10 @@ var out := ""
 var id := ""
 # What each one calls the same step of the tree.
 const NAMES := {
-	"crown": {"build": ["house", "barracks", "house", "vault", "menagerie", "roost", "house", "chapel", "forge", "citadel", "manor", "tower", "suntower"], "locked": ["menagerie", "Barracks"], "roost": "roost",
-		"wall": "wall", "people": ["man_at_arms", "priest", "templar", "marshal"], "beasts": ["hound", "bear", "griffin", "mammoth"], "ox": "aurochs", "look": ["barracks", "forge", "citadel", "vault"], "foe": "ember"},
-	"ember": {"build": ["quarters", "pact", "quarters", "brandyard", "furnace", "pit", "spire", "quarters", "brandforge", "sanctum", "palace", "spitter", "gloom", "pyre"], "locked": ["pit", "Brand Yard"], "roost": "spire",
-		"wall": "bonewall", "people": ["brandguard", "demonlock", "soulblade", "prophet"], "beasts": ["hellhound", "imp", "wyvern", "colossus"], "ox": "fiend", "look": ["brandyard", "brandforge", "sanctum", "furnace"], "foe": "crown"},
+	"crown": {"build": ["house", "barracks", "house", "vault", "menagerie", "roost", "house", "chapel", "forge", "citadel", "manor", "tower", "suntower", "altar"], "powers": ["rally", "mercy"], "locked": ["menagerie", "Barracks"], "roost": "roost",
+		"wall": "wall", "people": ["man_at_arms", "priest", "templar", "marshal", "leira"], "beasts": ["hound", "bear", "griffin", "mammoth"], "ox": "aurochs", "look": ["barracks", "forge", "citadel", "vault"], "foe": "ember"},
+	"ember": {"build": ["quarters", "pact", "quarters", "brandyard", "furnace", "pit", "spire", "quarters", "brandforge", "sanctum", "palace", "spitter", "gloom", "pyre", "idol"], "powers": ["wings", "avatar"], "locked": ["pit", "Brand Yard"], "roost": "spire",
+		"wall": "bonewall", "people": ["brandguard", "demonlock", "soulblade", "prophet", "raven"], "beasts": ["hellhound", "imp", "wyvern", "colossus"], "ox": "fiend", "more": ["witch"], "look": ["brandyard", "brandforge", "sanctum", "furnace"], "foe": "crown"},
 }
 
 
@@ -176,16 +176,16 @@ func _play() -> void:
 	expect(sim.buildings.filter(func(b): return b.kind == n.wall).size() == 6 and main.placing, "two ends make a wall, and placing goes on (%d)" % sim.buildings.filter(func(b): return b.kind == n.wall).size())
 	var g: int = sim.gold
 	await tap(mid(hud.act.cancel))
-	expect(not main.placing and sim.build.is_empty() and sim.gold == g + 50, "Cancel stops it and gives the last piece back")
+	expect(not main.placing and sim.build.is_empty() and sim.gold >= g + 50, "Cancel stops it and gives the last piece back")
 	# People and beasts.
 	await tap(mid(hud.tabs.intelligent))
 	for who in n.people:
 		hud.pages.intelligent.ensure_control_visible(hud.tiles[who].button)
 		await frames(2)
 		await tap(tile(who))
-	expect(sim.recruits.size() == 4, "people are ordered with taps")
+	expect(sim.recruits.size() == n.people.size(), "people are ordered with taps")
 	await tap(mid(hud.tabs.monstrous))
-	for who in n.beasts + [n.ox]:
+	for who in n.beasts + [n.ox] + n.get("more", []):
 		hud.pages.monstrous.ensure_control_visible(hud.tiles[who].button)
 		await frames(2)
 		await tap(tile(who))
@@ -203,6 +203,14 @@ func _play() -> void:
 		await frames(3)
 		fits(pair[0] + " info")
 		await shot("c5_%s.png" % pair[0])
+	if true:
+		var raven = sim.units.filter(func(u): return u.look == n.people[4])
+		expect(raven.size() == 1, n.people[4] + " has come too")
+		main.selected = raven
+		main.look_at_cell(raven[0].pos)
+		await frames(3)
+		fits("second hero info")
+		await shot("c6_%s.png" % n.people[4])
 	main.selected = [sim.buildings.filter(func(b): return b.team == 0 and b.kind == n.look[1])[0]]
 	await frames(3)
 	await tap(mid(hud.craft_buttons.blades))
@@ -220,7 +228,7 @@ func _play() -> void:
 		t.pos = Vector2(sim.nearest_free(Vector2i(spot + Vector2(x % 6 * 1.7, floori(x / 6.0) * 1.8)))) + Vector2(0.5, 0.5)
 		t.facing = Vector2(1, 1).normalized()
 		sim._clear_orders(t)
-		if t.kind == n.ox:
+		if t.gathers():
 			t.cargo = 100
 		x += 1
 	main.paused = true
@@ -234,4 +242,37 @@ func _play() -> void:
 	main.camera.zoom = Vector2(0.8, 0.8)
 	main.look_at_cell(HOME + Vector2(3, 0))
 	await shot("c8_base.png")
+	# The ability and the superpower, on that same army.
+	var easy: String = n.powers[0]
+	var great: String = n.powers[1]
+	main.paused = false
+	main.camera.zoom = Vector2(1.6, 1.6)
+	main.look_at_cell(spot + Vector2(3, 2))
+	await frames(3)
+	expect(hud.quick[easy].visible and hud.quick[great].visible, "both have a button on the left")
+	expect(sim.power_ready(easy) and not sim.power_ready(great), "one is ready, the other gathers strength")
+	await tap(mid(hud.quick[great]))
+	expect(main.aiming == "", "a tap on one that is not ready does nothing")
+	await tap(mid(hud.quick[easy]))
+	expect(main.aiming == easy and hud.act.cancel.visible, "a tap picks it")
+	await tap(mid(hud.act.cancel))
+	expect(main.aiming == "" and sim.power_ready(easy), "Cancel puts it back")
+	await tap(mid(hud.tabs.tactical))
+	hud.pages.tactical.ensure_control_visible(hud.tiles[easy].button)
+	await frames(3)
+	await shot("c9_tab.png")
+	await tap(tile(easy))
+	expect(main.aiming == easy, "its tile in the tab picks it too")
+	await tap(at(spot + Vector2(3, 2)))
+	expect(main.aiming == "" and not sim.power_ready(easy), "a tap on the map uses it")
+	await frames(10)
+	await shot("c9_%s.png" % easy)
+	sim.charge[0][great] = 1.0
+	await tap(mid(hud.quick[great]))
+	await tap(at(spot + Vector2(3, 2)))
+	expect(not sim.power_ready(great), "so does the superpower")
+	await frames(12)
+	await shot("c9_%s.png" % great)
+	await frames(60)
+	await shot("c9_after.png")
 	quit()

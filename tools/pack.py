@@ -13,8 +13,8 @@ def tint(a, c): a[..., :3] = np.clip(a[..., :3] * np.array(c), 0, 255).astype(np
 # Dusk: snow must not outshine the units standing on it.
 TINT = {"forest": (.80, .82, .88), "dead": (.92, .95, 1.0), "snow": (.62, .67, .77), "dirt": (.62, .68, .76)}
 # Units are kept smaller than buildings, so the sheet stays within the 4096 that every phone can load.
-KEEP = {"ogre": .66, "wagon": .76, "orc": .76, "troll": .66, "giant": .54, "dragon": .43, "hound": .76, "bear": .66, "mammoth": .54, "griffin": .5, "aurochs": .62, "hellhound": .72, "wyvern": .5, "colossus": .56, "fiend": .64}
-EMBER = ("ember", "brandguard", "soulblade", "cultist", "demonlock", "prophet", "hellhound", "imp", "wyvern", "colossus", "fiend"); BLACK = set()
+KEEP = {"ogre": .66, "wagon": .76, "orc": .76, "troll": .66, "giant": .54, "dragon": .43, "hound": .76, "bear": .66, "mammoth": .54, "griffin": .5, "aurochs": .62, "hellhound": .72, "wyvern": .5, "colossus": .56, "fiend": .64, "avatar": .52, "raven": .86, "leira": .86, "witch": .74}
+EMBER = ("ember", "brandguard", "soulblade", "cultist", "demonlock", "prophet", "hellhound", "imp", "wyvern", "colossus", "fiend", "powers", "ashwings", "avatar", "raven", "witch", "leira"); BLACK = set()
 TAMED = ("hound", "bear", "mammoth", "griffin", "aurochs")
 BEASTS = ("skeleton", "shaman", "troll", "giant", "lich", "dragon")
 def shrink(a, f):
@@ -36,7 +36,7 @@ for f in sorted(glob.glob(SRC + "/*.json")):
     dark = img[..., :3].max(-1) < 12; img[..., 3] = np.where(dark, np.clip((img[..., 3].astype(int) - 62) * 1.45, 0, 255), img[..., 3])
     marks.update(d["marks"])
     for name, x, y, w, h, ax, ay in d["sprites"]:
-        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else ""), "crown": name + ("_snow" if look == "snow" else ""), "ember": name + ("_snow" if look == "snow" else ""), "gloom": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
+        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else ""), "crown": name + ("_snow" if look == "snow" else ""), "ember": name + ("_snow" if look == "snow" else ""), "powers": name + ("_snow" if look == "snow" else ""), "gloom": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
         a = img[round(y * K):round((y + h) * K), round(x * K):round((x + w) * K)].copy(); a[a[..., 3] < 5] = 0
         r, c = np.nonzero(a[..., 3].max(1))[0], np.nonzero(a[..., 3].max(0))[0]; r0, r1, c0, c1 = r[0], r[-1] + 1, c[0], c[-1] + 1
         if r0 == 0 or c0 == 0 or r1 == a.shape[0] or c1 == a.shape[1]: print("touches the edge of its box:", full, r0, a.shape[0] - r1, c0, a.shape[1] - c1)

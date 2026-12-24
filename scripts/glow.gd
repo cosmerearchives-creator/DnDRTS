@@ -10,7 +10,7 @@ const SPELLS := {"bard": Color("d65cff"), "cleric": Color("ffcf6a"), "druid": Co
 # Classes that carry a light: its colour, size and strength.
 const CARRIED := {"warlock": [ELDRITCH, 13, 0.6], "wizard": [MANA, 13, 0.6], "druid": [Color("a8ff3a"), 9, 0.4], "cleric": [Color("ffcf6a"), 11, 0.5], "sorcerer": [FIRE, 15, 0.55],
 	"shaman": [Color("a8c8ff"), 12, 0.6], "lich": [ELDRITCH, 18, 0.7],
-	"cultist": [FIRE, 12, 0.55], "demonlock": [ELDRITCH, 15, 0.55], "prophet": [FIRE, 16, 0.65], "imp": [FIRE, 11, 0.5], "soulblade": [ELDRITCH, 13, 0.4]}
+	"cultist": [FIRE, 12, 0.55], "demonlock": [ELDRITCH, 15, 0.55], "prophet": [FIRE, 16, 0.65], "imp": [FIRE, 11, 0.5], "soulblade": [ELDRITCH, 13, 0.4], "raven": [Color("9a4cff"), 15, 0.6], "leira": [Color("ffcf6a"), 11, 0.35]}
 
 var view
 
@@ -35,7 +35,19 @@ func _draw() -> void:
 			var flicker := 0.9 + 0.1 * sin(time * 7.0 + t.id) * sin(time * 4.3 + t.id * 2.0)
 			for l in Art.LIGHTS.get(t.look, []):
 				light(p + l[0], l[1], KINDS[l[2]], l[3] * flicker)
-		elif CARRIED.has(t.look):
+			continue
+		p.y -= view.lift(t)
+		if t.saved > time:
+			light(p - Vector2(0, 14), 32, Color("ffcf6a"), 0.3)
+		elif t.rallied > time:
+			light(p - Vector2(0, 12), 26, Color("ffcf6a"), 0.2)
+		if t.look == "witch":
+			light(p, 26, KINDS.gloom, 0.5)
+		if t.look == "avatar":
+			light(p - Vector2(0, 60), 120, FIRE, 0.45 + 0.05 * sin(time * 9.0))
+		elif t.winged > time:
+			light(p - Vector2(0, 22), 24, FIRE, 0.3)
+		if CARRIED.has(t.look):
 			var c: Array = CARRIED[t.look]
 			light(p + Art.TIPS[t.look][view.direction(t.facing) * 11 + view.frame(t)], c[1], c[0], c[2])
 	for z in view.main.sim.zones:
@@ -63,6 +75,8 @@ func _draw() -> void:
 				light(to, 44, view.tint(e), 0.6 * f)
 			"slam", "spin", "sweep":
 				light(to, 30 + e.r * 30, view.tint(e), 0.45 * f)
+			"dawn":
+				light(to, 90 + e.r * 60, Color("ffcf6a"), 0.6 * f * f)
 			"blast", "burst":
 				light(to, 40 + e.r * 45, view.tint(e), 0.9 * f)
 			"fireball":

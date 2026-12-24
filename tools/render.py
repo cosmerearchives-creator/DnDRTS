@@ -4,7 +4,7 @@ import sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
-import models as m, crown, ember
+import models as m, crown, ember, powers, hero
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 look, sheet, out = sys.argv[sys.argv.index("--") + 1:][:3]
@@ -49,9 +49,9 @@ def lay(items, cols, w, h, ax, ay):
 QUICK = os.environ.get("QUICK"); DIRS = (0, 1, 3, 6) if QUICK else range(8)   # QUICK=1 gives a small first look at a sheet
 if QUICK: K = 1.6
 BIG = {"ogre": 1.75, "orc": 1.22, "goblin": 0.82, "wagon": 1.2, "barbarian": 1.08, "shaman": 1.36, "lich": 1.46, "troll": 1.85, "giant": 2.5, "dragon": 2.1, "hound": 1.2, "bear": 1.35, "mammoth": 1.65, "griffin": 1.6, "aurochs": 1.4,
-    "hellhound": 1.3, "imp": .95, "wyvern": 1.55, "colossus": 2.2, "fiend": 1.35, "soulblade": 1.08}
+    "hellhound": 1.3, "imp": .95, "wyvern": 1.55, "colossus": 2.2, "fiend": 1.35, "soulblade": 1.08, "avatar": 3.0, "witch": 1.2}
 # Pictures of the big ones: width, height, and where their feet are.
-ROOM = {"shaman": (200, 170, 85, 118), "lich": (200, 170, 85, 118), "ogre": (210, 180, 90, 125), "troll": (240, 190, 95, 135), "giant": (330, 270, 130, 190), "dragon": (430, 330, 190, 235), "hound": (170, 135, 80, 92), "bear": (220, 180, 105, 122), "mammoth": (330, 260, 150, 180), "griffin": (330, 250, 160, 172), "hellhound": (200, 160, 95, 110), "imp": (180, 160, 85, 118), "wyvern": (340, 270, 165, 190), "colossus": (320, 260, 130, 185)}
+ROOM = {"shaman": (200, 170, 85, 118), "lich": (200, 170, 85, 118), "ogre": (210, 180, 90, 125), "troll": (240, 190, 95, 135), "giant": (330, 270, 130, 190), "dragon": (430, 330, 190, 235), "hound": (170, 135, 80, 92), "bear": (220, 180, 105, 122), "mammoth": (330, 260, 150, 180), "griffin": (330, 250, 160, 172), "hellhound": (200, 160, 95, 110), "imp": (180, 160, 85, 118), "wyvern": (340, 270, 165, 190), "colossus": (320, 260, 130, 185), "avatar": (480, 380, 215, 280)}
 def turned(d): return math.pi / 2 - d * math.pi / 4   # d: map direction, 0 = +x, 2 = +y
 if sheet == "buildings":
     three = [("hall", m.hall, .95), ("refinery", m.refinery, 1), ("stronghold", m.stronghold, 1)]
@@ -64,14 +64,16 @@ elif sheet in ("crown", "ember"):
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["three"]], len(B["three"]), 420, 380, 150, 290)
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["two"]], len(B["two"]), 300, 260, 100, 190)
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["one"]], len(B["one"]), 200, 220, 75, 170)
+elif sheet == "powers": lay([(n, f(), 0, s, .011, False) for n, f, s in powers.BUILDINGS["two"]], 2, 340, 280, 115, 205)
 elif sheet == "nature":
     tree = m.dead_tree if m.L["trees"] == "dead" else m.pine
     lay([("tree%d" % i, tree(i + (3 if look == "dead" else 0)), i * 1.7, (.92, .8, 1.0, .72)[i], 0, False) for i in range(4)], 4, 260, 200, 90, 160)
     lay([("rock%d" % i, m.boulder(i), i * 2.1, (.62, .52, .56)[i], 0, False) for i in range(3)], 4, 260, 130, 90, 85)
     if look == "forest": lay([("gold%d" % i, crown.hoard((9, 20, 34)[i], i), 0, 1.05, .008, False) for i in range(3)], 4, 260, 100, 90, 60)
-elif sheet in ("wagon", "aurochs", "fiend"):
+elif sheet in ("wagon", "aurochs", "fiend", "witch"):
     fr = [getattr(m, sheet)(i % 4, i >= 4) for i in range(8)]
     lay([("%s/%d/%d" % (sheet, d, i), fr[i], turned(d), BIG[sheet], .004 if sheet == "wagon" else 0, sheet != "wagon") for d in DIRS for i in range(8)], 8, *((180, 150, 80, 95) if sheet == "wagon" else (230, 190, 110, 125)))
+elif sheet == "ashwings": lay([("ashwings/%d/%d" % (d, i), m.ashwings(i), turned(d), 1.17, 0, True) for d in DIRS for i in range(4)], 4, 180, 140, 80, 100)
 elif sheet != "ground":
     s = BIG[sheet] if sheet in ROOM else 1.17 * BIG.get(sheet, 1)
     fr = [getattr(m, sheet)(i) for i in range(m.FRAMES)]
@@ -122,7 +124,7 @@ cam = bpy.data.cameras.new("c"); cam.type = 'ORTHO'; cam.sensor_fit = 'HORIZONTA
 rot = Euler((math.radians(60), 0, math.radians(45))); co.rotation_euler = rot; co.location = ground_at(W / 2, H / 2) + rot.to_matrix() @ Vector((0, 0, 150))
 sc.render.engine = 'CYCLES'; pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices()
 for d in pr.devices: d.use = d.type == 'OPTIX'
-sc.cycles.device = 'GPU'; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.cycles.denoising_use_gpu = True; sc.cycles.max_bounces = 4; sc.cycles.transparent_max_bounces = 4
+sc.cycles.device = 'CPU' if os.environ.get("CPU") else 'GPU'; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.cycles.denoising_use_gpu = not os.environ.get("CPU"); sc.cycles.max_bounces = 4; sc.cycles.transparent_max_bounces = 4
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = int(W * K), int(H * K), 100
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = -.1
 sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'

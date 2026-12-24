@@ -740,6 +740,77 @@ func test_sight() -> void:
 	check(not foe.hidden, "and a foe who walks there is seen")
 
 
+func test_witch() -> void:
+	var got := {}
+	for kind in ["fiend", "witch"]:
+		var s = a_realm("ember")
+		s.add_building("furnace", 0, s.HOME + Vector2i(3, -6))
+		s.add_unit(kind, 0, 0, Vector2(s.HOME) + Vector2(4.5, -2.5))
+		s.gold = 0
+		run(s, 300.0)
+		got[kind] = s.gold
+	check(got.witch < got.fiend * 0.95 and got.witch > got.fiend * 0.65, "a witch brings a little less than a fiend (%s)" % got)
+	# The same raiders against each of them, while they dig.
+	var left := {}
+	for kind in ["fiend", "witch"]:
+		var s = arena()
+		var prey = s.add_unit(kind, 0, 0, Vector2(30, 30))
+		var orcs: Array = range(2).map(func(i): return s.add_unit("orc", 0, 1, Vector2(37, 30 + i)))
+		s.order_attack(orcs, prey)
+		run(s, 40.0, func(): return not prey.alive or orcs.all(func(o): return not o.alive))
+		left[kind] = float(prey.hp) / prey.max_hp if prey.alive else 0.0
+	check(left.witch > 0.2 and left.fiend < left.witch, "she fights off two orcs, better than a fiend does (%s)" % left)
+
+
+func test_leira() -> void:
+	var s = a_realm("crown")
+	for kind in ["house", "house", "house", "barracks", "citadel"]:
+		put(s, kind)
+	run(s, 0.1)
+	check(s.queue_recruit("leira") and not s.can_recruit("leira"), "Leira can be called once")
+	run(s, 60.0, func(): return s.units.any(func(u): return u.look == "leira"))
+	var leira = s.units.filter(func(u): return u.look == "leira")[0]
+	check(leira.level == 10 and leira.kind == "paladin", "and arrives at level 10")
+	s = arena()
+	var hero = s.add_unit("commoner", 0, 0, Vector2(30, 30))
+	s._enlist(hero, Realms.people(Realms.ALL.crown).leira, 10)
+	var orcs: Array = range(4).map(func(i): return s.add_unit("orc", 0, 1, Vector2(31, 28.8 + i * 0.8)))
+	run(s, 60.0, func(): return not hero.alive or orcs.all(func(o): return not o.alive))
+	check(hero.alive, "she beats four orcs alone (%d of %d left)" % [hero.hp, hero.max_hp])
+
+
+func test_raven() -> void:
+	var s = a_realm("ember")
+	for kind in ["quarters", "quarters", "quarters", "pact", "sanctum"]:
+		put(s, kind)
+	s.gold = 9000
+	run(s, 0.1)
+	check(s.can_recruit("raven") and s.queue_recruit("raven") and not s.can_recruit("raven"), "Raven can be called once")
+	run(s, 60.0, func(): return s.units.any(func(u): return u.look == "raven"))
+	var raven = s.units.filter(func(u): return u.look == "raven")[0]
+	check(raven.level == 10 and not s.can_recruit("raven"), "and not again while she lives")
+	raven.pos = Vector2(50, 90)
+	raven.max_hp = 5000
+	raven.hp = 5000
+	var friend = s.add_unit("fighter", 5, 0, Vector2(52, 90))
+	var far = s.add_unit("fighter", 5, 0, Vector2(50, 97))
+	var archer = s.add_unit("orc", 0, 1, Vector2(57, 92))
+	archer.guard = true
+	s._clear_orders(raven)
+	s.sights[1].refresh(s)
+	check(raven.hidden and friend.hidden and not far.hidden, "night hides her and those near her")
+	raven.pos = Vector2(50, 97)
+	s.sights[1].refresh(s)
+	check(not friend.hidden and raven.hidden and far.hidden, "and walks with her")
+	archer.pos = Vector2(51.5, 97)
+	s.sights[1].refresh(s)
+	check(not raven.hidden, "close by she is seen")
+	s._kill(raven, null)
+	run(s, 0.1)
+	s.sights[1].refresh(s)
+	check(not far.hidden and s.can_recruit("raven"), "when she falls the night is gone, and she can be called again")
+
+
 func test_gloom_tower() -> void:
 	# Yours: a raider inside sees nothing until it stands next to it.
 	var s = arena()
@@ -800,7 +871,7 @@ func test_rival() -> void:
 		check(his.all(func(k): return k in realm.menu.operational + realm.menu.tactical), "%s: only what his realm has" % id)
 		check(r.rival.band(r).any(func(u): return u.level > 0) and r.rival.band(r).all(func(u): return realm.people.has(u.build.id)), "%s: he trains his realm's people" % id)
 		check(r.rival.pack(r).size() > 0, "%s: and tames beasts" % id)
-		check(r.units.any(func(u): return u.team == 1 and u.kind == r.rival.fetcher), "%s: his own gatherers bring the gold" % id)
+		check(r.units.any(func(u): return u.team == 1 and u.gathers()), "%s: his own gatherers bring the gold" % id)
 		check(r.gold == Data.START_GOLD, "%s: not yours" % id)
 		check(r.rival.known.is_empty() and r.wave == 0, "%s: without scouts he never finds you, so no raid comes" % id)
 	var s = Sim.new(6)
@@ -1051,6 +1122,119 @@ func test_fiend() -> void:
 	check(not prey.alive and before <= 500 - 26, "and bursts into flame when it dies (%d)" % before)
 
 
+## The things around which the powers are tested: a realm with everything it needs, without waiting.
+func a_power(id: String, realm: String):
+	var s = a_realm(realm)
+	for kind in s.realm.homes + s.realm.homes + s.realm.homes:
+		put(s, kind)
+	for kind in s.realm.menu.operational + Data.POWERS[id].needs:
+		if not s.has_building(kind):
+			put(s, kind)
+	run(s, 0.1)
+	return s
+
+
+func test_powers() -> void:
+	var s = a_power("rally", "crown")
+	check(s.power_ready("rally") and not s.power_ready("mercy"), "an ability is ready as soon as its building stands")
+	check(s.use_power("rally", Vector2(60, 60)) != "" and s.power_ready("rally"), "used where nobody stands it is not lost")
+	var at := Vector2(40, 90)
+	var guard = s.add_unit("fighter", 5, 0, at)
+	var brute = s.add_unit("ogre", 0, 1, at + Vector2(1, 0))
+	var plain: int = s._worth(brute, guard, 100, "crush")
+	check(s.use_power("rally", at) == "" and not s.power_ready("rally"), "used, and then it has to come back")
+	check(absf(s._worth(brute, guard, 100, "crush") - plain * 0.6) <= 1.0, "rallied troops take 40% less")
+	run(s, 11.0)
+	check(s._worth(brute, guard, 100, "crush") == plain, "for a while")
+	run(s, 80.0)
+	check(s.power_ready("rally"), "and it comes back after 90 seconds")
+
+	s = a_power("mercy", "crown")
+	check(s.charge[0].mercy < 0.01, "a superpower starts from nothing")
+	run(s, 301.0)
+	check(s.power_ready("mercy"), "and is ready after five minutes")
+	guard = s.add_unit("fighter", 5, 0, at)
+	guard.hp = 1
+	s.use_power("mercy", at)
+	check(guard.hp == guard.max_hp, "Dawn's Mercy heals")
+	s.damage(guard, 9999, null)
+	check(guard.alive, "and nothing kills them")
+	run(s, 10.5)
+	s.damage(guard, 9999, null)
+	check(not guard.alive, "until it ends")
+	run(s, 60.0)
+	s._kill(s.buildings.filter(func(b): return b.kind == "altar")[0], null)
+	run(s, 0.2)
+	check(not s.charge[0].has("mercy"), "without the altar the light is lost")
+
+	s = a_power("wings", "ember")
+	var folk: Array = []
+	for i in 3:
+		var u = s.add_unit("commoner", 0, 0, at + Vector2(i, 0))
+		s._enlist(u, s.builds.brandguard, 5)
+		folk.append(u)
+	for y in s.SIZE:
+		for x in 4:
+			s.astar.set_point_solid(Vector2i(46 + x, y), true)
+	s.order_move(folk, Vector2(56, 90))
+	run(s, 6.0)
+	check(folk.all(func(u): return u.pos.x < 46.5), "nobody walks through")
+	check(s.use_power("wings", folk[0].pos) == "" and folk.all(func(u): return u.flies()), "they take off")
+	s.order_move(folk, Vector2(56, 90))
+	run(s, 12.0)
+	check(folk.all(func(u): return u.pos.x > 50.0), "and fly over")
+	s.order_move(folk, Vector2(48, 90))
+	run(s, 10.0)
+	check(folk.all(func(u): return not u.flies() and s.is_free(Vector2i(u.pos.floor()))), "when the wings burn up they stand on open ground")
+
+	s = a_power("avatar", "ember")
+	run(s, 301.0)
+	check(s.use_power("avatar", Vector2(100, 20)) != "", "the Avatar cannot be called into the unknown")
+	at = Vector2(s.HOME) + Vector2(7, 9)
+	var foes: Array = range(6).map(func(i): return s.add_unit("orc", 0, 1, at + Vector2(i * 0.5, 1)))
+	check(s.use_power("avatar", at) == "", "it comes")
+	run(s, 12.0)
+	check(foes.all(func(u): return not u.alive), "and burns whoever is there")
+	check(s.units.any(func(u): return u.kind == "avatar"), "it stays")
+	run(s, 34.0)
+	check(not s.units.any(func(u): return u.kind == "avatar"), "for 45 seconds")
+
+
+func test_flyers() -> void:
+	var s = arena()
+	var sword = s.add_unit("fighter", 5, 0, Vector2(30, 30))
+	var bow = s.add_unit("ranger", 5, 0, Vector2(30, 31))
+	var wyvern = s.add_unit("wyvern", 0, 1, Vector2(33, 30))
+	var griffin = s.add_unit("griffin", 0, 1, Vector2(31, 30))
+	var dragon = s.add_unit("dragon", 0, 1, Vector2(60, 30))
+	check(not s.can_hit(sword, wyvern) and s.can_hit(bow, wyvern) and s.can_hit(griffin, wyvern), "only archers, casters and flyers reach a wyvern")
+	check(s.can_hit(sword, dragon), "a dragon lands to fight")
+	griffin.struck = s.time
+	check(s.can_hit(sword, griffin), "a griffin can be hit while it strikes")
+	griffin.struck = s.time - 5.0
+	check(not s.can_hit(sword, griffin), "and not while it is up")
+	s.order_attack([sword, bow], wyvern)
+	check(sword.target == null and bow.target == wyvern, "nobody is sent after what they cannot reach")
+
+
+func test_rival_powers() -> void:
+	for id in ["ember", "crown"]:
+		var s = Sim.new(6)
+		s.new_game()
+		s.rival.play(s, id)
+		s.rival.next_scout = INF
+		s.purse[1] = 60000
+		run(s, 240.0, func(): return s.charge[1].size() == 2)
+		check(s.charge[1].size() == 2, "%s: the warchief gets both (%s)" % [id, s.charge[1]])
+		for key in s.charge[1]:
+			s.charge[1][key] = 1.0
+		# A strong band of yours in the middle of his base.
+		for i in 14:
+			s.add_unit("fighter", 12, 0, Vector2(s.LAIR) + Vector2(-9 + i % 4, 7 + floori(i / 4.0)))
+		run(s, 60.0, func(): return s.charge[1].values().any(func(c): return c < 0.9))
+		check(s.charge[1].values().any(func(c): return c < 0.9), "%s: and uses them when you attack him (%s)" % [id, s.charge[1]])
+
+
 func test_beasts() -> void:
 	# Each beast against its price in men-at-arms, at level 5.
 	for kind in ["bear", "griffin", "mammoth", "hellhound", "imp", "wyvern", "colossus"]:
@@ -1058,14 +1242,16 @@ func test_beasts() -> void:
 		s.join({"start": []}, Realms.people(Realms.ALL.crown))
 		var men: Array = []
 		for i in maxi(1, roundi(Data.BEASTS[kind].cost / 600.0)):
-			var u = s.add_unit("fighter", 5, 0, Vector2(30, 30 + i))
-			u.build = s.builds.man_at_arms
+			# Swords cannot reach what throws fire from the air.
+			var high: bool = kind in ["imp", "wyvern"]
+			var u = s.add_unit("ranger" if high else "fighter", 5, 0, Vector2(30, 30 + i))
+			u.build = s.builds.longbowman if high else s.builds.man_at_arms
 			u.refresh(true)
 			men.append(u)
 		var pack: Array = range(Data.BEASTS[kind].get("count", 1)).map(func(i): return s.add_unit(kind, 0, 1, Vector2(34, 30 + i)))
 		var beast = pack[0]
 		run(s, 60.0, func(): return pack.all(func(o): return not o.alive) or men.all(func(u): return not u.alive))
-		print("   %s against %d men-at-arms: beast %d%%, men %d%%" % [kind, men.size(), 100 * pack.reduce(func(a, o): return a + o.hp, 0) / (beast.max_hp * pack.size()), 100 * men.reduce(func(a, u): return a + u.hp, 0) / men.reduce(func(a, u): return a + u.max_hp, 0)])
+		print("   %s against %d men: beast %d%%, men %d%%" % [kind, men.size(), 100 * pack.reduce(func(a, o): return a + o.hp, 0) / (beast.max_hp * pack.size()), 100 * men.reduce(func(a, u): return a + u.hp, 0) / men.reduce(func(a, u): return a + u.max_hp, 0)])
 	# The two realms against each other, for the same gold, at level 6.
 	for pair in [["man_at_arms", "brandguard"], ["longbowman", "cultist"], ["priest", "demonlock"], ["templar", "soulblade"], ["marshal", "prophet"]]:
 		var won := [0, 0]

@@ -4,7 +4,7 @@ const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Gear = preload("res://scripts/gear.gd")
 
-const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6}  # radius, in cells
+const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "witch": 0.32, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6, "avatar": 0.9}  # radius, in cells
 
 var is_building := false
 var id := 0
@@ -72,6 +72,11 @@ var trick_ready := 0.0
 var raise_ready := 0.0
 var undying_ready := 0.0
 var splashed := -9.0
+# What an ability lends it; see POWERS in data.gd.
+var rallied := 0.0
+var saved := 0.0               # cannot die until then
+var winged := 0.0
+var wings_from := 0.0
 var expires := INF             # raised skeletons fall apart again
 
 var size := 0.28

@@ -59,6 +59,8 @@ var realm: Dictionary:
 		realms[Data.PLAYER] = v
 var craft := [{}, {}]   # what each side's forges have made: id of CRAFTS -> how many times
 
+var charge := [{}, {}]  # each side's abilities and superpowers: id of POWERS -> 0 to 1, ready at 1
+
 var time := 0.0
 var wave := 0
 var next_raid := 210.0
@@ -332,7 +334,7 @@ func needs(kind: String, team: int = Data.PLAYER) -> Array:
 
 ## The names of whatever is still missing for a building, a unit or a beast.
 func missing(kind: String, team: int = Data.PLAYER) -> Array:
-	var all: Array = needs(kind, team) if Data.BUILDINGS.has(kind) else recruit_def(kind, team).needs
+	var all: Array = Data.POWERS[kind].needs if Data.POWERS.has(kind) else needs(kind, team) if Data.BUILDINGS.has(kind) else recruit_def(kind, team).needs
 	return all.filter(func(n): return not has_building("stronghold" if n == "hall" and team == Data.ENEMY else n, team)).map(func(n): return Data.BUILDINGS[n].name)
 
 
@@ -524,7 +526,7 @@ func order_move(group: Array, to: Vector2, attack_move: bool = false) -> void:
 
 func order_attack(group: Array, target) -> void:
 	for u in group:
-		if u.stats.attacks == 0:
+		if u.stats.attacks == 0 or not can_hit(u, target):
 			continue
 		_clear_orders(u)
 		u.order = "attack"
@@ -638,6 +640,7 @@ func tick(dt: float) -> void:
 		if u.alive and u.inside == null:
 			_tick_unit(u, dt)
 	_tick_zones()
+	_tick_powers(dt, rates)
 	if ticks % 3 == 0:
 		sights[floori(ticks / 3.0) % 2].refresh(self)
 	units = units.filter(func(u): return u.alive)
@@ -868,6 +871,8 @@ func _tick_unit(u, dt: float) -> void:
 	if time >= u.expires:
 		_kill(u, null)
 		return
+	if u.winged > 0.0 and time >= u.winged:
+		_land(u)
 	if u.burn_left > 0.0 and time >= u.burn_tick:
 		u.burn_tick = time + 1.0
 		var burn := ceili(u.burn_left * 0.4)
@@ -895,10 +900,23 @@ func _tick_unit(u, dt: float) -> void:
 	u.second_wind -= dt
 	u.repath -= dt
 	u.think -= dt
+	# Those who can defend themselves do so without putting the gold down.
+	if u.stats.has("bolt") and u.cooldown <= 0.0:
+		var near = _find_target(u, u.stats.bolt.range)
+		if near != null and not near.is_building:
+			u.cooldown = u.stats.bolt.every
+			_strike(u, near, u.stats.bolt, "shot", 0, "death")
 	if u.gathers() and u.order == "harvest":
 		_tick_wagon(u, dt)
 		return
 	if u.target != null and (not u.target.alive or u.target.team == u.team or (not u.target.is_building and u.target.inside != null)):
+		u.target = null
+		if u.order == "attack":
+			u.order = "idle"
+		elif u.order == "amove":
+			_set_path(u, u.dest)
+	# What flew off is out of reach for a sword.
+	if u.target != null and not can_hit(u, u.target):
 		u.target = null
 		if u.order == "attack":
 			u.order = "idle"
@@ -1121,6 +1139,7 @@ func _worth(by, t, amount: int, type: String = "") -> int:
 	else:
 		more *= 1.0 - t.resist(type, hone)
 		more *= 1.0 - Data.CRAFTS.armor.each * crafted("armor", t.team)
+		more *= 1.0 - (Data.RALLY if t.rallied > time else 0.0)
 		more *= 1.0 - t.perk("tough") - (t.ward if t.warded > time else 0.0)
 	return maxi(1, roundi(amount * more))
 
@@ -1551,6 +1570,8 @@ func damage(t, amount: int, attacker, type: String = "") -> void:
 	if attacker != null and not attacker.is_building and attacker.weak > time:
 		amount = ceili(amount / 2.0)
 	t.hp -= amount
+	if not t.is_building and t.saved > time:
+		t.hp = maxi(1, t.hp)
 	if t.hp <= 0 and not t.is_building and t.perk("undying") > 0.0 and t.undying_ready <= time:
 		t.undying_ready = time + 60.0
 		t.hp = ceili(t.max_hp * t.perk("undying"))
@@ -1567,7 +1588,7 @@ func damage(t, amount: int, attacker, type: String = "") -> void:
 	if t.target == null and t.order == "idle" and attacker != null and attacker.alive and t.stats.attacks > 0:
 		if attacker.hidden and not attacker.is_building:
 			order_move([t], attacker.pos, true)  # go and see who is there
-		else:
+		elif can_hit(t, attacker):
 			t.target = attacker
 
 
@@ -1609,12 +1630,108 @@ func _gain_xp(u, amount: int) -> void:
 		effects.append({"type": "levelup", "from": u.pos, "to": u.pos, "t": 0.0, "dur": 1.2})
 
 
+## Whatever flies is out of reach for those who fight hand to hand, except while it swoops down to do the same.
+## Dragons and the like fight on the ground.
+func can_hit(who, t) -> bool:
+	if t.is_building or not t.flies() or t.stats.has("boss") or who.is_building or who.flies() or who.stats.range > 2.0:
+		return true
+	return t.stats.range <= 2.0 and time - t.struck < 3.0
+
+
+# --- abilities and superpowers ---------------------------------------------
+
+func _tick_powers(dt: float, rates: Array) -> void:
+	for team in 2:
+		for id in realms[team].get("powers", []):
+			var p: Dictionary = Data.POWERS[id]
+			if not missing(id, team).is_empty():
+				if p.has("super"):
+					charge[team].erase(id)
+				continue
+			if not charge[team].has(id):
+				charge[team][id] = 0.0 if p.has("super") else 1.0
+				if p.has("super"):
+					say("%s: %s in %d minutes" % ["Your " + Data.BUILDINGS[p.needs[0]].name if team == Data.PLAYER else "The warchief has raised a " + Data.BUILDINGS[p.needs[0]].name, p.name, roundi(p.every / 60.0)])
+				elif team == Data.PLAYER:
+					say("%s is ready to use" % p.name)
+			var before: float = charge[team][id]
+			charge[team][id] = minf(1.0, before + dt * rates[team] / p.every)
+			var soon: float = 1.0 - 30.0 / p.every
+			if before < 1.0 and charge[team][id] >= 1.0 and team == Data.PLAYER:
+				say("%s is ready" % p.name)
+			elif p.has("super") and team == Data.ENEMY and before < soon and charge[team][id] >= soon:
+				say("The warchief calls on %s in 30 seconds!" % p.name)
+
+
+func power_ready(id: String, team: int = Data.PLAYER) -> bool:
+	return charge[team].get(id, 0.0) >= 1.0 and missing(id, team).is_empty()
+
+
+## Whom an ability would help around this spot.
+func power_catch(id: String, at: Vector2, team: int = Data.PLAYER) -> Array:
+	return units.filter(func(u): return u.team == team and u.alive and u.inside == null and not u.gathers() and u.pos.distance_to(at) <= Data.POWERS[id].r + 0.3 \
+		and (id != "wings" or (u.level > 0 and not u.flies())))
+
+
+## Uses an ability or superpower on a spot. Returns why it cannot, or nothing.
+func use_power(id: String, at: Vector2, team: int = Data.PLAYER) -> String:
+	var p: Dictionary = Data.POWERS[id]
+	if not power_ready(id, team):
+		return "%s is not ready" % p.name
+	if not Rect2(1, 1, SIZE - 2, SIZE - 2).has_point(at):
+		return "That is outside the map"
+	if id == "avatar":
+		if not sights[team].lit(Vector2i(at.floor())):
+			return "You can only call it to where you can see"
+		at = Vector2(nearest_free(Vector2i(at.floor()))) + Vector2(0.5, 0.5)
+		var god = add_unit("avatar", 0, team, at)
+		god.expires = time + p.lasts
+		effects.append({"type": "blast", "falls": "meteors", "col": "fire", "kind": "", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 1.0})
+		for o in _around(god, at, p.r):
+			_hurt(god, o, 40, 0.3, "fire")
+	else:
+		var group := power_catch(id, at, team)
+		if group.is_empty():
+			return "None of your %s are there" % ("people on foot" if id == "wings" else "troops")
+		for u in group:
+			match id:
+				"rally": u.rallied = time + p.lasts
+				"mercy":
+					u.saved = time + p.lasts
+					u.burn_left = 0.0
+					if u.hp < u.max_hp:
+						effects.append({"type": "heal", "kind": u.kind, "look": u.look, "from": u.pos, "to": u.pos, "text": "+%d" % (u.max_hp - u.hp), "t": 0.0, "dur": 0.9})
+					u.hp = u.max_hp
+				"wings":
+					u.winged = time + p.lasts
+					u.wings_from = time
+					u.flying = true
+					if u.path.size() > 0:
+						_set_path(u, u.dest if u.order in ["move", "amove"] else u.path[-1])
+		effects.append({"type": "dawn" if id == "mercy" else "burst", "col": "fire" if id == "wings" else "holy", "kind": "", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 1.6 if id == "mercy" else 0.9})
+	charge[team][id] = 0.0
+	if team == Data.ENEMY and (p.has("super") or sights[Data.PLAYER].lit(Vector2i(at.floor()))):
+		say("The warchief uses %s!" % p.name)
+	return ""
+
+
+## Borrowed wings burn up: back to the ground, on the nearest spot where one can stand.
+func _land(u) -> void:
+	u.winged = 0.0
+	u.flying = u.stats.has("flies")
+	if not is_free(Vector2i(u.pos.floor())):
+		u.pos = Vector2(nearest_free(Vector2i(u.pos.floor()), u.pos)) + Vector2(0.5, 0.5)
+	if u.order in ["move", "amove"] and u.path_i < u.path.size():
+		_set_path(u, u.dest)
+	u.repath = 0.0
+
+
 ## Nearest enemy, preferring units over buildings.
 func _find_target(who, reach: float):
 	var best = null
 	var best_d := reach
 	for o in units:
-		if o.team != who.team and o.alive and o.inside == null and not o.hidden:
+		if o.team != who.team and o.alive and o.inside == null and not o.hidden and can_hit(who, o):
 			var d: float = who.pos.distance_to(o.pos)
 			if d <= best_d:
 				best_d = d
@@ -1641,7 +1758,7 @@ func _tick_wagon(u, dt: float) -> void:
 		var home = null
 		var best := INF
 		for b in buildings:
-			if b.team == u.team and b.def.get("gathers") == u.kind and b.distance_to(u.pos) < best:
+			if b.team == u.team and (b.def.get("gathers") == u.kind or b.kind == u.stats.get("home", "")) and b.distance_to(u.pos) < best:
 				best = b.distance_to(u.pos)
 				home = b
 		if home == null:
@@ -1664,7 +1781,7 @@ func _tick_wagon(u, dt: float) -> void:
 		_set_path(u, Vector2(u.ore_cell) + Vector2(0.5, 0.5))
 	if u.pos.distance_to(Vector2(u.ore_cell) + Vector2(0.5, 0.5)) < 0.8:
 		u.gather += dt
-		if u.gather >= 4.0:
+		if u.gather >= u.stats.get("digs", 4.0):
 			var take := mini(u.stats.load, ore[u.ore_cell])
 			ore[u.ore_cell] -= take
 			if ore[u.ore_cell] <= 0:

@@ -1,5 +1,5 @@
 extends RefCounted
-## What one side has found of the map, and the darkness that gloom towers spread.
+## What one side has found of the map, and the darkness that gloom towers and the Nightmother spread.
 ## Found ground stays uncovered for good. Inside the darkness of the other side's gloom tower
 ## it only sees what is right beside its own people. Both sides have one of these.
 
@@ -10,7 +10,7 @@ const BLIND := 2.5    # how far they see inside a foe's darkness
 var found: Image      # white and solid where they have been, empty elsewhere, so both can serve as masks
 var shown: Image      # the same, without what a foe's darkness covers now
 var version := 0      # goes up whenever the pictures change
-var glooms: Array = []  # every working gloom tower: [team, centre, reach]
+var glooms: Array = []  # every working gloom tower and whoever carries darkness along: [team, centre, reach, what it is]
 var warned := false
 
 var team := 0
@@ -76,10 +76,14 @@ func refresh(sim) -> void:
 	var now: Array = []
 	for b in sim.buildings:
 		if b.alive and b.def.has("gloom") and sim.work_rate(b.team) >= 1.0:
-			now.append([b.team, b.pos, b.def.gloom])
-	if now != glooms:
-		glooms = now
+			now.append([b.team, b.pos, b.def.gloom, b])
+	for u in sim.units:
+		if u.alive and u.inside == null and u.build.get("gloom", 0.0) > 0.0:
+			now.append([u.team, u.pos.floor() + Vector2(0.5, 0.5), u.build.gloom, u])
+	var foreign := func(g): return g[0] != team
+	if now.filter(foreign) != glooms.filter(foreign):
 		looked.clear()
+	glooms = now
 	var mine: Array = []
 	var foes: Array = []
 	for t in sim.units + sim.buildings:
@@ -92,7 +96,7 @@ func refresh(sim) -> void:
 			looked[t.id] = c
 			moved.append(t)
 
-	var theirs := glooms.filter(func(g): return g[0] != team)
+	var theirs := glooms.filter(foreign)
 	if not moved.is_empty() or not theirs.is_empty():
 		version += 1
 		var before: Image = found.duplicate() if not theirs.is_empty() else null
@@ -110,6 +114,7 @@ func refresh(sim) -> void:
 			_light(shown, t.pos, BLIND + t.radius())
 			if team == Data.PLAYER and not warned and _within(t, theirs):
 				warned = true
-				sim.say("A gloom tower swallows the light here. Find it and tear it down!")
+				var tower: bool = theirs.any(func(g): return g[3].is_building and _within(t, [g]))
+				sim.say("A gloom tower swallows the light here. Find it and tear it down!" if tower else "Night walks with the Nightmother. Get close to see who is there!")
 	for t in foes:
 		t.hidden = not _shows(shown, t)

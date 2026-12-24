@@ -8,7 +8,7 @@ const Glow = preload("res://scripts/glow.gd")
 const Fog = preload("res://scripts/fog.gd")
 const HALF := Vector2(32, 16)
 static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
-const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0}
+const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "witch": 48.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0, "avatar": 128.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 
 var main
@@ -71,7 +71,7 @@ func pick(p: Vector2):
 	var best_d: float = 34.0 / main.camera.zoom.x if main.touch else 18.0
 	for u in main.sim.units:
 		if u.inside == null and sees(u):
-			var d: float = p.distance_to(to_screen(u.pos) - Vector2(0, maxf(11.0, TALL.get(u.kind, 0.0) * 0.4))) - (u.radius() - 0.28) * 45.0
+			var d: float = p.distance_to(to_screen(u.pos) - Vector2(0, lift(u) + maxf(11.0, TALL.get(u.kind, 0.0) * 0.4))) - (u.radius() - 0.28) * 45.0
 			if d < best_d:
 				best_d = d
 				who = u
@@ -140,7 +140,7 @@ func _draw() -> void:
 		_ore(c, sim.ore[c], screen)
 	for g in sim.sight.glooms:
 		if g[0] == Data.PLAYER:
-			_gloom(g[1], g[2])
+			_gloom(g[3].pos, g[2])
 	for u in sim.units:
 		if u.inside == null and sees(u) and screen.has_point(to_screen(u.pos)):
 			_shadow(u)
@@ -150,6 +150,8 @@ func _draw() -> void:
 	for u in main.selected:
 		if not u.is_building:
 			_ring(u.pos, u.radius() + 0.12, Color.LIME_GREEN)
+			if u.build.get("gloom", 0.0) > 0.0:
+				_ring(u.pos, u.build.gloom, Color("b58cff"))
 	for s in main.selected:
 		if s.is_building:
 			_footprint(self, s.cell, s.size, Color(1, 1, 1, 0.22))
@@ -207,7 +209,9 @@ func _draw_over() -> void:
 		_footprint(over, at, def.size, Color(0.2, 1, 0.3, 0.5) if ok else Color(1, 0.2, 0.2, 0.5))
 		if def.has("gloom"):
 			_ring(Vector2(at) + Vector2.ONE * def.size * 0.5, def.gloom, Color("b58cff"), over)
-	if main.dragging and not main.placing:
+	if main.aiming != "" and (not main.touch or not main.touches.is_empty()):
+		_ring(main.mouse_cell(), Data.POWERS[main.aiming].r, Color.GOLD, over)
+	if main.dragging and not main.placing and main.aiming == "":
 		var a: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * main.drag_from
 		var box := Rect2(a, main.mouse_world() - a).abs()
 		over.draw_rect(box, Color(0.4, 1, 0.4, 0.12))
@@ -307,21 +311,35 @@ func _building(b) -> void:
 			draw_circle(to_screen(c + Vector2(s, s)) + Vector2((i - (b.tier - 1) * 0.5) * 9, -4), 3.2, Color.GOLD)
 
 
+## How high borrowed wings hold someone, in world pixels.
+func lift(u) -> float:
+	return 26.0 * clampf(minf(main.sim.time - u.wings_from, u.winged - main.sim.time) * 2.0, 0.0, 1.0) if u.winged > 0.0 else 0.0
+
+
 func _unit(u) -> void:
-	var p := to_screen(u.pos)
+	var p := to_screen(u.pos) - Vector2(0, lift(u))
 	var i := direction(u.facing)
+	var wings: Array = Art.UNITS.ashwings[i * 4 + int(main.sim.time * 9.0 + u.id * 1.7) % 4] if u.winged > main.sim.time else []
+	# The back is on the far side when they face the front of the picture.
+	var ahead: bool = i in [0, 1, 2]
 	if u.gathers():
-		i = i * 8 + (4 if u.cargo > 0 else 0) + (int(main.sim.time * 8.0) % 4 if u.path_i < u.path.size() else 0)
+		i = i * 8 + (4 if u.cargo > 0 else 0) + (int(main.sim.time * (8.0 if u.kind != "witch" else 3.0)) % 4 if u.path_i < u.path.size() or u.kind == "witch" else 0)
 	else:
 		i = i * FRAMES + frame(u)
 	if u.gathers() and u.cargo > 0:
-		var w := 74.0
+		var w := 74.0 if u.kind != "witch" else 52.0
 		draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w) * 0.5 - Vector2(0, 16), Vector2(w, w)), Art.SPRITES.glow[0], Color(1.0, 0.75, 0.25, 0.5))
 	var art: Array = Art.UNITS[u.look][i]
 	if u.build.get("scale", 1.0) != 1.0:
 		art = [art[0], art[1], art[2] * u.build.scale, art[3]]
 		_ring(u.pos, 0.42, Color(1, 0.82, 0.35, 0.9))
+	if not wings.is_empty() and ahead:
+		_draw_art(wings, p)
 	_draw_art(art, p)
+	if not wings.is_empty() and not ahead:
+		_draw_art(wings, p)
+	if u.rallied > main.sim.time:
+		_ring(u.pos, u.radius() + 0.16, Color(1, 0.82, 0.35, 0.9))
 	if u.raging > main.sim.time:
 		_ring(u.pos, 0.42, Color(1, 0.25, 0.1, 0.8))
 	var top := p - Vector2(0, TALL.get(u.kind, 41.0) * u.build.get("scale", 1.0) + 5.0)
@@ -416,6 +434,15 @@ func _effect(e: Dictionary) -> void:
 		"burst":
 			_disc(e.to, e.r * minf(1.0, f * 2.0), Color(tint(e), 0.35 * (1 - f)))
 			_ring(e.to, e.r * minf(1.0, f * 2.0), Color(tint(e).lightened(0.4), 1 - f))
+		"dawn":
+			# Light falls from the sky and spreads.
+			_disc(e.to, e.r * minf(1.0, f * 4.0), Color(1, 0.85, 0.45, 0.55 * (1 - f)))
+			_ring(e.to, e.r * minf(1.0, f * 4.0), Color(1, 0.95, 0.7, 1 - f))
+			for k in 9:
+				var foot := to_screen(e.to + Vector2.from_angle(k * 2.4) * e.r * sqrt(k / 9.0))
+				var wide := 11.0 * (1 - f)
+				draw_primitive(PackedVector2Array([foot - Vector2(wide, 0), foot + Vector2(wide, 0), foot + Vector2(wide * 0.6, -230), foot - Vector2(wide * 0.6, 230)]),
+					PackedColorArray([Color(1, 0.9, 0.55, 0.5 * (1 - f)), Color(1, 0.9, 0.55, 0.5 * (1 - f)), Color(1, 0.9, 0.55, 0), Color(1, 0.9, 0.55, 0)]), PackedVector2Array())
 		"blast":
 			_disc(e.to, e.r * minf(1.0, 0.4 + f * 2.0), Color(tint(e), 0.75 * (1 - f)))
 			_ring(e.to, e.r * minf(1.0, 0.4 + f * 2.0), Color(tint(e).lightened(0.3), 0.6 * (1 - f)))

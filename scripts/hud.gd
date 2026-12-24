@@ -43,6 +43,8 @@ var tiles := {}
 var held := ""
 var held_for := 0.0
 
+var powers := VBoxContainer.new()   # quick buttons for what is unlocked, on the left
+var quick := {}
 var actions := HBoxContainer.new()
 var act := {}
 var pause_button: Button
@@ -136,6 +138,9 @@ func _ready() -> void:
 	messages.position = Vector2(90 + inset.x, 14)
 	add_child(messages)
 
+	add_child(powers)
+	powers.position = Vector2(12 + inset.x, 88)
+	powers.add_theme_constant_override("separation", 8)
 	add_child(actions)
 	actions.add_theme_constant_override("separation", 10)
 	actions.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
@@ -143,7 +148,7 @@ func _ready() -> void:
 	actions.offset_left = 12 + inset.x
 	actions.offset_bottom = -14
 	_action("place", "Place here", func(): main.confirm_place())
-	_action("cancel", "Cancel", func(): main.stop_placing())
+	_action("cancel", "Cancel", func(): main.stop_placing(); main.aiming = "")
 	_action("army", "All\narmy", func(): main.select_army())
 	_action("attack", "Attack\nmove", func(): main.attack_mode = not main.attack_mode)
 	_action("stop", "Stop", func(): main.sim.order_stop(main.army()))
@@ -182,6 +187,9 @@ func covers(p: Vector2) -> bool:
 		return true
 	if again.visible and again.get_global_rect().has_point(p):
 		return true
+	for id in quick:
+		if quick[id].visible and quick[id].get_global_rect().has_point(p):
+			return true
 	for k in act:
 		if act[k].visible and act[k].get_global_rect().has_point(p):
 			return true
@@ -288,6 +296,25 @@ func refresh_builds() -> void:
 				_tile(grids[t], kind, Data.BUILDINGS[kind], Realms.building(kind))
 			else:
 				_tile(grids[t], kind, main.sim.recruit_def(kind), Realms.face(kind))
+	for id in quick:
+		quick[id].queue_free()
+	quick = {}
+	for id in realm.get("powers", []):
+		_tile(grids.tactical, id, Data.POWERS[id], null)
+		_power_icon(tiles[id].button, id, Vector2(61, 29))
+		tiles[id].button.move_child(tiles[id].bar, -1)
+		var b := _button("", func(): main.aim(id), Vector2(76, 76))
+		powers.add_child(b)
+		quick[id] = b
+		_power_icon(b, id, Vector2(38, 31))
+		var word := Label.new()
+		_text(word, 13, Color.WHITE)
+		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		word.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		b.add_child(word)
+		word.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		word.offset_bottom = -3
+		b.set_meta("word", word)
 	build_ids = main.sim.builds.keys()
 	if realm.is_empty():
 		build_ids.sort_custom(func(a, b): return main.sim.builds[a].name.naturalnocasecmp_to(main.sim.builds[b].name) < 0)
@@ -331,6 +358,37 @@ func _tab_icon(on: Control, t: String) -> void:
 			on.draw_circle(c + Vector2(0, 6), 7.5, col)
 			for p in [Vector2(-11, -1), Vector2(-4, -9), Vector2(4, -9), Vector2(11, -1)]:
 				on.draw_circle(c + p, 3.8, col)
+
+
+## A shield, a sun, wings or a horned head of fire.
+func _power_icon(on: Control, id: String, c: Vector2) -> void:
+	var icon := Control.new()
+	icon.mouse_filter = MOUSE_FILTER_IGNORE
+	on.add_child(icon)
+	icon.draw.connect(_draw_power.bind(icon, id, c))
+
+
+func _draw_power(icon: Control, id: String, c: Vector2) -> void:
+	var gold := Color("f0cf8a")
+	var fire := Color("ff8a3c")
+	match id:
+		"rally":
+			icon.draw_colored_polygon(PackedVector2Array([c + Vector2(-15, -16), c + Vector2(0, -20), c + Vector2(15, -16), c + Vector2(14, 3), c + Vector2(0, 19), c + Vector2(-14, 3)]), gold)
+			icon.draw_line(c + Vector2(0, -13), c + Vector2(0, 11), Color("4a5a86"), 4.0)
+			icon.draw_line(c + Vector2(-9, -5), c + Vector2(9, -5), Color("4a5a86"), 4.0)
+		"mercy":
+			icon.draw_circle(c, 9.0, gold)
+			for k in 12:
+				var way := Vector2.from_angle(k * TAU / 12.0)
+				icon.draw_line(c + way * 12.0, c + way * (21.0 if k % 2 == 0 else 17.0), gold, 3.0)
+		"wings":
+			for s in [-1, 1]:
+				icon.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 3, 6), c + Vector2(s * 9, -12), c + Vector2(s * 27, -17), c + Vector2(s * 24, -4), c + Vector2(s * 18, 0), c + Vector2(s * 17, 9), c + Vector2(s * 10, 6), c + Vector2(s * 6, 15)]), fire)
+		"avatar":
+			icon.draw_colored_polygon(PackedVector2Array([c + Vector2(-11, -7), c + Vector2(11, -7), c + Vector2(8, 10), c + Vector2(0, 19), c + Vector2(-8, 10)]), fire)
+			for s in [-1, 1]:
+				icon.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 7, -7), c + Vector2(s * 19, -9), c + Vector2(s * 21, -21), c + Vector2(s * 26, -9), c + Vector2(s * 18, -1), c + Vector2(s * 10, -1)]), fire)
+				icon.draw_circle(c + Vector2(s * 5, 0), 2.6, Color("2a1410"))
 
 
 ## The corner map needs a building of its own in some realms, and housing enough to run it.
@@ -443,6 +501,8 @@ func _use_tile(kind: String) -> void:
 	var lacks: Array = sim.missing(kind)
 	if not lacks.is_empty():
 		sim.say("%s needs: %s" % [tiles[kind].def.name, ", ".join(lacks)])
+	elif Data.POWERS.has(kind):
+		main.aim(kind)
 	elif not Data.BUILDINGS.has(kind):
 		if sim.taken(kind):
 			sim.say("There is only one %s" % tiles[kind].def.name)
@@ -459,7 +519,9 @@ func _use_tile(kind: String) -> void:
 
 func _cancel_tile(kind: String) -> void:
 	var sim = main.sim
-	if sim.builds.has(kind) and not kind in sim.recruits:
+	if Data.POWERS.has(kind):
+		sim.say("%s: %s" % [Data.POWERS[kind].name, Data.POWERS[kind].about])
+	elif sim.builds.has(kind) and not kind in sim.recruits:
 		if not main.faction.is_empty():
 			return  # a faction is changed before a match, not during one
 		if doomed == kind and sim.time - doomed_at < 6.0:
@@ -519,12 +581,12 @@ func _process(delta: float) -> void:
 
 	var troops: bool = not main.army().is_empty()
 	act.place.visible = main.placing
-	act.cancel.visible = main.placing
+	act.cancel.visible = main.placing or main.aiming != ""
 	act.place.disabled = not main.placing or not sim.can_place(sim.build.kind, main.placing_cell())
-	act.army.visible = not main.placing
-	act.attack.visible = troops and not main.placing
-	act.stop.visible = troops and not main.placing
-	act.clear.visible = not main.selected.is_empty() and not main.placing
+	act.army.visible = not main.placing and main.aiming == ""
+	act.attack.visible = troops and act.army.visible
+	act.stop.visible = troops and act.army.visible
+	act.clear.visible = not main.selected.is_empty() and act.army.visible
 	_lit(act.attack, main.attack_mode)
 
 	messages.text = "\n".join(sim.messages.filter(func(m): return sim.time - m.time < 7.0).map(func(m): return m.text))
@@ -532,6 +594,14 @@ func _process(delta: float) -> void:
 		messages.text = "Drag to position the building"
 	elif main.attack_mode:
 		messages.text = "Tap where to attack"
+	elif main.aiming != "":
+		messages.text = "Tap where to use %s\n%s" % [Data.POWERS[main.aiming].name, Data.POWERS[main.aiming].about]
+	for id in quick:
+		var ready_now: bool = sim.power_ready(id)
+		quick[id].visible = sim.missing(id).is_empty()
+		quick[id].get_meta("word").text = "Ready" if ready_now else _until(id)
+		quick[id].modulate = Color.WHITE if ready_now else Color(1, 1, 1, 0.55)
+		_lit_power(quick[id], main.aiming == id)
 	banner.text = "PAUSED" if main.paused else ""
 	again.visible = sim.result != "" or main.paused
 	quitting = quitting and main.paused
@@ -539,6 +609,17 @@ func _process(delta: float) -> void:
 	if sim.result != "":
 		banner.text = sim.result.to_upper()
 		banner.modulate = Color.GOLD if sim.result == "victory" else Color.TOMATO
+
+
+## Time until a power can be used, at the speed it gathers now.
+func _until(id: String) -> String:
+	var left := ceili((1.0 - main.sim.charge[Data.PLAYER].get(id, 0.0)) * Data.POWERS[id].every / main.sim.work_rate())
+	return "%d:%02d" % [floori(left / 60.0), left % 60]
+
+
+func _lit_power(b: Button, on: bool) -> void:
+	if on:
+		b.modulate = Color(1.6, 1.35, 0.7)
 
 
 func _lit(b: Button, on: bool) -> void:
@@ -552,9 +633,13 @@ func _update_tile(kind: String) -> void:
 	if not b.is_visible_in_tree():
 		return
 	var progress := 0.0
-	var second := "%d" % t.def.cost
+	var second := "%d" % t.def.get("cost", 0)
 	var lacks: Array = sim.missing(kind)
-	if not Data.BUILDINGS.has(kind):
+	if Data.POWERS.has(kind):
+		progress = sim.charge[Data.PLAYER].get(kind, 0.0)
+		second = "Aiming" if main.aiming == kind else "Ready" if progress >= 1.0 else _until(kind)
+		progress = 0.0 if progress >= 1.0 or not lacks.is_empty() else progress
+	elif not Data.BUILDINGS.has(kind):
 		var line: Dictionary = sim.line_of(kind)
 		var n: int = line.list.count(kind)
 		if n > 0:
@@ -569,7 +654,7 @@ func _update_tile(kind: String) -> void:
 	if not lacks.is_empty() and progress == 0.0:
 		second = "Needs " + lacks[0]
 	b.modulate = Color.WHITE if lacks.is_empty() else Color(1, 1, 1, 0.45)
-	var words := "%s\n%s" % [t.def.name, second]
+	var words := "%s\n%s" % [t.def.get("short", t.def.name), second]
 	if t.caption.text != words:
 		t.caption.text = words
 		# Long lines get smaller letters instead of losing their ends.

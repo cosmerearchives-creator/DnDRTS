@@ -42,6 +42,8 @@ const BUILDINGS := {
 		"about": "Set one in line with another and the gap between them fills up. Leave a way out for your own people."},
 	"suntower": {"name": "Sunfire Tower", "size": 1, "hp": 350, "cost": 1200, "time": 12.0, "housing": -6, "needs": ["citadel"], "height": 88.0, "weapon": {"type": "holy", "dice": [4, 8], "mod": 10, "range": 8.5},
 		"about": "Holy fire over a long reach."},
+	"altar": {"name": "Dawn Altar", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["citadel"], "height": 96.0,
+		"about": "Gathers light for Dawn's Mercy. If it falls, the light is lost. It gathers at half speed while you are short of housing."},
 	# The Ember Court's own.
 	"quarters": {"name": "Bound Quarters", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 60.0},
 	"furnace": {"name": "Soul Furnace", "size": 3, "hp": 350, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["quarters"], "height": 96.0, "gathers": "fiend",
@@ -61,6 +63,8 @@ const BUILDINGS := {
 	"spitter": {"name": "Fire Spitter", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["brandyard"], "height": 84.0, "weapon": {"type": "fire", "dice": [2, 8], "mod": 5, "range": 6.5}},
 	"pyre": {"name": "Pyre Tower", "size": 1, "hp": 320, "cost": 1200, "time": 12.0, "housing": -6, "needs": ["sanctum"], "height": 104.0, "weapon": {"type": "fire", "dice": [4, 8], "mod": 14, "range": 7.5},
 		"about": "A fire that never goes out, and reaches far."},
+	"idol": {"name": "Burning Idol", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["sanctum"], "height": 98.0,
+		"about": "Gathers fire until the Burning God can send his Avatar. If it falls, the fire is lost. It gathers at half speed while you are short of housing."},
 	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 20, "height": 104.0},
 	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
@@ -104,10 +108,13 @@ const RECRUITS := {
 	"wagon": {"name": "Gold Wagon", "cost": 700, "time": 10.0, "needs": "refinery"},
 }
 
-# Those who fetch gold. load: how much at a time.
+# Those who fetch gold. load: how much at a time. digs: seconds to pick it up, 4 if not given.
+# home: where to take it, if no building brings one along. bolt: what they throw at foes who come near.
 const GATHERERS := {
 	"wagon": {"hp": 80, "guard": [0.1, 0.1, 0.0], "speed": 2.0, "load": 400},
 	"fiend": {"hp": 95, "guard": [0.15, 0.25, 0.3], "speed": 2.2, "load": 370, "perks": {"thorns": 0.35}, "bursts": 26},
+	"witch": {"hp": 130, "guard": [0.15, 0.35, 0.35], "speed": 2.0, "load": 340, "digs": 5.5, "home": "furnace",
+		"bolt": {"type": "death", "dice": [2, 6], "mod": 5, "range": 5.0, "every": 1.6}},
 	"aurochs": {"hp": 170, "guard": [0.3, 0.2, 0.5], "speed": 1.65, "load": 480},
 }
 
@@ -123,6 +130,7 @@ const BEASTS := {
 	"mammoth": {"name": "War Mammoth", "cost": 1900, "time": 18.0, "needs": ["menagerie", "citadel"], "about": "Tramples whatever stands close, and breaks walls and buildings.",
 		"hp": 330, "guard": [0.4, 0.15, 0.6], "type": "crush", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.7, "xp": 1200, "powers": ["stomp"]},
 	"fiend": {"name": "Hoard Fiend", "cost": 700, "time": 10.0, "needs": ["furnace"], "about": "Fetches gold. Quick, claws back at whoever strikes it, and bursts into flame when it dies."},
+	"witch": {"name": "Goblin Witch", "cost": 800, "time": 11.0, "needs": ["furnace"], "about": "Fetches gold. She and her load float on a spell. A little slower than a Hoard Fiend, but tough, and she throws dark bolts at foes who come near."},
 	"hellhound": {"name": "Hellhound", "cost": 270, "time": 5.0, "needs": ["pit"], "about": "Its bite sets foes on fire. Fast, but it falls quickly.",
 		"hp": 27, "guard": [0.05, 0.1, 0.1], "type": "fire", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 100, "perks": {"burn": 0.35}},
 	"imp": {"name": "Imp Swarm", "one": "Imp", "count": 3, "cost": 480, "time": 9.0, "needs": ["pit"], "about": "Three at once. They fly, and throw fire from a distance.",
@@ -131,7 +139,20 @@ const BEASTS := {
 		"hp": 98, "guard": [0.2, 0.2, 0.25], "type": "fire", "dice": [3, 8], "mod": 9, "attacks": 1, "range": 4.0, "speed": 3.3, "xp": 450, "flies": true, "style": "shot", "col": "fire"},
 	"colossus": {"name": "Horned Colossus", "cost": 2000, "time": 18.0, "needs": ["pit", "sanctum"], "about": "Burns whole groups when it stamps the ground.",
 		"hp": 235, "guard": [0.35, 0.3, 0.6], "type": "fire", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.8, "xp": 1200, "powers": ["fire_stomp"]},
+	# Never bought: see POWERS.
+	"avatar": {"name": "Avatar of the Burning God", "cost": 0, "time": 1.0, "needs": ["idol"], "about": "It burns out after 45 seconds.",
+		"hp": 900, "guard": [0.45, 0.4, 1.0], "type": "fire", "dice": [6, 10], "mod": 25, "attacks": 1, "range": 2.4, "speed": 2.6, "xp": 1500, "boss": true, "powers": ["fire_storm_stomp"]},
 }
+
+# Abilities and superpowers. needs: the building that gives it. every: seconds between uses. r: how far around the spot it reaches.
+# lasts: seconds. super: has to gather strength from nothing first, and both sides are told.
+const POWERS := {
+	"rally": {"name": "Rally", "needs": ["roost"], "every": 90.0, "r": 4.0, "lasts": 10.0, "about": "Your troops around the spot take 40% less damage for 10 seconds."},
+	"mercy": {"name": "Dawn's Mercy", "needs": ["altar"], "every": 300.0, "r": 5.0, "lasts": 10.0, "super": true, "about": "Heals your troops around the spot completely. For 10 seconds nothing can kill them."},
+	"wings": {"name": "Wings of Ash", "needs": ["spire"], "every": 120.0, "r": 3.5, "lasts": 20.0, "about": "Your people around the spot fly for 20 seconds, over woods, water and walls."},
+	"avatar": {"name": "Avatar of the Burning God", "short": "The Avatar", "needs": ["idol"], "every": 300.0, "r": 3.0, "lasts": 45.0, "super": true, "about": "Lands where you can see, burns everyone there and fights for you for 45 seconds."},
+}
+const RALLY := 0.4         # the damage a rallied unit shrugs off
 
 # What a forge can make, twice each. The second time needs the building that opens the strongest things.
 const CRAFTS := {

@@ -17,7 +17,6 @@ const SCOUT_PAUSE := 30.0
 
 var realm := {}
 var mine := ""            # his building for gold, and who fetches it
-var fetcher := ""
 var schools: Array = []   # the kinds of buildings his people learn in
 var build := {}           # {kind, progress, spent}
 var orders := [{}, {}]    # people and beasts: {kind, progress, spent}
@@ -38,7 +37,6 @@ func play(sim, id: String) -> void:
 	for kind in realm.menu.operational:
 		if Data.BUILDINGS[kind].has("gathers"):
 			mine = kind
-			fetcher = Data.BUILDINGS[kind].gathers
 
 
 ## Once a second.
@@ -58,6 +56,7 @@ func tick(sim) -> void:
 		_build(sim, sim.work_rate(ME))
 		_recruit(sim, sim.work_rate(ME))
 		_forge(sim)
+		_call(sim)
 		_teach(sim)
 
 
@@ -173,13 +172,14 @@ func _next_person(sim) -> String:
 
 
 func _next_beast(sim) -> String:
-	var fetchers: int = sim.units.filter(func(u): return u.team == ME and u.kind == fetcher).size()
+	var fetchers: int = sim.units.filter(func(u): return u.team == ME and u.gathers()).size()
 	var mines: int = sim.buildings.filter(func(b): return b.team == ME and b.kind == mine).size()
 	if mines > 0 and fetchers < mines + (1 if sim.time > 240.0 else 0):
-		return fetcher
+		var kinds: Array = realm.menu.monstrous.filter(func(k): return Data.GATHERERS.has(k))
+		return kinds[sim.rng.randi() % kinds.size()]
 	if not has_all_schools(sim) or pack(sim).size() >= mini(MOST_BEASTS, 1 + floori(sim.time / BEASTS_GROW)):
 		return ""
-	var open: Array = realm.menu.monstrous.filter(func(k): return k != fetcher and sim.can_recruit(k, ME) and Data.BEASTS[k].cost <= sim.purse[ME])
+	var open: Array = realm.menu.monstrous.filter(func(k): return not Data.GATHERERS.has(k) and sim.can_recruit(k, ME) and Data.BEASTS[k].cost <= sim.purse[ME])
 	return open[sim.rng.randi() % open.size()] if not open.is_empty() else ""
 
 
@@ -206,6 +206,40 @@ func _forge(sim) -> void:
 			for id in Data.CRAFTS:
 				if sim.purse[ME] > 1200:
 					sim.start_craft(b, id)
+
+
+## Abilities where they do the most: in the thick of a fight, or over your walls.
+func _call(sim) -> void:
+	for id in realm.powers:
+		if not sim.power_ready(id, ME):
+			continue
+		var best = null
+		var most := 0
+		for u in sim.units:
+			if u.team != ME or not u.alive or u.inside != null or u.gathers():
+				continue
+			var fights: bool = u.target != null and sim.time - u.struck < 3.0
+			var near: Array = []
+			match id:
+				"rally":
+					if fights:
+						near = sim.power_catch(id, u.pos, ME)
+				"mercy":
+					if fights and u.hp * 4 < u.max_hp * 3:
+						near = sim.power_catch(id, u.pos, ME).filter(func(o): return o.hp * 5 < o.max_hp * 4)
+				"wings":
+					var to := goal(u.pos)
+					if not u.guard and to.x >= 0.0 and to.distance_to(u.pos) < 22.0 and to.distance_to(u.pos) > 3.0:
+						near = sim.power_catch(id, u.pos, ME)
+				"avatar":
+					# With a raid that has arrived, or when his own base is under attack.
+					if fights and (u.guard or goal(u.pos).distance_to(u.pos) < 12.0):
+						near = [u, u, u]
+			if near.size() > most:
+				most = near.size()
+				best = u
+		if most >= (2 if id == "wings" else 3):
+			sim.use_power(id, best.pos, ME)
 
 
 # --- scouting and war ----------------------------------------------------

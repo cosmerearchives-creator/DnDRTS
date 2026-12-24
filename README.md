@@ -7,7 +7,7 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 ## How to play
 
 1. Choose **The Crown** or **The Ember Court** (see below) and tap Start. The warchief plays the other one. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
-2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls and towers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
+2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls, towers, abilities and superpowers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
 3. Build housing, then a way to get gold and a barracks, in the order you like. A dim button says what it still needs; tap it to read all of it.
 4. People train on their own when you recruit them. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Select trained people and tap a school to teach them more.
 5. Destroy the warchief's base in the dead lands and the goblin outpost in the snow. His raids start after about 3.5 minutes, or later if his scouts take longer to find you.
@@ -31,7 +31,7 @@ Housing
 `- Stone Wall, Ballista Tower      <- the Crown's bend: others need a barracks for these
 
 Griffin Roost + Chapel -> Citadel
-   (Templar, High Marshal, War Mammoth, Manor, Sunfire Tower, levels above 10)
+   (Templar, High Marshal, Leira, War Mammoth, Manor, Sunfire Tower, Dawn Altar, levels above 10)
 ```
 
 - Lose a building and whatever it opened is locked again until it stands. What you already have stays.
@@ -39,6 +39,7 @@ Griffin Roost + Chapel -> Citadel
 - Beasts arrive at full strength and never gain levels. They have orders of their own, so people and beasts are made at the same time.
 - Walls: place one end, then the other in line with it, up to six cells further, and the gap fills up. Placing goes on until you tap Cancel. Leave a way out.
 - The High Marshal is a hero: one at a time, level 10 on arrival, and everyone near him fights better.
+- **Leira Battleforged** is the Crown's second hero, also one at a time. Her great sword cuts through everyone close to her foe, and she heals the worst hurt beside her.
 - The map goes dark while you are short of housing.
 
 ## The Ember Court
@@ -55,14 +56,32 @@ Bound Quarters
 `- Pact Circle (Demon Spawn Warlock, Gloom Tower)      <- the Court's bend: others need their gold first
 
 Wyvern Spire + Pact Circle -> Infernal Sanctum
-   (Soulblade, Ember Prophet, Horned Colossus, Obsidian House, Pyre Tower, levels above 10)
+   (Soulblade, Ember Prophet, Raven, Horned Colossus, Obsidian House, Pyre Tower, Burning Idol,
+    levels above 10)
 ```
 
 - A **Hoard Fiend** eats gold and spits it out in the furnace. It is quicker than an Aurochs, claws back at whoever strikes it, and bursts into flame when it dies.
+- A **Goblin Witch** fetches gold for the Soul Furnace too. She floats on a spell, with the gold beside her. She digs more slowly and carries a little less, but is tougher and throws dark bolts at foes who come near, without stopping her work.
 - An Imp Swarm is three imps for one order. They fly and throw fire.
 - The Ember Prophet is the hero: fire on whole groups, and everyone nearby hits harder.
+- **Raven, the Nightmother** is the Court's second hero, also one at a time. Darkness walks with her, 4.5 cells around: foes see her and whoever is near her only from close by. She holds groups fast with Grasping Dark and learns Grave Tide at level 15.
 
 Everything about a realm is one row in `scripts/realms.gd`; the numbers of its buildings and beasts are in `scripts/data.gd`.
+
+## Abilities and superpowers
+
+Each has a button at the left edge once you own it, and a tile in the Tactical tab. Tap it, then tap the map, or drag to aim and lift your finger. Cancel, or a second finger, puts it back.
+
+| | Realm | Needs | What it does | Again after |
+| --- | --- | --- | --- | --- |
+| **Rally** | Crown | Griffin Roost | Your troops there take 40% less damage for 10 seconds | 1:30 |
+| **Wings of Ash** | Ember Court | Wyvern Spire | Your people there fly for 20 seconds, over walls and water | 2:00 |
+| **Dawn's Mercy** | Crown | Dawn Altar | Superpower: heals everyone there, and none of them can die for 10 seconds | 5:00 |
+| **Avatar of the Burning God** | Ember Court | Burning Idol | Superpower: lands where you can see, burns everyone there and fights for you for 45 seconds | 5:00 |
+
+Abilities are ready as soon as their building stands. Superpowers have to charge first, and are lost with their building. The warchief uses his too, and you are told when he raises an altar or an idol.
+
+Swords and claws cannot reach what flies high, such as a Wyvern or an Imp. Bring archers, casters, towers or flyers of your own. A Griffin can be hit while it strikes, and a dragon lands to fight.
 
 ## The dark
 
@@ -122,6 +141,10 @@ Each tap on a portrait buys one: they walk to the right school and train as that
 Besides the fixed factions you can still put together your own: a name, a banner color and up to eight saved units, the only ones you can recruit besides commoners and wagons. In free play, all twelve classes and every saved unit are available.
 
 Units made in the unit builder also get one of three specialties for their class, a focus (Balanced, Tough, Deadly or Swift), and one bonus each from their race and background. All of them are listed in `scripts/perks.gd`.
+
+## Turning a 3D model into a unit
+
+`tools/hero.py` takes a rigged GLB with a walk and an attack animation and poses the 11 pictures a unit needs from them. Put the file in `build/models` (it stays out of the repository), add a row to `HEROES` (or `WORKERS` for one who fetches gold), then render its sheet with `tools/render_all.sh` and pack it with `tools/pack.py`.
 
 ## Damage, resistance and gear
 

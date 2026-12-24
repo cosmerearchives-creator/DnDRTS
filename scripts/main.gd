@@ -29,6 +29,7 @@ var groups := {}
 var pupils: Array = []    # commoners waiting for you to pick their class
 var placing := false
 var attack_mode := false
+var aiming := ""           # the ability or superpower that waits for a spot
 var drag_from := Vector2.ZERO
 var dragging := false
 var pressed := false
@@ -124,6 +125,8 @@ func _process(delta: float) -> void:
 	selected = selected.filter(func(s): return s.alive and (s.is_building or s.inside == null) and view.sees(s))
 	if not pupils.is_empty() and not (selected.size() == 1 and selected[0].is_building):
 		pupils = []
+	if aiming != "" and not sim.power_ready(aiming):
+		aiming = ""
 	if placing and (sim.build.is_empty() or not sim.build.ready):
 		placing = false
 	_scroll(delta)
@@ -171,6 +174,8 @@ func _touch(event: InputEventScreenTouch) -> void:
 			touch_from = event.position
 			touch_moved = false
 			navigating = false
+			if aiming != "":
+				mouse = event.position
 		else:
 			navigating = true  # a second finger means move/zoom, not tap or box
 			dragging = false
@@ -180,6 +185,10 @@ func _touch(event: InputEventScreenTouch) -> void:
 	touches.erase(event.index)
 	if event.canceled:
 		dragging = false
+	elif aiming != "":
+		mouse = event.position
+		if not navigating:
+			_cast(mouse_cell())
 	elif dragging:
 		dragging = false
 		mouse = event.position
@@ -206,7 +215,9 @@ func _touch_drag(event: InputEventScreenDrag) -> void:
 			return
 		touch_moved = true
 		touches[event.index] = event.position
-		if placing:
+		if aiming != "":
+			mouse = event.position
+		elif placing:
 			mouse = (mouse + event.position - before).clamp(Vector2.ZERO, get_viewport_rect().size - Vector2(hud.wide, 0))
 		else:
 			drag_from = touch_from
@@ -236,9 +247,10 @@ func _notification(what: int) -> void:
 			if not muster.back():
 				get_tree().quit()
 			return
-		if placing or attack_mode:
+		if placing or attack_mode or aiming != "":
 			stop_placing()
 			attack_mode = false
+			aiming = ""
 		elif not selected.is_empty():
 			clear_selection()
 		else:
@@ -249,8 +261,30 @@ func _notification(what: int) -> void:
 		dragging = false
 
 
+## Picks an ability or superpower; the next tap says where. Picking it again puts it back.
+func aim(id: String) -> void:
+	if not sim.power_ready(id):
+		var lacks: Array = sim.missing(id)
+		sim.say("%s needs: %s" % [Data.POWERS[id].name, ", ".join(lacks)] if not lacks.is_empty() else "%s is not ready yet" % Data.POWERS[id].name)
+		return
+	stop_placing()
+	attack_mode = false
+	aiming = "" if aiming == id else id
+	mouse = hud.field_center()
+
+
+func _cast(at: Vector2) -> void:
+	var why: String = sim.use_power(aiming, at)
+	if why != "":
+		sim.say(why)  # and try again
+		return
+	view.ping(at)
+	aiming = ""
+
+
 func begin_place() -> void:
 	placing = true
+	aiming = ""
 	attack_mode = false
 	if touch:
 		mouse = hud.field_center()
@@ -387,9 +421,10 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 			panning = event.pressed
 		MOUSE_BUTTON_RIGHT:
 			if event.pressed:
-				if placing or attack_mode:
+				if placing or attack_mode or aiming != "":
 					stop_placing()
 					attack_mode = false
+					aiming = ""
 				else:
 					selected = []
 		MOUSE_BUTTON_LEFT:
@@ -399,7 +434,10 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 				dragging = false
 			elif pressed:
 				pressed = false
-				if dragging:
+				if aiming != "":
+					dragging = false
+					_cast(mouse_cell())
+				elif dragging:
 					dragging = false
 					if not placing:
 						_box_select(Rect2(drag_from, event.position - drag_from).abs(), event.shift_pressed)
@@ -420,12 +458,12 @@ func _click(twice: bool, add: bool) -> void:
 	if attack_mode:
 		attack_mode = false
 		if hit != null and hit.team == Data.ENEMY:
-			sim.order_attack(troops, hit)
+			_attack(troops, hit)
 		else:
 			sim.order_move(troops, mouse_cell(), true)
 		return
 	if hit != null and hit.team == Data.ENEMY and not troops.is_empty():
-		sim.order_attack(troops, hit)
+		_attack(troops, hit)
 		return
 	if hit != null and hit.team == Data.PLAYER:
 		if hit.is_building and hit.def.has("teaches") and not troops.is_empty():
@@ -460,6 +498,12 @@ func _click(twice: bool, add: bool) -> void:
 		view.ping(mouse_cell())
 	else:
 		selected = []
+
+
+func _attack(troops: Array, foe) -> void:
+	sim.order_attack(troops, foe)
+	if not troops.any(func(u): return sim.can_hit(u, foe)):
+		sim.say("It flies too high. Archers, casters, towers and flyers can reach it")
 
 
 func _to_view(world: Vector2) -> Vector2:
@@ -518,6 +562,7 @@ func _key(event: InputEventKey) -> void:
 		KEY_ESCAPE:
 			stop_placing()
 			attack_mode = false
+			aiming = ""
 			selected = []
 		KEY_F5:
 			if sim.result != "":
