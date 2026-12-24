@@ -136,7 +136,6 @@ func _play() -> void:
 	var sim = main.sim
 	var hud = main.hud
 	sim.gold = 60000
-	sim.next_raid = INF
 	expect(sim.realm == Realms.ALL[id] and main.army().is_empty(), "the match is played as " + id)
 	expect(sim.rival.realm != Realms.ALL[id] and sim.rival.realm in Realms.ALL.values(), "against one of the others")
 	expect(hud.map_state().begins_with("No map"), "without a map to begin with")

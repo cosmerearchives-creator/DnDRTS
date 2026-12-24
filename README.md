@@ -10,7 +10,7 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls, towers, abilities and superpowers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
 3. Build housing, then a way to get gold and a barracks, in the order you like. A dim button says what it still needs; tap it to read all of it.
 4. People train on their own when you recruit them. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Select trained people and tap a school to teach them more.
-5. Destroy the warchief's base in the dead lands and the goblin outpost in the snow. His raids start after about 3.5 minutes, or later if his scouts take longer to find you.
+5. Destroy the warchief's base in the dead lands and the goblin outpost in the snow. He keeps to himself and his army grows. Leave him alone for too long and he comes to wipe you out.
 
 Gold is the only resource. Buildings need workers, and housing makes room for them: run short and everything you build or train takes twice as long. Your army needs no housing.
 
@@ -151,20 +151,22 @@ The warchief has one too. Its darkness covers even ground you had found, until y
 
 He plays by your rules, on the other side of the map, with one of the factions you did not choose. He starts with the same gold, pays the same prices, needs housing and climbs the same tree, so his buildings tell your scouts what is coming. Take one down and what it opened is closed to him until he has built it again.
 
-He has to find you first. From 25 seconds on he sends goblins to look around, two at a time, and only your buildings that his side has seen can be raided. Stop the scouts, or hide in the darkness of a Gloom Tower. What he has seen he remembers.
+He keeps to himself. He builds, gathers and trains for as long as the match lasts, and fights whoever comes near his base. There are no raids.
 
-Half of a raid is monsters from the huts, the other half his own people and beasts. Before a match you choose how well he plays. No level gives him gold, sight or prices that you do not have.
+**Do not ignore him forever.** Once his army is overwhelming, thirty to fifty trained people with their beasts, or up to ninety goblins, he goes to war with nearly all of it. Some minutes before that his scouts swarm out to find bases, and you are told. He marches on the nearest base he has found, whoever it belongs to, and goes on to the next. A Gloom Tower can hide you from his scouts, and he waits longer when he has just seen an army that matches his. Beat him, and he starts over and wants an even larger army the next time.
+
+So it is your choice: strike early while he is weak, wear him down, or leave him and be ready. Take his gatherers, his source of gold and his schools away and his army stops growing.
+
+Before a match you choose how well he plays. No level gives him gold, sight or prices that you do not have.
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |
-| Marches with | A few people | Half his army | Most of his army |
-| Army | Small | Larger, and sooner | Largest |
+| His army grows | Slowly | Steadily | Fast |
 | Gatherers | Few | Two for each mine | The same, much sooner |
-| Trains | Whatever comes to mind | Partly what beats your army | What beats the army his side has seen |
-| Badly hurt | Fight on | Heroes go home | Everyone goes home, and raids that meet too much turn back |
-| Your gatherers | Left alone | Left alone | Hunted by quick beasts |
+| Better schools | Late | Sooner | Soonest |
+| Trains | Whatever comes to mind | Partly what beats the fighters he has met | What beats the fighters he has met |
 
-Take his gatherers, his source of gold and his schools away and his raids get weaker. How he decides is in `scripts/rival.gd`; `godot --headless --path . -s tests/rival.gd -- ember 1` shows how he gets on, and `tests/duel.gd -- hard ember crown` how long a defender of the same skill lasts against a level.
+How he decides is in `scripts/rival.gd`. `godot --headless --path . -s tests/war.gd -- hard ember` shows when he goes to war if nobody touches him, `tests/siege.gd -- hard ember 10` how his base holds against an army after ten minutes, and `tests/rival.gd -- ember hard 1` how he grows.
 
 ## Techniques
 
@@ -182,7 +184,7 @@ They are rows of `MARTIAL` in `scripts/skills.gd`. An imported unit of these cla
 
 ## Monsters
 
-Once the warchief has found you, raids come every 100 seconds and grow. New kinds join along the way:
+They guard the warchief's huts and never leave them. The longer the match, the more and the tougher. Waves of them, one every 100 seconds, are in the code for a mode of its own (`_tick_raids` in `scripts/sim.gd`), but no match has them now. This is when each kind would join:
 
 | Wave | Joins | Watch out for |
 | --- | --- | --- |
@@ -278,7 +280,7 @@ F11 or Alt+Enter full screen.
 - `tests/techniques.gd`: pictures of the techniques
 - `tests/monsters.gd`: pictures of the monsters
 - `tests/night.gd`: pictures of the lights by day and at night
-- `tests/balance.gd`: which armies beat which raids, and how the classes compare
+- `tests/balance.gd`: which armies beat which waves, and how the classes compare
 - `tests/bench.gd`: times a 120 unit battle
 
 Tests that need a window can run out of sight: `python tools/hidden.py 100 godot --path . --windowed --resolution 1600x720 -s tests/shots.gd -- folder`

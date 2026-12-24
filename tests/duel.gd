@@ -1,5 +1,5 @@
 extends SceneTree
-## How long the same defender holds out against the warchief: godot --headless --path . -s tests/duel.gd -- level his_realm your_realm [seed]
+## How long the same defender holds out against a hostile warchief, which no match has now: godot --headless --path . -s tests/duel.gd -- level his_realm your_realm [seed]
 ## Your side is played by the warchief's own code on normal. It never attacks, so nobody can win, only last longer.
 
 const Sim = preload("res://scripts/sim.gd")
@@ -12,6 +12,7 @@ func _initialize() -> void:
 	var s = Sim.new(int(a[3]) if a.size() > 3 else 1)
 	s.new_game()
 	s.rival.play(s, a[1], a[0])
+	s.rival.hostile = true
 	s.partner = Rival.new(0)
 	s.partner.play(s, a[2], "normal")
 	for u in s.units:

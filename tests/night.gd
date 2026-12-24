@@ -28,7 +28,6 @@ func _play() -> void:
 		await process_frame
 	main.begin({"realm": "crown", "name": "The Crown", "colour": 0})
 	var sim = main.sim
-	sim.next_raid = INF
 	sim.rival = null
 	var home := Vector2(sim.HOME)
 	for i in 6:

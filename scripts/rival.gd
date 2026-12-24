@@ -1,46 +1,69 @@
 extends RefCounted
-## How the warchief plays. He has a realm like you, with the same tree and the same prices. He pays with gold his own
-## gatherers bring, and knows only what his side has seen: until a scout finds you, he cannot attack.
+## How the warchief plays. He has a realm like you, with the same tree and the same prices, and pays with gold his own
+## gatherers bring. He keeps to himself: he builds, his army grows for as long as the match lasts, and it fights whoever
+## comes near his base. He knows only what his side has seen.
+## Left alone for too long he becomes a danger to everyone: once his army is overwhelming he looks for bases and marches
+## on the nearest with nearly all of it. Any side but his own will do.
+## With hostile set he also scouts, hunts and attacks from early on. No match does that now; it waits for a mode of its own.
 
 const Data = preload("res://scripts/data.gd")
 const Realms = preload("res://scripts/realms.gd")
 # How well he plays. Nobody gets gold, sight or prices that you do not have; he only makes more or less of them.
 # people, beasts: how many at most, a few at first and one more every so many seconds.
 # fetchers: how many gather gold for each of his mines, and from when on. sooner: how early he improves his schools.
-# sends: the share of his army that marches with a raid; 0 for only a few. first: fighters he wants before he spends a lot on one building.
-# picks: how much he goes by what he has seen of your army when he trains, 0 to 1.
-# saves: raiders with less of their health than this turn back. yields: a raid turns back when what it meets is this many times as strong, 0 for never.
+# first: fighters he wants before he spends a lot on one building. picks: how much he goes by what he has seen of your army when he trains, 0 to 1.
+# Only when hostile:
+# waits: when he attacks at the earliest, how long he rests after an attack, and how long he then holds back from an army that looks stronger.
+# least: how many fighters he wants at home before he attacks. sends: the share of them that marches.
+# saves: attackers with less of their health than this turn back. yields: an attack turns back when what it meets is this many times as strong, 0 for never.
 # hunts: seconds between hunts for your gatherers, 0 for none.
 const LEVELS := {
-	"easy": {"name": "Easy", "about": "Sends a few of his people at a time and keeps the rest at home.",
-		"people": [12, 90.0], "beasts": [6, 170.0], "fetchers": [1, INF], "sooner": 1.0, "sends": 0.0, "first": 0, "picks": 0.0, "saves": 0.0, "yields": 0.0, "hunts": 0.0},
-	"normal": {"name": "Normal", "about": "Marches with half his army, and pulls his heroes out in time.",
-		"people": [18, 45.0], "beasts": [9, 100.0], "fetchers": [2, 240.0], "sooner": 0.85, "sends": 0.5, "first": 6, "picks": 0.5, "saves": 0.25, "yields": 0.0, "hunts": 0.0},
-	"hard": {"name": "Hard", "about": "Marches with most of his army, answers what you train, hunts your gatherers and knows when to retreat.",
-		"people": [28, 25.0], "beasts": [14, 60.0], "fetchers": [2, 100.0], "sooner": 0.7, "sends": 0.8, "first": 9, "picks": 1.0, "saves": 0.35, "yields": 1.8, "hunts": 110.0},
+	"easy": {"name": "Easy", "about": "His army grows slowly, and he trains whatever comes to mind.",
+		"people": [40, 80.0], "beasts": [15, 170.0], "fetchers": [1, INF], "sooner": 1.0, "first": 0, "picks": 0.0,
+		"waits": [330.0, 180.0, 240.0], "least": 4, "sends": 0.4, "saves": 0.0, "yields": 0.0, "hunts": 0.0},
+	"normal": {"name": "Normal", "about": "His army grows steadily, and he learns a little from the fighters he meets.",
+		"people": [60, 45.0], "beasts": [25, 100.0], "fetchers": [2, 240.0], "sooner": 0.85, "first": 6, "picks": 0.5,
+		"waits": [240.0, 110.0, 200.0], "least": 6, "sends": 0.5, "saves": 0.25, "yields": 0.0, "hunts": 0.0},
+	"hard": {"name": "Hard", "about": "His army grows fast, his schools improve early, and he trains what beats the fighters he meets.",
+		"people": [80, 25.0], "beasts": [35, 55.0], "fetchers": [2, 100.0], "sooner": 0.7, "first": 9, "picks": 1.0,
+		"waits": [180.0, 60.0, 150.0], "least": 9, "sends": 0.9, "saves": 0.35, "yields": 1.8, "hunts": 110.0},
 }
+const OVERWHELMING := 500.0   # how strong the army at his base must be before he goes to war: about fifty people and twenty beasts
+const STIRS := 0.7            # at this share of it he sends scouts to find bases
+const LARGER := 1.3           # after a war he lost he wants this many times as much
+const OUTNUMBERS := 1.5       # and always this many times what he has seen of the others lately
+const MARCHES := 0.9          # the share that goes; the rest guards his base
+const MOST := 90          # people at the same time, whatever the realm, so that a phone keeps up
 const COSTLY := 2400      # what counts as a lot for one building
 const FAST := 3.2         # how quick a beast has to be to hunt gatherers
-const REMEMBERS := 150.0  # seconds for which he goes by an army he has seen
+const REMEMBERS := 300.0  # seconds for which he goes by an army he has seen
 const TIER_FROM := [0, 0, 330, 660, 1050, 1500]   # the game time from which he improves a school to each tier
-const LEVEL_WORTH := 1.6  # what a level counts for in a raid, on the scale of the monsters
+const LEVEL_WORTH := 1.6  # what a level counts for in an army, on the scale of the monsters
 const BEAST_WORTH := 75.0 # and how much gold of beast counts as one point
+const TOWER_WORTH := 10.0 # and what one of your towers counts for
 const FIRST_SCOUT := 25.0
 const SCOUT_PAUSE := 30.0
 
 var me := Data.ENEMY      # the side he plays; yours only in tests
 var level: Dictionary = LEVELS.normal
+var hostile := false      # whether he comes for you from early on, see above
+var needs := OVERWHELMING # how strong he wants to be before he goes to war
+var stirred := false      # his scouts are out for it
+var war: Array = []       # everyone he sent, while it lasts
+var war_strength := 0.0   # and what they were worth
 var realm := {}
 var mine := ""            # his building for gold, and who fetches it
 var schools: Array = []   # the kinds of buildings his people learn in
 var build := {}           # {kind, progress, spent}
 var orders := [{}, {}]    # people and beasts: {kind, progress, spent}
-var known := {}           # your buildings his side has seen: id -> building
+var known := {}           # buildings of any other side that his has seen: id -> building
 var scouts: Array = []
 var next_scout := FIRST_SCOUT
 var found_at := -1.0      # when he first saw your base
-var met := {}             # your fighters his side has seen lately: id -> {time, flies, shoots}
+var met := {}             # your fighters his side has seen lately: id -> {time, flies, shoots, worth}
 var prey := {}            # your gatherers: id -> where and when he last saw them
+var next_attack := 0.0    # when he may attack again; INF for never
+var attacks := 0
 var hunters: Array = []
 var next_hunt := 240.0
 
@@ -52,6 +75,7 @@ func _init(side: int = Data.ENEMY) -> void:
 ## Takes up a realm, before the match begins.
 func play(sim, id: String, how: String = "normal") -> void:
 	level = LEVELS[how]
+	next_attack = level.waits[0]
 	realm = Realms.ALL[id]
 	sim.join(realm, Realms.people(realm), me)
 	schools = []
@@ -72,13 +96,17 @@ func tick(sim) -> void:
 		if b.team != me and b.alive and not b.hidden and not b.def.has("wall") and not b.def.has("roams"):
 			if known.is_empty() and found_at < 0.0:
 				found_at = sim.time
-				if me == Data.ENEMY:
+				if me == Data.ENEMY and (hostile or stirred):
 					sim.say("The warchief's scouts have found you!")
 			known[b.id] = b
 	_watch(sim)
-	_scout(sim)
-	_withdraw(sim)
-	_hunt(sim)
+	if hostile:
+		_scout(sim)
+		_withdraw(sim)
+		_hunt(sim)
+		_attack(sim)
+	else:
+		_brood(sim)
 	_command(sim)
 	if hall(sim) != null:
 		_build(sim, sim.work_rate(me))
@@ -104,14 +132,14 @@ func _watch(sim) -> void:
 		if u.gathers():
 			prey[u.id] = {"pos": u.pos, "time": sim.time}
 		elif u.stats.attacks > 0:
-			met[u.id] = {"time": sim.time, "flies": u.flies(), "shoots": u.stats.range > 2.0}
+			met[u.id] = {"time": sim.time, "flies": u.flies(), "shoots": u.stats.range > 2.0, "worth": worth(u)}
 	for book in [met, prey]:
 		for id in book.keys():
 			if sim.time - book[id].time > REMEMBERS:
 				book.erase(id)
 
 
-## What a fighter counts for in a raid.
+## What a fighter counts for in an army.
 func worth(u) -> float:
 	if u.level > 0:
 		return u.level * LEVEL_WORTH * realm.get("worth", 1.0)
@@ -226,7 +254,7 @@ func _recruit(sim, rate: float) -> void:
 ## Schools first; while there is one, everyone but the first few waits for the others.
 func _next_person(sim) -> String:
 	var have := band(sim).size()
-	if have >= mini(level.people[0], 4 + floori(sim.time / level.people[1])) * realm.get("crowd", 1.0) or (not has_all_schools(sim) and have >= 4):
+	if have >= minf(MOST, mini(level.people[0], 4 + floori(sim.time / level.people[1])) * realm.get("crowd", 1.0)) or (not has_all_schools(sim) and have >= 4):
 		return ""
 	var open: Array = realm.people.keys().filter(func(k): return sim.can_recruit(k, me) and realm.people[k].cost <= maxi(300, sim.purse[me]) \
 		and sim.buildings.any(func(b): return b.team == me and b.kind == realm.people[k].needs[0] and b.trainees.size() < Data.TRAIN_SLOTS))
@@ -320,7 +348,7 @@ func _call(sim) -> void:
 					if not u.guard and to.x >= 0.0 and to.distance_to(u.pos) < 22.0 and to.distance_to(u.pos) > 3.0:
 						near = sim.power_catch(id, u.pos, me)
 				"avatar", "swarm":
-					# With a raid that has arrived, or when his own base is under attack.
+					# With an attack that has arrived, or when his own base is under attack.
 					if fights and (u.guard or goal(u.pos).distance_to(u.pos) < 12.0):
 						near = [u, u, u]
 			if near.size() > most:
@@ -362,7 +390,7 @@ func _unseen(sim, from: Vector2) -> Vector2:
 	return best
 
 
-## The nearest of your buildings that he knows of.
+## The nearest building of another side that he knows of.
 func goal(from: Vector2) -> Vector2:
 	var best := Vector2(-1, -1)
 	for b in known.values():
@@ -371,12 +399,68 @@ func goal(from: Vector2) -> Vector2:
 	return best
 
 
-## The trained people and beasts who march with a raid, for up to this much of its strength, or for his usual share of them all.
-func muster(sim, strength: float) -> Array:
-	var free := (band(sim).filter(func(u): return u.level >= 2) + pack(sim)).filter(func(u): return u.guard and u.inside == null and u.order in ["idle", "amove"] and u.target == null and u.hp >= u.max_hp * level.saves * 1.5)
+## His trained people and beasts who are at home, healthy and have nothing to do.
+func _free(sim) -> Array:
+	return (band(sim).filter(func(u): return u.level >= 2) + pack(sim)).filter(func(u): return u.guard and u.inside == null and u.order in ["idle", "amove"] and u.target == null and u.hp >= u.max_hp * level.saves * 1.5)
+
+
+## Attacks once he knows where you are and thinks he is strong enough. When you look stronger he waits for more people,
+## but not forever. There is no clock: whoever keeps his army small gets fewer and weaker attacks.
+func _attack(sim) -> void:
+	if sim.time < next_attack or known.is_empty():
+		return
+	var free := _free(sim)
+	if free.size() < level.least * realm.get("crowd", 1.0):
+		return
+	var strength: float = free.reduce(func(a, u): return a + worth(u), 0.0) * level.sends
+	var yours: float = met.values().reduce(func(a, m): return a + m.worth, 0.0) + known.values().filter(func(b): return b.def.has("weapon")).size() * TOWER_WORTH
+	if strength < yours * (1.0 - (sim.time - next_attack) / level.waits[2]):
+		return
+	next_attack = sim.time + level.waits[1]
+	attacks += 1
+	sim.march(muster(sim), goal(hall(sim).pos if hall(sim) != null else free[0].pos))
+	if me == Data.ENEMY:
+		sim.say("The warchief is marching on you!")
+
+
+## Waits until his army is overwhelming, and then tries to wipe out whoever he finds.
+func _brood(sim) -> void:
+	var total := func(who: Array) -> float: return who.reduce(func(a, u): return a + worth(u), 0.0)
+	if not war.is_empty():
+		war = war.filter(func(u): return u.alive)
+		if total.call(war) >= war_strength * 0.25:
+			return
+		# Beaten. The rest go home, and next time he comes with more.
+		for u in war:
+			_recall(sim, u)
+		war = []
+		needs *= LARGER
+		stirred = false
+		return
+	var strength: float = total.call(_free(sim))
+	if stirred:
+		_scout(sim)
+	elif strength >= needs * STIRS:
+		stirred = true
+		next_scout = sim.time
+		if me == Data.ENEMY:
+			sim.say("The warchief's army is almost ready for war. His scouts are looking for bases!")
+	var seen: float = met.values().reduce(func(a, m): return a + m.worth, 0.0)
+	if strength < maxf(needs, seen * OUTNUMBERS) or known.is_empty():
+		return
+	war = muster(sim, MARCHES)
+	war_strength = total.call(war)
+	attacks += 1
+	sim.march(war, goal(hall(sim).pos if hall(sim) != null else war[0].pos))
+	if me == Data.ENEMY:
+		sim.say("The warchief marches to war with his whole army!")
+
+
+## Picks who marches: this share of all who are free, or else his usual one.
+func muster(sim, share: float = level.sends) -> Array:
+	var free := _free(sim)
+	var strength: float = free.reduce(func(a, u): return a + worth(u), 0.0) * share + 0.01
 	var out: Array = []
-	if level.sends > 0.0:
-		strength = maxf(strength, free.reduce(func(a, u): return a + worth(u), 0.0) * level.sends + 0.01)
 	for u in free:
 		if out.is_empty() or strength >= worth(u):
 			strength -= worth(u)
@@ -393,7 +477,7 @@ func _recall(sim, u) -> void:
 	sim.order_move([u], u.home)
 
 
-## Turns back whoever is badly hurt, heroes above all, and a whole raid that has met too much.
+## Turns back whoever is badly hurt, heroes above all, and a whole attack that has met too much.
 func _withdraw(sim) -> void:
 	if level.saves <= 0.0:
 		return
@@ -437,9 +521,12 @@ func _command(sim) -> void:
 	for u in hunters:
 		if u.order == "idle" and u.target == null:
 			_recall(sim, u)
-	# Raiders who are done go for the next thing they know of, or look for one.
+	# Attackers who are done go for the next thing they know of, or look for one.
 	for u in sim.units:
 		if u.team == me and not u.guard and u.alive and u.order == "idle" and u.target == null and u.turned <= 0.0 and u.stats.attacks > 0 and u.inside == null and not u in scouts:
+			if not hostile and war.is_empty():
+				_recall(sim, u)  # called up to defend him; the fight is over
+				continue
 			var to := goal(u.pos)
 			if to.x >= 0.0 and to.distance_to(u.pos) < 3.0:
 				continue

@@ -11,7 +11,6 @@ const Sight = preload("res://scripts/sight.gd")
 const Rival = preload("res://scripts/rival.gd")
 const Maps = preload("res://scripts/maps.gd")
 
-const WITH_BAND := 0.5              # the share of a raid that is monsters when trained people march with them
 const HOUR := 30.0                  # seconds to an hour of the day, so a day takes 12 minutes
 const NIGHTFALL := 22.0
 const DAWN := 4.0
@@ -69,7 +68,7 @@ var charge := [{}, {}]  # each side's abilities and superpowers: id of POWERS ->
 
 var time := 0.0
 var wave := 0
-var next_raid := 210.0
+var next_raid := INF     # no waves in a match, see _tick_raids()
 var result := ""     # "", "victory", "defeat"
 var effects: Array = []
 var messages: Array = []
@@ -824,9 +823,10 @@ func _tick_building(b, dt: float, rate: float) -> void:
 		if b.spawn_timer <= 0.0:
 			b.spawn_timer = 25.0
 			var guards := units.filter(func(u): return u.guard and Data.MONSTERS.has(u.kind)).size()
-			if guards < 20 + mini(wave, 8):
+			var late := maxi(0, floori((time - 110.0) / 100.0))  # the longer the match, the more and the tougher
+			if guards < 20 + mini(late, 8):
 				var kind := "orc" if rng.randf() < 0.35 else "goblin"
-				var tougher := ["skeleton", "ogre", "shaman", "troll", "giant"].filter(func(k): return wave > Data.MONSTERS[k].wave)
+				var tougher := ["skeleton", "ogre", "shaman", "troll", "giant"].filter(func(k): return late > Data.MONSTERS[k].wave)
 				if not tougher.is_empty() and rng.randf() < 0.45:
 					kind = tougher[rng.randi() % tougher.size()]
 				_spawn_guard(kind, beside(b, b.pos + Vector2(-2, 3)))
@@ -876,15 +876,14 @@ func _leave(u, b) -> void:
 	order_move([u], u.pos + Vector2(rng.randf_range(-1, 2), rng.randf_range(1, 3)))
 
 
+## Waves of monsters on a clock, each stronger than the last. No match has them: they wait for a mode of their own,
+## which only has to set next_raid.
 func _tick_raids() -> void:
 	if time < next_raid:
 		return
 	next_raid = time + 100.0
 	var huts := buildings.filter(func(b): return b.kind == "hut")
 	if huts.is_empty() or units.filter(func(u): return u.team == Data.ENEMY and not u.guard).size() > 50:
-		return
-	if rival != null and rival.known.is_empty():
-		next_raid = time + 5.0  # he does not know where you are
 		return
 	wave += 1
 	var goal := Vector2(HOME)
@@ -893,26 +892,23 @@ func _tick_raids() -> void:
 			goal = b.pos
 			break
 	var raiders: Array = []
-	var party := raid_party(wave, 1.0 if rival == null else WITH_BAND)
-	if rival != null:
-		goal = rival.goal(Vector2(LAIR))
-		raiders = rival.muster(self, Data.raid_strength(wave) * (1.0 - WITH_BAND))
 	var news := ""
-	var pace := INF
-	for u in raiders:
-		pace = minf(pace, u.stats.speed)
-	for kind in party:
+	for kind in raid_party(wave):
 		var hut = huts[raiders.size() % huts.size()]
-		var u = add_unit(kind, 0, Data.ENEMY, hut.pos + Vector2(rng.randf_range(-3, 1), rng.randf_range(2, 4)))
-		raiders.append(u)
-		pace = minf(pace, u.stats.speed)
+		raiders.append(add_unit(kind, 0, Data.ENEMY, hut.pos + Vector2(rng.randf_range(-3, 1), rng.randf_range(2, 4))))
 		if not met.has(kind) and wave > 1:
 			news = kind  # the toughest is last
 		met[kind] = true
-	for u in raiders:
-		u.pace = pace
 	say("Raiders are coming! (wave %d)" % wave + (" The first %s is with them." % news if news != "" else ""))
-	order_move(raiders, goal, true)
+	march(raiders, goal)
+
+
+## Sends a group to attack, all at the speed of the slowest.
+func march(group: Array, goal: Vector2) -> void:
+	var pace: float = group.reduce(func(a, u): return minf(a, u.stats.speed), INF)
+	for u in group:
+		u.pace = pace
+	order_move(group, goal, true)
 
 
 ## Who joins a raid: a few of the toughest kinds that dare to come, then lesser ones to fill it, weakest first in the list.
