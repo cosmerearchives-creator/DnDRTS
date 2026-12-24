@@ -8,7 +8,7 @@ const Glow = preload("res://scripts/glow.gd")
 const Fog = preload("res://scripts/fog.gd")
 const HALF := Vector2(32, 16)
 static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
-const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0}
+const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 
 var main
@@ -296,7 +296,7 @@ func _building(b) -> void:
 	if foe:
 		return  # what goes on inside is his business
 	if b.upgrading > 0.0:
-		_bar(top - Vector2(0, 7), 26 * s, 1.0 - b.upgrading / Data.UPGRADE_TIME, Color.DEEP_SKY_BLUE)
+		_bar(top - Vector2(0, 7), 26 * s, 1.0 - b.upgrading / b.upgrade_time, Color.DEEP_SKY_BLUE)
 	if not b.trainees.is_empty():
 		var x: float = -(b.trainees.size() - 1) * 7.0
 		for u in b.trainees:
@@ -310,14 +310,21 @@ func _building(b) -> void:
 func _unit(u) -> void:
 	var p := to_screen(u.pos)
 	var i := direction(u.facing)
-	if u.kind == "wagon":
+	if u.gathers():
 		i = i * 8 + (4 if u.cargo > 0 else 0) + (int(main.sim.time * 8.0) % 4 if u.path_i < u.path.size() else 0)
 	else:
 		i = i * FRAMES + frame(u)
-	_draw_art(Art.UNITS[u.kind][i], p)
+	if u.gathers() and u.cargo > 0:
+		var w := 74.0
+		draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w) * 0.5 - Vector2(0, 16), Vector2(w, w)), Art.SPRITES.glow[0], Color(1.0, 0.75, 0.25, 0.5))
+	var art: Array = Art.UNITS[u.kind][i]
+	if u.build.get("scale", 1.0) != 1.0:
+		art = [art[0], art[1], art[2] * u.build.scale, art[3]]
+		_ring(u.pos, 0.42, Color(1, 0.82, 0.35, 0.9))
+	_draw_art(art, p)
 	if u.raging > main.sim.time:
 		_ring(u.pos, 0.42, Color(1, 0.25, 0.1, 0.8))
-	var top := p - Vector2(0, TALL.get(u.kind, 41.0) + 5.0)
+	var top := p - Vector2(0, TALL.get(u.kind, 41.0) * u.build.get("scale", 1.0) + 5.0)
 	var frac: float = float(u.hp) / u.max_hp
 	if u in main.selected or frac < 1.0:
 		_bar(top, 20.0 + (u.radius() - 0.28) * 60.0, frac, _health_color(frac))

@@ -60,13 +60,18 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
-			or (event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+	if main.hud.map_state() == "" and (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
+			or (main.hud.map_state() == "" and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		main.look_at_cell(_to_cell(event.position))
 
 
 func _draw() -> void:
 	var sim = main.sim
+	var why: String = main.hud.map_state()
+	if why != "":
+		draw_rect(Rect2(Vector2.ZERO, size), Color("15171c"))
+		draw_multiline_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 - 6), why, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, -1, Color("8b909b"))
+		return
 	var n: float = sim.SIZE
 	if shown != null:
 		draw_colored_polygon(PackedVector2Array([_to_map(Vector2.ZERO), _to_map(Vector2(n, 0)), _to_map(Vector2(n, n)), _to_map(Vector2(0, n))]),

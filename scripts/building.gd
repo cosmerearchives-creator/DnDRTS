@@ -16,7 +16,9 @@ var alive := true
 var hidden := false      # the other side cannot see it; see sight.gd
 
 var tier := 1
-var upgrading := 0.0
+var upgrading := 0.0     # seconds left of an upgrade, or of what a forge is making
+var upgrade_time := Data.UPGRADE_TIME
+var making := ""
 var target_level := 3
 var trainees: Array = []
 var cooldown := 0.0

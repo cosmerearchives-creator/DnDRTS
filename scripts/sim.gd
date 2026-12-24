@@ -42,9 +42,12 @@ var builds := {}     # id -> what the Character Creator made; see builds.gd
 var fallen: Array = []  # where people died lately, for a lich to raise
 var met := {}           # kinds of monster that have raided you
 var zones: Array = []   # spells that stay for a while
-var recruits: Array = []
-var recruit_progress := 0.0
-var recruit_spent := 0
+var lines := [{"list": [], "progress": 0.0, "spent": 0}, {"list": [], "progress": 0.0, "spent": 0}]   # people and beasts on order
+var recruits: Array:
+	get:
+		return lines[0].list
+var realm := {}         # the faction you play, a row of realms.gd, or nothing
+var craft := [{}, {}]   # what each side's forges have made: id of CRAFTS -> how many times
 
 var time := 0.0
 var wave := 0
@@ -232,7 +235,7 @@ func add_unit(kind: String, level: int, team: int, at: Vector2):
 	u.pos = Vector2(nearest_free(Vector2i(at.floor()))) + Vector2(0.5, 0.5)
 	u.home = u.pos
 	u.think = rng.randf() * 0.4
-	if kind == "wagon":
+	if u.gathers():
 		u.order = "harvest"
 	if rival != null:
 		u.hidden = not sights[1 - team].lit(Vector2i(u.pos.floor()))
@@ -282,18 +285,48 @@ func can_place(kind: String, at: Vector2i, team: int = Data.PLAYER) -> bool:
 					return false
 	var site := Rect2i(at, Vector2i.ONE * size)
 	for b in buildings:
-		if b.team == team and Rect2i(b.cell, Vector2i.ONE * b.size).grow(Data.BUILD_RADIUS).intersects(site):
+		if b.team == team and not b.def.has("wall") and Rect2i(b.cell, Vector2i.ONE * b.size).grow(Data.BUILD_RADIUS).intersects(site):
 			return true
 	return false
 
 
 # --- player commands -----------------------------------------------------
 
+## Plays with a realm. Its own people take the place of the commoners you begin with.
+func join(with: Dictionary, people: Dictionary) -> void:
+	realm = with
+	builds = people
+	var start: Array = realm.start.duplicate()
+	for u in units:
+		if u.team == Data.PLAYER and u.kind == "commoner" and not start.is_empty():
+			_enlist(u, people[start.pop_front()], 1)
+
+
+func _enlist(u, who: Dictionary, level: int) -> void:
+	u.build = who
+	u.kind = who.kind
+	u.level = level
+	u.refresh(true)
+
+
+## What a building needs to have standing before it. A realm may bend that.
+func needs(kind: String) -> Array:
+	return realm.get("needs", {}).get(kind, Data.BUILDINGS[kind].needs)
+
+
+## The names of whatever is still missing for a building, a unit or a beast.
+func missing(kind: String) -> Array:
+	var all: Array = needs(kind) if Data.BUILDINGS.has(kind) else recruit_def(kind).needs
+	return all.filter(func(n): return not has_building(n)).map(func(n): return Data.BUILDINGS[n].name)
+
+
 func unlocked(kind: String) -> bool:
-	for need in Data.BUILDINGS[kind].needs:
-		if not has_building(need):
-			return false
-	return has_building("hall")
+	return missing(kind).is_empty() and has_building("hall")
+
+
+## Whether your strongest things are open. Without a realm nothing stands in the way.
+func risen(team: int = Data.PLAYER) -> bool:
+	return team != Data.PLAYER or realm.is_empty() or has_building(realm.last)
 
 
 func start_build(kind: String) -> bool:
@@ -314,46 +347,127 @@ func place_build(at: Vector2i) -> bool:
 		return false
 	var b = add_building(build.kind, Data.PLAYER, at)
 	build = {}
-	if b.kind == "refinery":
-		add_unit("wagon", 0, Data.PLAYER, beside(b, b.pos + Vector2(0, 3)))
+	if b.def.has("gathers"):
+		add_unit(b.def.gathers, 0, Data.PLAYER, beside(b, b.pos + Vector2(0, 3)))
+	if b.def.has("wall"):
+		_join_wall(b)
+		if gold >= b.def.cost:   # the next piece is ready at once
+			gold -= b.def.cost
+			build = {"kind": b.kind, "progress": 1.0, "spent": b.def.cost, "ready": true}
 	return true
 
 
-## What the recruit menu needs to know about a commoner, a wagon or a build.
+## Fills the gap to the nearest piece of wall in line with this one, as far as the gold goes.
+func _join_wall(b) -> void:
+	var walls := {}
+	for o in buildings:
+		if o.team == b.team and o != b and o.def.has("wall"):
+			walls[o.cell] = true
+	var best: Array = []
+	var found := false
+	for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+		var between: Array = []
+		for i in range(1, Data.WALL_REACH + 1):
+			var c: Vector2i = b.cell + d * i
+			if walls.has(c):
+				if not found or between.size() < best.size():
+					found = true
+					best = between
+				break
+			if not can_place(b.kind, c, b.team):
+				break
+			between.append(c)
+	for c in best:
+		if purse[b.team] >= b.def.cost:
+			purse[b.team] -= b.def.cost
+			add_building(b.kind, b.team, c)
+
+
+## What the menus need to know about a commoner, a beast or a build. It comes out of the first building it needs.
 func recruit_def(kind: String) -> Dictionary:
 	if builds.has(kind):
 		var c: Dictionary = Data.RECRUITS.commoner
-		return {"name": builds[kind].name, "cost": c.cost + Gear.price(builds[kind].gear), "time": c.time, "needs": c.needs, "school": Data.school_of(builds[kind].kind)}
-	return Data.RECRUITS[kind]
+		var who: Dictionary = builds[kind]
+		if who.has("needs"):
+			return {"name": who.name, "cost": who.cost, "time": c.time, "needs": who.needs, "school": who.needs[0]}
+		var school := Data.school_of(who.kind)
+		return {"name": who.name, "cost": c.cost + Gear.price(who.gear), "time": c.time, "needs": [c.needs, school], "school": school}
+	if Data.BEASTS.has(kind):
+		return Data.BEASTS[kind]
+	var def: Dictionary = Data.RECRUITS[kind].duplicate()
+	def.needs = [def.needs]
+	return def
+
+
+## The order book a kind belongs in: people or beasts. Both work at the same time.
+func line_of(kind: String) -> Dictionary:
+	return lines[1 if Data.BEASTS.has(kind) or Data.GATHERERS.has(kind) else 0]
+
+
+## A hero who is alive or on order cannot be called a second time.
+func taken(kind: String) -> bool:
+	var most: int = builds[kind].get("most", 0) if builds.has(kind) else 0
+	return most > 0 and recruits.count(kind) + units.filter(func(u): return u.team == Data.PLAYER and u.build.get("id", "") == kind).size() >= most
 
 
 func can_recruit(kind: String) -> bool:
-	var def := recruit_def(kind)
-	return has_building(def.needs) and (not def.has("school") or has_building(def.school))
+	return missing(kind).is_empty() and not taken(kind)
 
 
 func queue_recruit(kind: String) -> bool:
-	if recruits.size() >= 20 or not can_recruit(kind):
+	var line := line_of(kind)
+	if line.list.size() >= 20 or not can_recruit(kind):
 		return false
-	recruits.append(kind)
+	line.list.append(kind)
 	return true
 
 
 func cancel_recruit(kind: String) -> void:
-	var i := recruits.rfind(kind)
+	var line := line_of(kind)
+	var i: int = line.list.rfind(kind)
 	if i < 0:
 		return
 	if i == 0:
-		gold += recruit_spent
-		recruit_spent = 0
-		recruit_progress = 0.0
-	recruits.remove_at(i)
+		gold += line.spent
+		line.spent = 0
+		line.progress = 0.0
+	line.list.remove_at(i)
+
+
+## How often a side's forges have made something.
+func crafted(id: String, team: int = Data.PLAYER) -> int:
+	return craft[team].get(id, 0)
+
+
+## What stands in the way of making this now, or "" if nothing does.
+func craft_block(b, id: String) -> String:
+	var n := crafted(id, b.team)
+	if n >= Data.CRAFTS[id].cost.size():
+		return "Finished"
+	if buildings.any(func(o): return o.team == b.team and o.making == id):
+		return "Being made"
+	if b.making != "":
+		return "The forge is busy"
+	if n > 0 and not risen(b.team):
+		return "Needs " + Data.BUILDINGS[realm.last].name
+	return "" if purse[b.team] >= Data.CRAFTS[id].cost[n] else "Not enough gold"
+
+
+func start_craft(b, id: String) -> bool:
+	if not b.def.has("crafts") or craft_block(b, id) != "":
+		return false
+	purse[b.team] -= Data.CRAFTS[id].cost[crafted(id, b.team)]
+	b.making = id
+	b.upgrade_time = Data.CRAFT_TIME
+	b.upgrading = Data.CRAFT_TIME
+	return true
 
 
 func upgrade(b) -> bool:
-	if not b.def.has("teaches") or b.tier >= Data.TIER_CAP.size() - 1 or b.upgrading > 0.0 or purse[b.team] < Data.UPGRADE_COST[b.tier]:
+	if not b.def.has("teaches") or b.tier >= Data.TIER_CAP.size() - 1 or b.upgrading > 0.0 or (Data.TIER_CAP[b.tier] >= 10 and not risen(b.team)) or purse[b.team] < Data.UPGRADE_COST[b.tier]:
 		return false
 	purse[b.team] -= Data.UPGRADE_COST[b.tier]
+	b.upgrade_time = Data.UPGRADE_TIME
 	b.upgrading = Data.UPGRADE_TIME
 	return true
 
@@ -371,9 +485,14 @@ func eject(b) -> void:
 		_leave(u, b)
 
 
+## Whether a unit made to a plan, or anyone of a class, learns at this kind of building.
+func learns_at(who: Dictionary, kind: String, b) -> bool:
+	return who.needs[0] == b.kind if who.has("needs") else (who.kind if not who.is_empty() else kind) in b.def.teaches
+
+
 func can_train(u, b) -> bool:
 	return b.alive and b.team == u.team and b.def.has("teaches") and u.level < mini(b.target_level, u.cap()) \
-		and (u.kind in b.def.teaches or (u.kind == "commoner" and (u.build.is_empty() or u.build.kind in b.def.teaches)))
+		and ((u.kind == "commoner" and u.build.is_empty() and not b.def.teaches.is_empty()) or learns_at(u.build, u.kind, b))
 
 
 func order_move(group: Array, to: Vector2, attack_move: bool = false) -> void:
@@ -381,7 +500,7 @@ func order_move(group: Array, to: Vector2, attack_move: bool = false) -> void:
 	var i := 0
 	for u in group:
 		_clear_orders(u)
-		u.order = "amove" if attack_move and u.kind != "wagon" else "move"
+		u.order = "amove" if attack_move and not u.gathers() else "move"
 		u.dest = spots[i]
 		_set_path(u, spots[i])
 		i += 1
@@ -417,7 +536,7 @@ func order_train(group: Array, b, learn: String = "") -> int:
 
 func order_harvest(group: Array) -> void:
 	for u in group:
-		if u.kind == "wagon":
+		if u.gathers():
 			_clear_orders(u)
 			u.order = "harvest"
 
@@ -510,7 +629,7 @@ func tick(dt: float) -> void:
 	_tick_raids()
 	if not buildings.any(func(b): return b.team == Data.ENEMY):
 		result = "victory"
-	elif not buildings.any(func(b): return b.team == Data.PLAYER):
+	elif not buildings.any(func(b): return b.team == Data.PLAYER and not b.def.has("wall")):
 		result = "defeat"
 
 
@@ -533,28 +652,35 @@ func _tick_production(dt: float) -> void:
 		if build.progress >= 1.0:
 			build.ready = true
 			say("%s ready to place" % def.name)
-	if recruits.is_empty():
-		return
-	var kind: String = recruits[0]
+	for line in lines:
+		if not line.list.is_empty():
+			_tick_line(line, dt)
+
+
+func _tick_line(line: Dictionary, dt: float) -> void:
+	var kind: String = line.list[0]
 	var rec := recruit_def(kind)
 	var source = null
 	for b in buildings:
-		if b.team == Data.PLAYER and b.kind == rec.needs:
+		if b.team == Data.PLAYER and b.alive and b.kind == rec.needs[0]:
 			source = b
 			break
 	if source == null:
 		return
-	var r2 := _advance(recruit_progress, recruit_spent, rec.cost, dt / rec.time)
-	recruit_progress = r2[0]
-	recruit_spent = r2[1]
-	if recruit_progress >= 1.0:
-		recruits.pop_front()
-		recruit_progress = 0.0
-		recruit_spent = 0
+	var r2 := _advance(line.progress, line.spent, rec.cost, dt / rec.time)
+	line.progress = r2[0]
+	line.spent = r2[1]
+	if line.progress >= 1.0:
+		line.list.pop_front()
+		line.progress = 0.0
+		line.spent = 0
 		var out := beside(source, source.pos + Vector2(3, 3))
 		var u = add_unit("commoner" if builds.has(kind) else kind, 0, Data.PLAYER, out)
 		if builds.has(kind):
 			u.build = builds[kind]
+			if u.build.get("starts", 0) > 0:
+				_enlist(u, u.build, u.build.starts)
+				say("%s has answered the call" % u.build.name)
 			var school = null
 			for b in buildings:
 				if b.team == Data.PLAYER and b.alive and b.kind == rec.school and (school == null or b.trainees.size() < school.trainees.size()):
@@ -570,6 +696,12 @@ func _tick_building(b, dt: float, rate: float) -> void:
 		b.upgrading -= dt * rate
 		if b.upgrading <= 0.0:
 			var was_max: bool = b.target_level == b.cap()
+			if b.making != "":
+				craft[b.team][b.making] = crafted(b.making, b.team) + 1
+				if b.team == Data.PLAYER:
+					say("%s: ready, for your whole army" % Data.CRAFTS[b.making].name)
+				b.making = ""
+				return
 			b.tier += 1
 			if was_max:
 				b.target_level = b.cap()
@@ -737,7 +869,7 @@ func _tick_unit(u, dt: float) -> void:
 	u.second_wind -= dt
 	u.repath -= dt
 	u.think -= dt
-	if u.kind == "wagon" and u.order == "harvest":
+	if u.gathers() and u.order == "harvest":
 		_tick_wagon(u, dt)
 		return
 	if u.target != null and (not u.target.alive or u.target.team == u.team or (not u.target.is_building and u.target.inside != null)):
@@ -776,7 +908,7 @@ func _tick_unit(u, dt: float) -> void:
 	elif u.order != "move" and u.stats.attacks > 0:
 		if u.think <= 0.0:
 			u.think = 0.4
-			if u.target == null or (u.order == "amove" and u.target.is_building):
+			if u.target == null or (u.order == "amove" and u.target.is_building and time >= u.siege):
 				var found = _find_target(u, maxf(SIGHT, u.stats.range))
 				if found != null:
 					u.target = found
@@ -824,7 +956,27 @@ func _fight(u, dt: float) -> void:
 	if u.repath <= 0.0:
 		u.repath = 0.6
 		_set_path(u, beside(u.target, u.pos) if u.target.is_building else u.target.pos)
+		_breach(u)
 	_walk(u, dt)
+
+
+## When a wall keeps someone from their target, the wall becomes the target for a while.
+func _breach(u) -> void:
+	if u.flies() or (u.target.is_building and u.target.def.has("wall")):
+		return
+	var end: Vector2 = u.path[-1] if u.path.size() > 0 else u.pos
+	if gap({"pos": end}, u.target) <= maxf(_reach(u), 1.6):
+		return
+	var best = null
+	var best_d := 3.0
+	for b in buildings:
+		if b.team != u.team and b.def.has("wall") and b.distance_to(end) < best_d:
+			best_d = b.distance_to(end)
+			best = b
+	if best != null:
+		u.target = best
+		u.siege = time + 5.0
+		_set_path(u, beside(best, u.pos))
 
 
 ## A monster with a power ready starts from as far away as the power carries.
@@ -917,7 +1069,7 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col
 func _worth(by, t, amount: int, type: String = "") -> int:
 	if amount <= 0:
 		return amount
-	var more := 1.0
+	var more := 1.0 + (Data.CRAFTS.blades.each * crafted("blades", by.team) if by != null and not by.is_building else 0.0)
 	var hone := 0.0
 	if by != null and not by.is_building:
 		if by.mighty > time:
@@ -942,6 +1094,7 @@ func _worth(by, t, amount: int, type: String = "") -> int:
 		more *= Data.WALLS.get(type, 1.0)
 	else:
 		more *= 1.0 - t.resist(type, hone)
+		more *= 1.0 - Data.CRAFTS.armor.each * crafted("armor", t.team)
 		more *= 1.0 - t.perk("tough") - (t.ward if t.warded > time else 0.0)
 	return maxi(1, roundi(amount * more))
 
@@ -990,7 +1143,7 @@ func _extra_damage(u, t) -> int:
 				extra = Skills.average([1, 6])
 		"rogue":
 			# Once a round, against someone an ally is already fighting hand to hand.
-			if time - u.sneaked > 1.0 and _allies(u, t.pos, 1.9 + t.radius()).any(func(o): return o.kind != "wagon"):
+			if time - u.sneaked > 1.0 and _allies(u, t.pos, 1.9 + t.radius()).any(func(o): return not o.gathers()):
 				u.sneaked = time
 				extra = Skills.average([ceili(u.level / 2.0), 6])
 		"paladin":
@@ -1406,7 +1559,7 @@ func _kill(t, attacker) -> void:
 		if t.team == Data.PLAYER:
 			say("%s lost" % t.def.name)
 		return
-	if not t.stats.has("boss") and t.kind != "wagon" and t.kind != "skeleton":
+	if not t.stats.has("boss") and not t.gathers() and t.kind != "skeleton":
 		fallen = fallen.filter(func(f): return time - f.time < 20.0)
 		fallen.append({"pos": t.pos, "time": time})
 	if attacker != null and not attacker.is_building:
@@ -1438,13 +1591,19 @@ func _find_target(who, reach: float):
 				best = o
 	if best != null:
 		return best
+	var wall = null
+	var wall_d := reach
 	for b in buildings:
 		if b.team != who.team and b.alive and not b.hidden:
 			var d: float = b.distance_to(who.pos)
-			if d <= best_d:
+			if b.def.has("wall"):
+				if d <= wall_d:
+					wall_d = d
+					wall = b
+			elif d <= best_d:
 				best_d = d
 				best = b
-	return best
+	return best if best != null else wall
 
 
 func _tick_wagon(u, dt: float) -> void:
@@ -1452,7 +1611,7 @@ func _tick_wagon(u, dt: float) -> void:
 		var home = null
 		var best := INF
 		for b in buildings:
-			if b.team == u.team and b.kind == "refinery" and b.distance_to(u.pos) < best:
+			if b.team == u.team and b.def.get("gathers") == u.kind and b.distance_to(u.pos) < best:
 				best = b.distance_to(u.pos)
 				home = b
 		if home == null:
@@ -1476,7 +1635,7 @@ func _tick_wagon(u, dt: float) -> void:
 	if u.pos.distance_to(Vector2(u.ore_cell) + Vector2(0.5, 0.5)) < 0.8:
 		u.gather += dt
 		if u.gather >= 4.0:
-			var take := mini(Data.WAGON_LOAD, ore[u.ore_cell])
+			var take := mini(u.stats.load, ore[u.ore_cell])
 			ore[u.ore_cell] -= take
 			if ore[u.ore_cell] <= 0:
 				ore.erase(u.ore_cell)
@@ -1492,7 +1651,7 @@ func _tick_wagon(u, dt: float) -> void:
 func _pick_ore(u) -> Vector2i:
 	var claimed := {}
 	for o in units:
-		if o != u and o.kind == "wagon":
+		if o != u and o.gathers():
 			claimed[o.ore_cell] = true
 	var best := Vector2i(-1, -1)
 	var best_d := INF

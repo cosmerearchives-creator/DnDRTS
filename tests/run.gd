@@ -5,6 +5,7 @@ const Data = preload("res://scripts/data.gd")
 const Sim = preload("res://scripts/sim.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Skills = preload("res://scripts/skills.gd")
+const Realms = preload("res://scripts/realms.gd")
 const DT := 1.0 / 30.0
 
 var failures := 0
@@ -713,6 +714,7 @@ func test_gear() -> void:
 	check(b.guard[0] > a.guard[0] + 0.2 and b.guard[2] > a.guard[2] and b.speed < a.speed and b.mod == a.mod + 1 and rich.perks.burn == 0.22, "better gear shows in the numbers %s %s" % [a.guard, b.guard])
 	var s = arena()
 	s.builds = {"plain": plain, "rich": rich}
+	check("+0.5 reach" in Gear.about("recurve_bow") and "+1 reach" in Gear.about("oak_staff"), "reach reads as cells, not percent")
 	check(s.recruit_def("plain").cost == 50 and s.recruit_def("rich").cost == 550, "and in the price")
 	var u = s.add_unit("commoner", 0, 0, Vector2(20, 20))
 	u.build = rich
@@ -830,3 +832,177 @@ func test_rival() -> void:
 	var levels: int = s.rival.band(s).reduce(func(a, u): return a + u.level, 0)
 	run(s, 60.0)
 	check(s.rival.band(s).reduce(func(a, u): return a + u.level, 0) <= levels, "without gold he trains nobody")
+
+
+## A new match as the Crown, with a purse that never runs dry and no raids.
+func a_crown(seed_value: int = 7):
+	var s = Sim.new(seed_value)
+	s.new_game()
+	s.next_raid = INF
+	s.rival = null
+	s.join(Realms.ALL.crown, Realms.people(Realms.ALL.crown))
+	s.gold = 100000
+	return s
+
+
+## Puts a building on the nearest spot that will take it.
+func put(s, kind: String):
+	for r in range(2, 12):
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				if maxi(absi(x), absi(y)) == r and s.can_place(kind, s.HOME + Vector2i(x, y)) \
+						and not s.buildings.any(func(b): return b.team == 0 and Rect2i(b.cell, Vector2i.ONE * b.size).grow(1).intersects(Rect2i(s.HOME + Vector2i(x, y), Vector2i.ONE * Data.BUILDINGS[kind].size))):
+					return s.add_building(kind, 0, s.HOME + Vector2i(x, y))
+	check(false, "no room for " + kind)
+
+
+func test_crown_tree() -> void:
+	var s = a_crown()
+	check(s.units.filter(func(u): return u.team == 0).size() == 5 and s.units.all(func(u): return u.team == 1 or (u.level == 1 and u.kind in ["fighter", "ranger"])), "you begin with soldiers instead of commoners")
+	var menu: Dictionary = s.realm.menu
+	var all: Array = menu.operational + menu.tactical + menu.monstrous + s.builds.keys()
+	var open := func(): return all.filter(func(k): return s.missing(k).is_empty())
+	check(open.call() == ["house"], "only housing at first (%s)" % [open.call()])
+	put(s, "house")
+	check(open.call() == ["house", "barracks", "vault", "wall", "tower"], "housing opens both branches, and for the Crown its defenses (%s)" % [open.call()])
+	put(s, "vault")
+	check("forge" in open.call() and "chapel" in open.call() and "aurochs" in open.call() and not "menagerie" in open.call(), "gold opens forge and chapel, not beasts")
+	put(s, "house")
+	var yard = put(s, "barracks")
+	check("menagerie" in open.call() and "man_at_arms" in open.call() and not "priest" in open.call(), "the barracks opens beasts and soldiers")
+	put(s, "menagerie")
+	check("hound" in open.call() and "roost" in open.call() and not "griffin" in open.call(), "then the roost")
+	put(s, "roost")
+	check("griffin" in open.call() and not "citadel" in open.call(), "one branch alone does not reach the citadel")
+	put(s, "chapel")
+	check("citadel" in open.call() and not "templar" in open.call() and not "manor" in open.call(), "both together do")
+	put(s, "citadel")
+	put(s, "forge")
+	check(open.call().size() == all.size(), "and that opens everything (%s)" % [all.filter(func(k): return not k in open.call())])
+	s.sell(yard)
+	check(not s.can_recruit("templar") and not s.can_recruit("man_at_arms") and s.can_recruit("hound"), "without a barracks no more soldiers, until it stands again")
+
+
+func test_crown_people() -> void:
+	var s = a_crown()
+	for kind in ["house", "house", "house", "barracks", "chapel", "menagerie"]:
+		put(s, kind)
+	var yard = s.buildings.filter(func(b): return b.kind == "barracks")[0]
+	check(s.queue_recruit("man_at_arms") and s.queue_recruit("longbowman") and s.queue_recruit("priest"), "orders taken")
+	run(s, 60.0, func(): return s.units.filter(func(u): return u.team == 0 and u.level == 3 and u.inside == null).size() == 3)
+	var fresh: Array = s.units.filter(func(u): return u.team == 0 and u.level == 3)
+	check(fresh.map(func(u): return u.kind).has("ranger") and fresh.map(func(u): return u.kind).has("cleric") and fresh.size() == 3, "they learn by themselves, archers in the barracks too (%s)" % [fresh.map(func(u): return u.title())])
+	yard.tier = 3
+	check(not s.upgrade(yard), "no school goes beyond level 10")
+	check(s.queue_recruit("hound") and s.queue_recruit("hound") and s.queue_recruit("man_at_arms"), "beasts have their own orders")
+	run(s, 11.0)
+	check(s.units.filter(func(u): return u.kind == "hound").size() == 2 and s.recruits.is_empty(), "both lines work at the same time")
+	put(s, "citadel")
+	put(s, "manor")
+	check(s.upgrade(yard), "with a citadel it does")
+	check(s.queue_recruit("marshal") and not s.queue_recruit("marshal"), "one hero at a time")
+	run(s, 4.0)
+	var hero = s.units.filter(func(u): return u.build.get("id", "") == "marshal")
+	check(hero.size() == 1 and hero[0].level == 10 and hero[0].max_hp > 180, "who arrives at level 10")
+	check(not s.can_recruit("marshal"), "and cannot be called twice")
+	s._kill(hero[0], null)
+	run(s, 0.1)
+	check(s.can_recruit("marshal"), "until he falls")
+
+
+func test_aurochs() -> void:
+	var s = a_crown()
+	put(s, "house")
+	s.build = {"kind": "vault", "progress": 1.0, "spent": 0, "ready": true}
+	check(s.place_build(s.HOME + Vector2i(3, -6)), "the vault is placed")
+	s.gold = 0
+	run(s, 120.0)
+	var ox: int = s.gold
+	check(s.units.any(func(u): return u.kind == "aurochs"), "an aurochs comes with it")
+	var t = Sim.new()
+	t.new_game()
+	t.next_raid = INF
+	t.rival = null
+	t.add_building("refinery", 0, t.HOME + Vector2i(3, -6))
+	t.add_unit("wagon", 0, 0, Vector2(t.HOME) + Vector2(4.5, -2.5))
+	t.gold = 0
+	run(t, 120.0)
+	check(ox > 0 and absf(ox - t.gold) < t.gold * 0.25, "it earns about what a wagon does (%d and %d)" % [ox, t.gold])
+
+
+func test_walls() -> void:
+	var s = a_crown()
+	put(s, "house")
+	var at := Vector2i(-1, -1)
+	for y in range(-8, 9):
+		for x in range(-8, 9):
+			if at.x < 0 and range(6).all(func(i): return s.can_place("wall", s.HOME + Vector2i(x + i, y))):
+				at = s.HOME + Vector2i(x, y)
+	s.gold = 1000
+	s.start_build("wall")
+	run(s, 2.0)
+	check(s.place_build(at) and s.build.get("ready", false), "the next piece is ready at once")
+	check(s.place_build(at + Vector2i(5, 0)), "a second piece further on")
+	check(s.buildings.filter(func(b): return b.kind == "wall").size() == 6, "fills the gap")
+	s.cancel_build()
+	check(s.gold == 1000 - 6 * 50, "and every piece is paid for, once (%d)" % s.gold)
+	# Someone shut in behind walls can still be reached: the wall comes down first.
+	s = arena()
+	s.realm = Realms.ALL.crown
+	var brave = s.add_unit("commoner", 0, 0, Vector2(30.5, 30.5))
+	brave.max_hp = 9000
+	brave.hp = 9000
+	for y in range(28, 34):
+		for x in range(28, 34):
+			if x in [28, 33] or y in [28, 33]:
+				s.add_building("wall", 0, Vector2i(x, y))
+	var brute = s.add_unit("ogre", 0, 1, Vector2(24, 30))
+	s.order_attack([brute], brave)
+	run(s, 90.0, func(): return brave.hp < 9000)
+	check(brave.hp < 9000 and s.buildings.filter(func(b): return b.kind == "wall").size() < 20, "a foe breaks through a closed wall")
+	for b in s.buildings:
+		if b.kind == "hall":
+			b.alive = false
+	run(s, 0.1)
+	check(s.result == "defeat", "walls alone do not keep you in the war")
+
+
+func test_forge() -> void:
+	var s = a_crown()
+	for kind in ["house", "house", "forge"]:
+		put(s, kind)
+	var smith = s.buildings.filter(func(b): return b.kind == "forge")[0]
+	var knight = s.add_unit("fighter", 5, 0, Vector2(60, 60))
+	var ogre = s.add_unit("ogre", 0, 1, Vector2(61, 60))
+	var out: int = s._worth(knight, ogre, 100, "slash")
+	var taken: int = s._worth(ogre, knight, 100, "slash")
+	check(s.start_craft(smith, "blades") and not s.start_craft(smith, "armor"), "one thing at a time")
+	run(s, 31.0)
+	check(s.start_craft(smith, "armor"), "then the other")
+	run(s, 31.0)
+	check(s._worth(knight, ogre, 100, "slash") > out and s._worth(ogre, knight, 100, "slash") < taken, "everyone hits harder and takes less")
+	check(s._worth(ogre, ogre, 100, "slash") == s._worth(ogre, ogre, 100, "slash") and s.crafted("blades", 1) == 0, "the enemy gets nothing from it")
+	check(not s.start_craft(smith, "blades"), "the second time needs the citadel")
+
+
+func test_beasts() -> void:
+	# Each beast against its price in men-at-arms, at level 5.
+	for kind in ["bear", "griffin", "mammoth"]:
+		var s = arena()
+		s.join({"start": []}, Realms.people(Realms.ALL.crown))
+		var men: Array = []
+		for i in maxi(1, roundi(Data.BEASTS[kind].cost / 600.0)):
+			var u = s.add_unit("fighter", 5, 0, Vector2(30, 30 + i))
+			u.build = s.builds.man_at_arms
+			u.refresh(true)
+			men.append(u)
+		var beast = s.add_unit(kind, 0, 1, Vector2(34, 30))
+		run(s, 60.0, func(): return not beast.alive or men.all(func(u): return not u.alive))
+		print("   %s against %d men-at-arms: beast %d%%, men %d%%" % [kind, men.size(), 100 * beast.hp / beast.max_hp, 100 * men.reduce(func(a, u): return a + u.hp, 0) / men.reduce(func(a, u): return a + u.max_hp, 0)])
+	var s = arena()
+	var bird = s.add_unit("griffin", 0, 0, Vector2(20, 30))
+	for y in s.SIZE:
+		s.astar.set_point_solid(Vector2i(30, y), true)
+	s.order_move([bird], Vector2(40, 30))
+	run(s, 10.0)
+	check(bird.pos.distance_to(Vector2(40, 30)) < 2.0, "griffins fly over whatever is in the way")

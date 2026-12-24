@@ -4,7 +4,7 @@ const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Gear = preload("res://scripts/gear.gd")
 
-const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9}  # radius, in cells
+const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7}  # radius, in cells
 
 var is_building := false
 var id := 0
@@ -77,6 +77,7 @@ var size := 0.28
 var flying := false
 var burned := -9.0             # when fire or acid last hurt it; trolls stop healing
 var regrown := 0.0
+var siege := 0.0               # until then it keeps at the wall that is in its way
 var grip := 1.0                # how much of its time a hold still lasts; halves when repeated
 var gripped := 0.0             # until then a new hold counts as a repeat
 var pace := INF                # raiders march together at the speed of the slowest
@@ -110,6 +111,11 @@ func radius() -> float:
 	return size
 
 
+## Fetches gold instead of fighting.
+func gathers() -> bool:
+	return Data.GATHERERS.has(kind)
+
+
 func flies() -> bool:
 	return flying
 
@@ -132,4 +138,6 @@ func cap() -> int:
 func title() -> String:
 	if not build.is_empty():
 		return "%s  Lv %d" % [build.name, level]
+	if Data.BEASTS.has(kind):
+		return Data.BEASTS[kind].name
 	return "%s  Lv %d" % [kind.capitalize(), level] if level > 0 else kind.capitalize()

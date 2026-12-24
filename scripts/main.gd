@@ -10,6 +10,7 @@ const Hud = preload("res://scripts/hud.gd")
 const Workshop = preload("res://scripts/workshop.gd")
 const Factions = preload("res://scripts/factions.gd")
 const Muster = preload("res://scripts/muster.gd")
+const Realms = preload("res://scripts/realms.gd")
 
 const STEP := 1.0 / 30.0
 
@@ -71,10 +72,14 @@ func _ready() -> void:
 	hud_layer.add_child(muster)
 
 
-## Starts the match with a faction, or with everything when it is empty.
+## Starts the match with a realm, with a faction of your own, or with everything when it is empty.
 func begin(with: Dictionary = {}) -> void:
 	faction = with
-	sim.builds = Factions.roster(faction, library)
+	if faction.has("realm"):
+		var realm: Dictionary = Realms.ALL[faction.realm]
+		sim.join(realm, Realms.people(realm))
+	else:
+		sim.builds = Factions.roster(faction, library)
 	View.TEAM[Data.PLAYER] = Factions.COLOURS[faction.get("colour", 0)]
 	muster.queue_free()
 	muster = null
@@ -231,7 +236,7 @@ func _notification(what: int) -> void:
 				get_tree().quit()
 			return
 		if placing or attack_mode:
-			placing = false
+			stop_placing()
 			attack_mode = false
 		elif not selected.is_empty():
 			clear_selection()
@@ -252,9 +257,15 @@ func begin_place() -> void:
 
 func confirm_place() -> void:
 	if sim.place_build(placing_cell()):
-		placing = false
+		placing = not sim.build.is_empty()  # walls go on until you stop
 	else:
 		sim.say("Cannot build there: needs clear ground that you can see, near your base")
+
+
+func stop_placing() -> void:
+	if placing and sim.build.get("ready", false) and Data.BUILDINGS[sim.build.kind].has("wall"):
+		sim.cancel_build()
+	placing = false
 
 
 func clear_selection() -> void:
@@ -321,7 +332,7 @@ func import_build(path: String) -> void:
 		return
 	sim.builds[r.build.id] = r.build
 	hud.refresh_builds()
-	hud.show_page("recruit")
+	hud.show_page("intelligent")
 	sim.say("%s added: %s to level %d" % [r.build.name, Data.CLASSES[r.build.kind].name, r.build.max_level])
 	if not r.build.unknown.is_empty():
 		sim.say("Attacks this version does not know: " + ", ".join(r.build.unknown).left(60))
@@ -344,7 +355,7 @@ func remove_build(id: String) -> void:
 
 
 func select_army() -> void:
-	selected = sim.units.filter(func(u): return u.team == Data.PLAYER and u.inside == null and u.level > 0)
+	selected = sim.units.filter(func(u): return u.team == Data.PLAYER and u.inside == null and (u.level > 0 or (Data.BEASTS.has(u.kind) and not u.gathers())))
 	if selected.is_empty():
 		sim.say("No trained troops yet")
 
@@ -376,7 +387,7 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_RIGHT:
 			if event.pressed:
 				if placing or attack_mode:
-					placing = false
+					stop_placing()
 					attack_mode = false
 				else:
 					selected = []
@@ -441,7 +452,7 @@ func _click(twice: bool, add: bool) -> void:
 		return
 	if not troops.is_empty():
 		var cell := Vector2i(mouse_cell().floor())
-		if sim.ore.has(cell) and sim.sight.lit(cell) and troops.all(func(u): return u.kind == "wagon"):
+		if sim.ore.has(cell) and sim.sight.lit(cell) and troops.all(func(u): return u.gathers()):
 			sim.order_harvest(troops)
 		else:
 			sim.order_move(troops, mouse_cell())
@@ -459,8 +470,8 @@ func _box_select(box: Rect2, add: bool) -> void:
 	for u in sim.units:
 		if u.team == Data.PLAYER and u.inside == null and box.has_point(_to_view(View.to_screen(u.pos) - Vector2(0, 10))):
 			found.append(u)
-	# Leave wagons out of an army selection.
-	var troops := found.filter(func(u): return u.kind != "wagon")
+	# Leave wagons and the like out of an army selection.
+	var troops := found.filter(func(u): return not u.gathers())
 	if not troops.is_empty():
 		found = troops
 	if found.is_empty() and touch:
@@ -504,7 +515,7 @@ func _key(event: InputEventKey) -> void:
 		KEY_P:
 			paused = not paused
 		KEY_ESCAPE:
-			placing = false
+			stop_placing()
 			attack_mode = false
 			selected = []
 		KEY_F5:

@@ -6,15 +6,42 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 
 ## How to play
 
-1. Build Cottages, then a Gold Refinery (comes with a wagon that mines gold for you).
-2. Build schools: a Barracks for melee (Barbarian, Fighter, Monk, Paladin), an Archery Range for archers (Ranger, Rogue) and an Arcane Circle for spellcasters (Bard, Cleric, Druid, Sorcerer, Warlock, Wizard).
-3. Recruit commoners, select them, tap a school and pick a class. Or tap a school and then a class to train one commoner at a time.
-4. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Units can go back for more training.
+1. Choose **The Crown** (see below) and tap Start. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
+2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls and towers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
+3. Build housing, then a way to get gold and a barracks, in the order you like. A dim button says what it still needs; tap it to read all of it.
+4. People train on their own when you recruit them. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Select trained people and tap a school to teach them more.
 5. Destroy the warchief's base in the dead lands and the goblin outpost in the snow. His raids start after about 3.5 minutes, or later if his scouts take longer to find you.
 
-Gold is the only resource. Buildings need workers, and cottages house them: run short and everything you build or train takes twice as long. Your army needs no housing.
+Gold is the only resource. Buildings need workers, and housing makes room for them: run short and everything you build or train takes twice as long. Your army needs no housing.
 
 The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
+
+## The Crown
+
+The first of the fixed factions. All of them will share this tree, each with one branch bent:
+
+```
+Housing
+|- Barracks (Man-at-Arms, Longbowman)
+|  `- Menagerie (War Hound, Armored Bear)
+|     `- Griffin Roost (Griffin, and the map in the corner)
+|- Sunlit Vault (gold)
+|  |- Forge (better weapons and armor for everyone)
+|  `- Chapel (Priest)
+`- Stone Wall, Ballista Tower      <- the Crown's bend: others need a barracks for these
+
+Griffin Roost + Chapel -> Citadel
+   (Templar, High Marshal, War Mammoth, Manor, Sunfire Tower, levels above 10)
+```
+
+- Lose a building and whatever it opened is locked again until it stands. What you already have stays.
+- A **Gilded Aurochs** carries gold from the fallen hoards to the vault: far tougher than a wagon, but slower. Its shrine glows when it is full.
+- Beasts arrive at full strength and never gain levels. They have orders of their own, so people and beasts are made at the same time.
+- Walls: place one end, then the other in line with it, up to six cells further, and the gap fills up. Placing goes on until you tap Cancel. Leave a way out.
+- The High Marshal is a hero: one at a time, level 10 on arrival, and everyone near him fights better.
+- The map goes dark while you are short of housing.
+
+Everything about a realm is one row in `scripts/realms.gd`; the numbers of its buildings and beasts are in `scripts/data.gd`.
 
 ## The dark
 
@@ -65,13 +92,13 @@ Nothing holds liches and dragons for more than a moment, and they cannot be char
 
 ## Making your own units
 
-The unit builder from the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in, cut down to what this game needs. Tap Your units on the faction screen or the Recruit page. New starts a unit, Random makes a finished one. There are five steps: class and specialty, race, background and focus, gear, spells (casters only, filled in with suggestions that you can change by hand), looks and name. The numbers on the left are what the unit has at level 20, which every unit can be trained to. Leaving without saving keeps a new unit among your units; one that is already in the game takes the changes.
+The unit builder from the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in, cut down to what this game needs. Tap Your units on the faction screen or, in free play, on the Intelligent tab. New starts a unit, Random makes a finished one. There are five steps: class and specialty, race, background and focus, gear, spells (casters only, filled in with suggestions that you can change by hand), looks and name. The numbers on the left are what the unit has at level 20, which every unit can be trained to. Leaving without saving keeps a new unit among your units; one that is already in the game takes the changes.
 
 Units exported from the separate app with Save RTS ZIP still work: tap Import ZIP. They show up in the built-in library too.
 
 Each tap on a portrait buys one: they walk to the right school and train as that build. Hold a portrait to cancel one, or hold twice with none queued to take the build off the page (it stays in the library).
 
-A match is played with a faction: a name, a banner color and up to eight saved units, the only ones you can recruit besides commoners and wagons. Without a faction, all twelve classes and every saved unit are available.
+Besides the fixed factions you can still put together your own: a name, a banner color and up to eight saved units, the only ones you can recruit besides commoners and wagons. In free play, all twelve classes and every saved unit are available.
 
 Units made in the unit builder also get one of three specialties for their class, a focus (Balanced, Tough, Deadly or Swift), and one bonus each from their race and background. All of them are listed in `scripts/perks.gd`.
 
@@ -117,17 +144,19 @@ F11 or Alt+Enter full screen.
 - `scripts/builds.gd`: reads the creator's ZIP files
 - `creator/`: the unit builder, grown from the Character Creator's alpha 12. `core/rules.gd` has the choices and numbers, `ui/builder.gd` the five steps, `ui/library.gd` the list of units
 - `scripts/perks.gd`: what every specialty, race and background does, for the game and the builder alike
-- `scripts/factions.gd`: saves factions, up to eight units each
+- `scripts/realms.gd`: the fixed factions: their tabs, their people and the order in which things open
+- `scripts/factions.gd`: saves factions of your own, up to eight units each
 - `scripts/muster.gd`: the screen before a match, where factions are chosen and built
 - `scripts/workshop.gd`: opens the unit builder over the game and hands saved units over
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
-- `art/`: every picture, rendered from 3D models. `tools/models.py` builds the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
+- `art/`: every picture, rendered from 3D models. `tools/models.py` and `tools/crown.py` build the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
 - `scripts/glow.gd`: torchlight and magic light
 - `scripts/main.gd`: input and camera
 - `scripts/boot.gd`: runs first, looks for a newer version on GitHub and starts it
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
+- `tests/crown.gd`: plays the Crown with touches: every building, walls, people, beasts and the forge
 - `tests/workshop.gd`: makes a unit in the creator, recruits it and deletes it again
 - `tests/factions.gd`: builds a faction, plays with it and deletes it again
 - `tests/update.py`: the updater against a stand-in for GitHub, with everything that can go wrong

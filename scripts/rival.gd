@@ -27,7 +27,7 @@ func tick(sim) -> void:
 		if not known[id].alive:
 			known.erase(id)
 	for b in sim.buildings:
-		if b.team != ME and b.alive and not b.hidden:
+		if b.team != ME and b.alive and not b.hidden and not b.def.has("wall"):
 			if known.is_empty() and found_at < 0.0:
 				found_at = sim.time
 				sim.say("The warchief's scouts have found you!")

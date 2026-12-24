@@ -13,24 +13,38 @@ const TIER_CAP := [0, 3, 6, 10, 15, 20]        # highest level each building tie
 const UPGRADE_COST := [0, 800, 1600, 3000, 5000]   # cost to leave tier 1, tier 2...
 const UPGRADE_TIME := 15.0
 const TRAIN_SLOTS := 5
-const WAGON_LOAD := 400
 const BUILD_RADIUS := 4                # new buildings must be this close to your base
 
 # Positive housing is room for workers, negative is the workers a building needs.
 const BUILDINGS := {
 	"hall": {"name": "Town Hall", "size": 3, "hp": 600, "cost": 0, "time": 1.0, "housing": 10, "needs": [], "height": 100.0},
 	"house": {"name": "Cottages", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 50.0},
-	"refinery": {"name": "Gold Refinery", "size": 3, "hp": 300, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["house"], "height": 95.0},
+	"refinery": {"name": "Gold Refinery", "size": 3, "hp": 300, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["house"], "height": 95.0, "gathers": "wagon"},
 	"barracks": {"name": "Barracks", "size": 2, "hp": 300, "cost": 500, "time": 8.0, "housing": -4, "needs": ["house"], "height": 62.0, "teaches": ["barbarian", "fighter", "monk", "paladin"]},
 	"range": {"name": "Archery Range", "size": 2, "hp": 250, "cost": 600, "time": 9.0, "housing": -5, "needs": ["barracks"], "height": 52.0, "teaches": ["ranger", "rogue"]},
 	"shrine": {"name": "Arcane Circle", "size": 2, "hp": 250, "cost": 800, "time": 12.0, "housing": -8, "needs": ["barracks"], "height": 62.0, "teaches": ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]},
 	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["barracks"], "height": 84.0, "weapon": {"type": "pierce", "dice": [2, 8], "mod": 3, "range": 7.5}},
 	"gloom": {"name": "Gloom Tower", "size": 1, "hp": 250, "cost": 1000, "time": 12.0, "housing": -8, "needs": ["shrine"], "height": 84.0, "gloom": 9.0,
 		"about": "Darkness lies around it. Foes in there see only what is right beside them. It goes out while you are short of housing."},
+	# The Crown's own.
+	"vault": {"name": "Sunlit Vault", "size": 3, "hp": 350, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["house"], "height": 100.0, "gathers": "aurochs",
+		"about": "A Gilded Aurochs carries gold here from the fallen hoards."},
+	"forge": {"name": "Forge", "size": 2, "hp": 300, "cost": 700, "time": 10.0, "housing": -4, "needs": ["vault"], "height": 66.0, "crafts": true},
+	"chapel": {"name": "Chapel", "size": 2, "hp": 280, "cost": 700, "time": 11.0, "housing": -6, "needs": ["vault"], "height": 82.0, "teaches": []},
+	"menagerie": {"name": "Menagerie", "size": 2, "hp": 300, "cost": 600, "time": 9.0, "housing": -5, "needs": ["barracks"], "height": 50.0,
+		"about": "Tames beasts for war. They are at full strength at once and learn nothing more."},
+	"roost": {"name": "Griffin Roost", "size": 2, "hp": 280, "cost": 900, "time": 12.0, "housing": -6, "needs": ["menagerie"], "height": 90.0, "map": true,
+		"about": "Home of the griffins. Their eyes draw the map in the corner, as long as you have enough housing."},
+	"citadel": {"name": "Citadel", "size": 3, "hp": 700, "cost": 2500, "time": 20.0, "housing": -10, "needs": ["roost", "chapel"], "height": 130.0,
+		"about": "Opens Templars, the High Marshal, War Mammoths, Manors and Sunfire Towers, and lets schools teach beyond level 10."},
+	"manor": {"name": "Manor", "size": 2, "hp": 400, "cost": 800, "time": 10.0, "housing": 60, "needs": ["citadel"], "height": 74.0},
+	"wall": {"name": "Stone Wall", "size": 1, "hp": 300, "cost": 50, "time": 1.5, "housing": 0, "needs": ["house"], "height": 32.0, "wall": true,
+		"about": "Set one in line with another and the gap between them fills up. Leave a way out for your own people."},
+	"suntower": {"name": "Sunfire Tower", "size": 1, "hp": 350, "cost": 1200, "time": 12.0, "housing": -6, "needs": ["citadel"], "height": 88.0, "weapon": {"type": "holy", "dice": [4, 8], "mod": 10, "range": 8.5},
+		"about": "Holy fire over a long reach."},
 	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 20, "height": 104.0},
 	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
-const BUILD_MENU := ["house", "refinery", "barracks", "range", "shrine", "tower", "gloom"]
 
 # Which attacks hurt buildings. Anything not named here does its plain damage.
 const WALLS := {"crush": 1.5, "force": 1.5, "pierce": 0.5, "cold": 0.5, "holy": 0.5, "poison": 0.25, "death": 0.25, "mind": 0.25}
@@ -70,6 +84,33 @@ const RECRUITS := {
 	"commoner": {"name": "Commoner", "cost": 50, "time": 2.5, "needs": "hall"},
 	"wagon": {"name": "Gold Wagon", "cost": 700, "time": 10.0, "needs": "refinery"},
 }
+
+# Those who fetch gold. load: how much at a time.
+const GATHERERS := {
+	"wagon": {"hp": 80, "guard": [0.1, 0.1, 0.0], "speed": 2.0, "load": 400},
+	"aurochs": {"hp": 170, "guard": [0.3, 0.2, 0.5], "speed": 1.65, "load": 480},
+}
+
+# Beasts an army can tame, bought ready to fight. The rest is as for the monsters below.
+const BEASTS := {
+	"aurochs": {"name": "Gilded Aurochs", "cost": 700, "time": 10.0, "needs": ["vault"], "about": "Fetches gold. Very tough, but slow. The shrine on its back glows when it is full."},
+	"hound": {"name": "War Hound", "cost": 250, "time": 5.0, "needs": ["menagerie"], "about": "The fastest thing on four legs: a scout, and a bane of archers.",
+		"hp": 26, "guard": [0.1, 0.0, 0.1], "type": "pierce", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.6, "xp": 100},
+	"bear": {"name": "Armored Bear", "cost": 600, "time": 9.0, "needs": ["menagerie"], "about": "Walks in front and takes the blows.",
+		"hp": 95, "guard": [0.4, 0.1, 0.35], "type": "slash", "dice": [2, 6], "mod": 5, "attacks": 2, "range": 1.5, "speed": 2.2, "xp": 350},
+	"griffin": {"name": "Griffin", "cost": 900, "time": 12.0, "needs": ["roost"], "about": "Flies over woods, water and walls.",
+		"hp": 105, "guard": [0.3, 0.15, 0.25], "type": "slash", "dice": [2, 8], "mod": 7, "attacks": 2, "range": 1.6, "speed": 3.4, "xp": 450, "flies": true},
+	"mammoth": {"name": "War Mammoth", "cost": 1900, "time": 18.0, "needs": ["menagerie", "citadel"], "about": "Tramples whatever stands close, and breaks walls and buildings.",
+		"hp": 330, "guard": [0.4, 0.15, 0.6], "type": "crush", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.7, "xp": 1200, "powers": ["stomp"]},
+}
+
+# What a forge can make, twice each. The second time needs the building that opens the strongest things.
+const CRAFTS := {
+	"blades": {"name": "Sharper blades", "about": "+%d%% damage", "each": 0.08, "cost": [800, 1800]},
+	"armor": {"name": "Stronger armor", "about": "%d%% less damage taken", "each": 0.06, "cost": [800, 1800]},
+}
+const CRAFT_TIME := 30.0
+const WALL_REACH := 6   # how far apart two pieces of wall may be for the gap to fill
 
 # powers: rows of BEASTS in skills.gd, at most two. guard: physical, magical, tenacity. boss: held for a moment at most.
 # wave: the first raid it can join. cost: how much of a raid it uses up. most: how many of them in one raid.
@@ -150,9 +191,11 @@ static func stats(kind: String, level: int) -> Dictionary:
 	match kind:
 		"commoner":
 			return {"hp": 4, "guard": [0.0, 0.0, 0.0], "type": "crush", "dice": [1, 4], "mod": 0, "attacks": 1, "range": 1.3, "speed": 2.3, "xp": 10}
-		"wagon":
-			return {"hp": 80, "guard": [0.1, 0.1, 0.0], "type": "crush", "dice": [0, 0], "mod": 0, "attacks": 0, "range": 0.0, "speed": 2.0, "xp": 50}
-	var m: Dictionary = MONSTERS[kind].duplicate()
+	if GATHERERS.has(kind):
+		var g: Dictionary = GATHERERS[kind].duplicate()
+		g.merge({"type": "crush", "dice": [0, 0], "mod": 0, "attacks": 0, "range": 0.0, "xp": 50})
+		return g
+	var m: Dictionary = (BEASTS if BEASTS.has(kind) else MONSTERS)[kind].duplicate()
 	if not m.has("attacks"):
 		m["attacks"] = 1
 	return m

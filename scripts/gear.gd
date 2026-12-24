@@ -302,7 +302,7 @@ static func about(id: String, armed := true) -> String:
 		if SHARES.has(key):
 			parts.append("%+d%% %s" % [roundi(v * 100), SHARES[key]])
 		else:
-			parts.append(SAYS[key].format({"n": ("%.1f" % (v * 100 if v < 1.0 else v)).trim_suffix(".0")}))
+			parts.append(SAYS[key].format({"n": ("%.1f" % (v * 100 if v < 1.0 and key != "range" else v)).trim_suffix(".0")}))
 	var text := ", ".join(parts) if not parts.is_empty() else "no bonus"
 	return text.left(1).to_upper() + text.substr(1)
 

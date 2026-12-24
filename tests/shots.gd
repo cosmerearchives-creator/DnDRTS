@@ -120,7 +120,10 @@ func _play() -> void:
 	for step in [["refinery", Vector2i(4, -6)], ["barracks", Vector2i(7, -1)], ["shrine", Vector2i(7, 3)], ["range", Vector2i(10, 2)], ["tower", Vector2i(10, 0)], ["gloom", Vector2i(5, 7)], ["house", Vector2i(1, -4)]]:
 		sim.start_build(step[0])
 		skip(13)
-		expect(sim.place_build(sim.HOME + step[1]), "place " + step[0])
+		# A tree or rock may stand on the spot, they differ every match: then the nearest one that is free.
+		var spots := range(49).map(func(i): return step[1] + Vector2i(i % 7 - 3, floori(i / 7.0) - 3))
+		spots.sort_custom(func(a, b): return (a - step[1]).length_squared() < (b - step[1]).length_squared())
+		expect(spots.any(func(c): return sim.place_build(sim.HOME + c)), "place " + step[0])
 
 	var cam: Vector2 = main.camera.position
 	await finger(Vector2(400, 300), true, 0)
@@ -174,7 +177,7 @@ func _play() -> void:
 	expect(sim.units.filter(func(u): return (u.goal_building == shrine or u.inside == shrine) and u.learn == "wizard").size() >= 5, "picking wizard sends them to train")
 	skip(9)
 	await tap(mid(hud.act.clear))
-	expect(main.selected.is_empty() and hud.page == "build", "Deselect works and the menu returns")
+	expect(main.selected.is_empty() and hud.page == "operational", "Deselect works and the menu returns")
 	await tap(at(shrine.pos) - Vector2(0, 10))
 	expect(main.selected == [shrine] and hud.page == "info", "tapping the shrine opens its page")
 	await shot("2_training.png")
@@ -183,7 +186,7 @@ func _play() -> void:
 	expect(shrine.upgrading > 0.0, "upgrade button works")
 
 	var id: String = sim.builds.keys()[0]
-	await tap(mid(hud.tabs.recruit))
+	await tap(mid(hud.tabs.intelligent))
 	await shot("6_recruit.png")
 	fits("recruit")
 	await tap(tile(id))

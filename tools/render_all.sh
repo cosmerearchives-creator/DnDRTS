@@ -1,7 +1,7 @@
 #!/bin/bash
 # Renders every sheet with Blender (about 25 minutes). Run from the project folder: bash tools/render_all.sh [sheet...]
 B="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}"; O=build/render/out
-ALL="forest:ground dead:ground snow:ground dirt:ground forest:nature dead:nature snow:nature forest:buildings snow:buildings forest:gloom snow:gloom forest:warlock forest:fighter forest:barbarian forest:bard forest:cleric forest:druid forest:monk forest:paladin forest:ranger forest:rogue forest:sorcerer forest:wizard forest:commoner forest:goblin forest:orc forest:ogre forest:wagon forest:skeleton forest:shaman forest:lich forest:troll forest:giant forest:dragon"
+ALL="forest:ground dead:ground snow:ground dirt:ground forest:nature dead:nature snow:nature forest:buildings snow:buildings forest:gloom snow:gloom forest:warlock forest:fighter forest:barbarian forest:bard forest:cleric forest:druid forest:monk forest:paladin forest:ranger forest:rogue forest:sorcerer forest:wizard forest:commoner forest:goblin forest:orc forest:ogre forest:wagon forest:skeleton forest:shaman forest:lich forest:troll forest:giant forest:dragon forest:crown snow:crown forest:hound forest:bear forest:mammoth forest:griffin forest:aurochs"
 for j in ${@:-$ALL}; do
   "$B" -b --factory-startup -P tools/render.py -- ${j%:*} ${j#*:} "$(cygpath -m "$PWD" 2>/dev/null || echo "$PWD")/$O" 40 2>&1 | grep -E "Error:|line [0-9]+, in|DONE"
 done

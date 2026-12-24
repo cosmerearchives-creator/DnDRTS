@@ -55,7 +55,7 @@ func _play() -> void:
 	var before: Array = Array(DirAccess.get_files_at(UNITS)) if DirAccess.dir_exists_absolute(UNITS) else []
 	var had: Array = main.sim.builds.keys()
 	var when: float = main.sim.time
-	await tap(main.hud.tabs.recruit)
+	await tap(main.hud.tabs.intelligent)
 	await shot("w0_recruit.png")
 	await tap(main.hud.create_button)
 	expect(main.workshop != null and not main.visible, "Your units opens the builder")
@@ -119,7 +119,7 @@ func _play() -> void:
 	await shot("w7_saved.png")
 	await tap(named(app, "Back to the game"))
 	expect(main.workshop == null and main.visible and main.hud_layer.visible, "Back to the game returns")
-	expect(main.hud.tiles.has(id) and main.hud.tiles.size() == had.size() + 1 + main.Data.BUILD_MENU.size() + main.Data.RECRUITS.size(), "the new tile is there (%d)" % main.hud.tiles.size())
+	expect(main.hud.tiles.has(id) and main.hud.tiles.size() == had.size() + 1 + 9, "the new tile is there (%d)" % main.hud.tiles.size())
 	await shot("w8_recruit.png")
 	if main.sim.builds.has(id):
 		var b: Dictionary = main.sim.builds[id]

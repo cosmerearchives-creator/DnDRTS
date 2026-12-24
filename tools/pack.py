@@ -13,7 +13,8 @@ def tint(a, c): a[..., :3] = np.clip(a[..., :3] * np.array(c), 0, 255).astype(np
 # Dusk: snow must not outshine the units standing on it.
 TINT = {"forest": (.80, .82, .88), "dead": (.92, .95, 1.0), "snow": (.62, .67, .77), "dirt": (.62, .68, .76)}
 # Units are kept smaller than buildings, so the sheet stays within the 4096 that every phone can load.
-KEEP = {"ogre": .66, "wagon": .76, "orc": .76, "troll": .66, "giant": .54, "dragon": .43}
+KEEP = {"ogre": .66, "wagon": .76, "orc": .76, "troll": .66, "giant": .54, "dragon": .43, "hound": .76, "bear": .66, "mammoth": .54, "griffin": .5, "aurochs": .62}
+TAMED = ("hound", "bear", "mammoth", "griffin", "aurochs")
 BEASTS = ("skeleton", "shaman", "troll", "giant", "lich", "dragon")
 def shrink(a, f):
     h, w = a.shape[:2]; nh, nw = max(1, round(h * f)), max(1, round(w * f)); p = a.astype(np.float32) / 255; p[..., :3] *= p[..., 3:]
@@ -28,12 +29,13 @@ for f in sorted(glob.glob(SRC + "/*.json")):
     if sheet == "ogre": img = tint(img, (.74, .72, .70))
     if sheet == "commoner": img = tint(img, (.86, .86, .90))
     if sheet in ("dragon", "troll", "giant"): c = img[..., :3]; img[..., :3] = np.clip((c * .78 + c.mean(-1, keepdims=True) * .22) * (.68 if sheet == "dragon" else .84), 0, 255)
+    if sheet in TAMED or sheet == "crown": c = img[..., :3]; img[..., :3] = np.clip((c * .8 + c.mean(-1, keepdims=True) * .2) * .86, 0, 255)
     if sheet in ("goblin", "orc"): c = img[..., :3]; img[..., :3] = np.clip((c * .68 + c.mean(-1, keepdims=True) * .32) * .86, 0, 255)
     # Drop the faintest haze of shadow, which would only make every sprite bigger.
     dark = img[..., :3].max(-1) < 12; img[..., 3] = np.where(dark, np.clip((img[..., 3].astype(int) - 62) * 1.45, 0, 255), img[..., 3])
     marks.update(d["marks"])
     for name, x, y, w, h, ax, ay in d["sprites"]:
-        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else ""), "gloom": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
+        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else ""), "crown": name + ("_snow" if look == "snow" else ""), "gloom": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
         a = img[round(y * K):round((y + h) * K), round(x * K):round((x + w) * K)].copy(); a[a[..., 3] < 5] = 0
         r, c = np.nonzero(a[..., 3].max(1))[0], np.nonzero(a[..., 3].max(0))[0]; r0, r1, c0, c1 = r[0], r[-1] + 1, c[0], c[-1] + 1
         if r0 == 0 or c0 == 0 or r1 == a.shape[0] or c1 == a.shape[1]: print("touches the edge of its box:", full, r0, a.shape[0] - r1, c0, a.shape[1] - c1)
@@ -55,8 +57,8 @@ def pack(names):
     H = -(-int(top.max()) // 4) * 4; sheet = np.zeros((H, W, 4), np.uint8)
     for n in mine: x, y, _ = at[n]; a = sprites[n][0]; sheet[y:y + a.shape[0], x:x + a.shape[1]] = a
     sheets.append(sheet); return rest
-kind = lambda n: 0 if "/" not in n or n.split("/")[0] in COMMON else 2 if n.split("/")[0] in BEASTS else 1
-groups = [[n for n in sprites if kind(n) == i] for i in range(3)]
+kind = lambda n: 0 if "/" not in n or n.split("/")[0] in COMMON else 2 if n.split("/")[0] in BEASTS else 3 if n.split("/")[0] in TAMED else 1
+groups = [[n for n in sprites if kind(n) == i] for i in range(4)]
 rest = []
 for g in groups: rest = pack(g + rest)
 while rest: rest = pack(rest)

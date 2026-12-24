@@ -4,14 +4,16 @@ extends Control
 const Data = preload("res://scripts/data.gd")
 const Factions = preload("res://scripts/factions.gd")
 const Perks = preload("res://scripts/perks.gd")
+const Realms = preload("res://scripts/realms.gd")
 const Version = preload("res://scripts/version.gd")
 const GOLD := Color("f0cf8a")
+const FREE := "free"          # every class and every saved unit
 
 var main
 var all := {}
 var editing := {}            # the faction on the workbench, empty on the first page
 var page := MarginContainer.new()
-var cards := {}              # faction id, or "" -> its card
+var cards := {}              # realm, faction id, or FREE -> its card
 var unit_tiles := {}
 var colour_buttons: Array = []
 var name_field: LineEdit
@@ -92,6 +94,8 @@ func _choose_page() -> void:
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 10)
 	cards = {}
+	for id in Realms.ALL:
+		_realm_card(rows, id)
 	for f in all.factions:
 		_card(rows, f)
 	_card(rows, {})
@@ -111,12 +115,13 @@ func _choose_page() -> void:
 	start_button.add_theme_font_size_override("font_size", 24)
 	row.add_child(start_button)
 	if not all.factions.any(func(f): return f.id == all.chosen):
-		all.chosen = ""
+		if not Realms.ALL.has(all.chosen) and all.chosen != FREE:
+			all.chosen = Realms.ALL.keys()[0]
 	choose(all.chosen)
 
 
 func _card(parent: Control, f: Dictionary) -> void:
-	var id: String = f.get("id", "")
+	var id: String = f.get("id", FREE)
 	var b := _button("", choose.bind(id), 0)
 	b.custom_minimum_size.y = 112
 	b.mouse_filter = MOUSE_FILTER_PASS
@@ -139,7 +144,7 @@ func _card(parent: Control, f: Dictionary) -> void:
 	row.add_child(words)
 	if f.is_empty():
 		words.size_flags_horizontal = SIZE_EXPAND_FILL
-		words.add_child(_label("No faction", 22, Color.WHITE))
+		words.add_child(_label("Free play", 22, Color.WHITE))
 		words.add_child(_label("All 12 classes and every unit you saved", 15, Color("b9bdc6")))
 		return
 	var name_label := _label(f.name, 22, Color.WHITE)
@@ -160,6 +165,39 @@ func _card(parent: Control, f: Dictionary) -> void:
 	row.add_child(change)
 
 
+func _realm_card(parent: Control, id: String) -> void:
+	var realm: Dictionary = Realms.ALL[id]
+	var b := _button("", choose.bind(id), 0)
+	b.custom_minimum_size.y = 150
+	b.mouse_filter = MOUSE_FILTER_PASS
+	parent.add_child(b)
+	cards[id] = b
+	var row := HBoxContainer.new()
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 14)
+	b.add_child(row)
+	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
+	var stripe := ColorRect.new()
+	stripe.color = Factions.COLOURS[realm.colour]
+	stripe.custom_minimum_size.x = 14
+	stripe.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_child(stripe)
+	var words := VBoxContainer.new()
+	words.mouse_filter = MOUSE_FILTER_IGNORE
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.custom_minimum_size.x = 380
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(words)
+	for line in [[realm.name, 26, GOLD], [realm.about, 16, Color.WHITE], [realm.twist, 14, Color("b9bdc6")]]:
+		var l := _label(line[0], line[1], line[2])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_child(l)
+	for pic in [Realms.building(realm.last)] + realm.menu.monstrous.map(func(k): return Realms.face(k)):
+		var p: TextureRect = main.hud._picture(pic, 92)
+		p.custom_minimum_size.x = 100
+		row.add_child(p)
+
+
 ## Which buildings these units train in.
 func _schools(team: Array) -> String:
 	if team.is_empty():
@@ -177,10 +215,12 @@ func choose(id: String) -> void:
 	for k in cards:
 		cards[k].add_theme_stylebox_override("normal", main.hud._box(Color("3d3524") if k == id else Color("23262d"), Color("e0b96a") if k == id else Color("454b57")))
 		cards[k].add_theme_stylebox_override("hover", cards[k].get_theme_stylebox("normal"))
-	start_button.disabled = id != "" and Factions.roster(_chosen(), main.library).is_empty()
+	start_button.disabled = id != FREE and not Realms.ALL.has(id) and Factions.roster(_chosen(), main.library).is_empty()
 
 
 func _chosen() -> Dictionary:
+	if Realms.ALL.has(all.chosen):
+		return {"id": all.chosen, "realm": all.chosen, "name": Realms.ALL[all.chosen].name, "colour": Realms.ALL[all.chosen].colour}
 	for f in all.factions:
 		if f.id == all.chosen:
 			return f
