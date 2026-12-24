@@ -4,7 +4,7 @@ import sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
-import models as m, crown, ember, powers, hero
+import models as m, crown, ember, powers, horde, hero
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 look, sheet, out = sys.argv[sys.argv.index("--") + 1:][:3]
@@ -49,9 +49,10 @@ def lay(items, cols, w, h, ax, ay):
 QUICK = os.environ.get("QUICK"); DIRS = (0, 1, 3, 6) if QUICK else range(8)   # QUICK=1 gives a small first look at a sheet
 if QUICK: K = 1.6
 BIG = {"ogre": 1.75, "orc": 1.22, "goblin": 0.82, "wagon": 1.2, "barbarian": 1.08, "shaman": 1.36, "lich": 1.46, "troll": 1.85, "giant": 2.5, "dragon": 2.1, "hound": 1.2, "bear": 1.35, "mammoth": 1.65, "griffin": 1.6, "aurochs": 1.4,
-    "hellhound": 1.3, "imp": .95, "wyvern": 1.55, "colossus": 2.2, "fiend": 1.35, "soulblade": 1.08, "avatar": 3.0, "witch": 1.2}
+    "hellhound": 1.3, "imp": .95, "wyvern": 1.55, "colossus": 2.2, "fiend": 1.35, "soulblade": 1.08, "avatar": 3.0, "witch": 1.2, "gobhound": 1.12, "gobbat": 1.1}
 # Pictures of the big ones: width, height, and where their feet are.
-ROOM = {"shaman": (200, 170, 85, 118), "lich": (200, 170, 85, 118), "ogre": (210, 180, 90, 125), "troll": (240, 190, 95, 135), "giant": (330, 270, 130, 190), "dragon": (430, 330, 190, 235), "hound": (170, 135, 80, 92), "bear": (220, 180, 105, 122), "mammoth": (330, 260, 150, 180), "griffin": (330, 250, 160, 172), "hellhound": (200, 160, 95, 110), "imp": (180, 160, 85, 118), "wyvern": (340, 270, 165, 190), "colossus": (320, 260, 130, 185), "avatar": (480, 380, 215, 280)}
+ROOM = {"shaman": (200, 170, 85, 118), "lich": (200, 170, 85, 118), "ogre": (210, 180, 90, 125), "troll": (240, 190, 95, 135), "giant": (330, 270, 130, 190), "dragon": (430, 330, 190, 235), "hound": (170, 135, 80, 92), "bear": (220, 180, 105, 122), "mammoth": (330, 260, 150, 180), "griffin": (330, 250, 160, 172), "hellhound": (200, 160, 95, 110), "imp": (180, 160, 85, 118), "wyvern": (340, 270, 165, 190), "colossus": (320, 260, 130, 185), "avatar": (480, 380, 215, 280), "gobhound": (170, 135, 80, 92), "gobbat": (220, 190, 105, 135),
+    "skirmisher": (160, 140, 72, 95), "bombardier": (150, 130, 68, 88), "kobold": (180, 150, 85, 100), "terazora": (170, 150, 80, 102)}
 def turned(d): return math.pi / 2 - d * math.pi / 4   # d: map direction, 0 = +x, 2 = +y
 if sheet == "buildings":
     three = [("hall", m.hall, .95), ("refinery", m.refinery, 1), ("stronghold", m.stronghold, 1)]
@@ -59,8 +60,8 @@ if sheet == "buildings":
     lay([(n, f(), 0, s, .011, False) for n, f, s in three], 3, 420, 330, 150, 250)
     lay([(n, f(), 0, s, .011, False) for n, f, s in two], 6, 300, 240, 100, 175)
 elif sheet == "gloom": lay([("gloom", m.gloom(), 0, .85, .011, False)], 1, 300, 260, 100, 190)
-elif sheet in ("crown", "ember"):
-    B = (crown if sheet == "crown" else ember).BUILDINGS
+elif sheet in ("crown", "ember", "horde"):
+    B = {"crown": crown, "ember": ember, "horde": horde}[sheet].BUILDINGS
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["three"]], len(B["three"]), 420, 380, 150, 290)
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["two"]], len(B["two"]), 300, 260, 100, 190)
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["one"]], len(B["one"]), 200, 220, 75, 170)
@@ -73,9 +74,11 @@ elif sheet == "nature":
 elif sheet in ("wagon", "aurochs", "fiend", "witch"):
     fr = [getattr(m, sheet)(i % 4, i >= 4) for i in range(8)]
     lay([("%s/%d/%d" % (sheet, d, i), fr[i], turned(d), BIG[sheet], .004 if sheet == "wagon" else 0, sheet != "wagon") for d in DIRS for i in range(8)], 8, *((180, 150, 80, 95) if sheet == "wagon" else (230, 190, 110, 125)))
+elif sheet == "kicks":   # the second, third and fourth kick
+    lay([("terazora%d/%d/%d" % (2 + i // 4, d, i % 4), m.terazora(11 + i), turned(d), 1.17, 0, True) for d in DIRS for i in range(12)], 12, *ROOM["terazora"])
 elif sheet == "ashwings": lay([("ashwings/%d/%d" % (d, i), m.ashwings(i), turned(d), 1.17, 0, True) for d in DIRS for i in range(4)], 4, 180, 140, 80, 100)
 elif sheet != "ground":
-    s = BIG[sheet] if sheet in ROOM else 1.17 * BIG.get(sheet, 1)
+    s = BIG[sheet] if sheet in ROOM and sheet in BIG else 1.17 * BIG.get(sheet, 1)
     fr = [getattr(m, sheet)(i) for i in range(m.FRAMES)]
     lay([("%s/%d/%d" % (sheet, d, i), fr[i], turned(d), s, 0, True) for d in DIRS for i in range(m.FRAMES)], m.FRAMES, *ROOM.get(sheet, (140, 120, 60, 82)))
 

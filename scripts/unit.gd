@@ -4,7 +4,7 @@ const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Gear = preload("res://scripts/gear.gd")
 
-const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "witch": 0.32, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6, "avatar": 0.9}  # radius, in cells
+const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "witch": 0.32, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6, "avatar": 0.9, "gobhound": 0.32, "gobbat": 0.36}  # radius, in cells
 
 var is_building := false
 var id := 0
@@ -34,6 +34,7 @@ var path_i := 0
 var repath := 0.0
 var stuck := 0.0
 var cooldown := 0.0
+var rounds := 0                # how many attacks it has begun
 var struck := -9.0            # when the last attack began
 var think := 0.0
 var second_wind := 0.0
@@ -46,6 +47,7 @@ var spell_ready := 0.0
 var second_ready := 0.0
 var mend_ready := 0.0
 var tech_ready := 0.0
+var blink_ready := 0.0
 var raging := 0.0
 var rooted := 0.0
 var stunned := 0.0
@@ -74,6 +76,9 @@ var undying_ready := 0.0
 var splashed := -9.0
 # What an ability lends it; see POWERS in data.gd.
 var rallied := 0.0
+var fury := 0                  # how many of its own it saw fall just now
+var furious := 0.0             # until then
+var frenzied := 0.0            # faster until then
 var saved := 0.0               # cannot die until then
 var winged := 0.0
 var wings_from := 0.0

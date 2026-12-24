@@ -8,7 +8,7 @@ const Glow = preload("res://scripts/glow.gd")
 const Fog = preload("res://scripts/fog.gd")
 const HALF := Vector2(32, 16)
 static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
-const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "witch": 48.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0, "avatar": 128.0}
+const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "witch": 48.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0, "avatar": 128.0, "gobhound": 32.0, "gobbat": 62.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 
 var main
@@ -157,6 +157,9 @@ func _draw() -> void:
 			_footprint(self, s.cell, s.size, Color(1, 1, 1, 0.22))
 			if s.def.has("gloom"):
 				_ring(s.pos, s.def.gloom, Color("b58cff"))
+	for e in sim.effects:
+		if e.type == "tunnels":
+			_tunnels(e)
 	var things: Array = []
 	for b in sim.buildings:
 		if sees(b) and screen.has_point(to_screen(b.pos)):
@@ -322,14 +325,22 @@ func _unit(u) -> void:
 	var wings: Array = Art.UNITS.ashwings[i * 4 + int(main.sim.time * 9.0 + u.id * 1.7) % 4] if u.winged > main.sim.time else []
 	# The back is on the far side when they face the front of the picture.
 	var ahead: bool = i in [0, 1, 2]
+	var pictures: Array = Art.UNITS[u.look]
 	if u.gathers():
 		i = i * 8 + (4 if u.cargo > 0 else 0) + (int(main.sim.time * (8.0 if u.kind != "witch" else 3.0)) % 4 if u.path_i < u.path.size() or u.kind == "witch" else 0)
 	else:
-		i = i * FRAMES + frame(u)
+		var now := frame(u)
+		# Some take turns with several attacks. The next one shows as soon as it is wound up.
+		var turn: int = posmod(u.rounds - (1 if now >= 9 else 0), u.build.kicks) if now >= 7 and u.build.get("kicks", 0) > 1 else 0
+		if turn > 0:
+			pictures = Art.UNITS["%s%d" % [u.look, turn + 1]]
+			i = i * 4 + now - 7
+		else:
+			i = i * FRAMES + now
 	if u.gathers() and u.cargo > 0:
 		var w := 74.0 if u.kind != "witch" else 52.0
 		draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w) * 0.5 - Vector2(0, 16), Vector2(w, w)), Art.SPRITES.glow[0], Color(1.0, 0.75, 0.25, 0.5))
-	var art: Array = Art.UNITS[u.look][i]
+	var art: Array = pictures[i]
 	if u.build.get("scale", 1.0) != 1.0:
 		art = [art[0], art[1], art[2] * u.build.scale, art[3]]
 		_ring(u.pos, 0.42, Color(1, 0.82, 0.35, 0.9))
@@ -340,6 +351,8 @@ func _unit(u) -> void:
 		_draw_art(wings, p)
 	if u.rallied > main.sim.time:
 		_ring(u.pos, u.radius() + 0.16, Color(1, 0.82, 0.35, 0.9))
+	if u.frenzied > main.sim.time:
+		_ring(u.pos, u.radius() + 0.16, Color(1, 0.45, 0.12, 0.9))
 	if u.raging > main.sim.time:
 		_ring(u.pos, 0.42, Color(1, 0.25, 0.1, 0.8))
 	var top := p - Vector2(0, TALL.get(u.kind, 41.0) * u.build.get("scale", 1.0) + 5.0)
@@ -377,6 +390,24 @@ func _star(p: Vector2, r: float, col: Color) -> void:
 		_poly(pts, col)
 
 
+func _tunnels(e: Dictionary) -> void:
+	var f: float = e.t / e.dur
+	# Holes in the ground with a rim of fresh earth, and clods that are thrown out.
+	for i in 5:
+		var hole: Vector2 = e.to + (Vector2.from_angle(i * TAU / 4.0 + 0.6) * e.r * 0.7 if i > 0 else Vector2.ZERO)
+		var wide := minf(1.0, f * 8.0) * minf(1.0, (1.0 - f) * 4.0)
+		_disc(hole, 0.95 * wide, Color(0.36, 0.26, 0.17, 1.0))
+		var pts: Array = []
+		for k in 14:
+			pts.append(to_screen(hole + Vector2.from_angle(TAU * k / 14.0) * 0.5 * wide))
+		if wide > 0.1:
+			_poly(pts, Color("0b0805"))
+		if f < 0.3:
+			for k in 6:
+				var way := Vector2.from_angle(k * 1.1 + i)
+				draw_rect(Rect2(to_screen(hole + way * (0.4 + f * 5.0)) - Vector2(0, sin(PI * f / 0.3) * (18.0 + k * 3.0)), Vector2(3, 3)), Color("5b4630"))
+
+
 func _effect(e: Dictionary) -> void:
 	var f: float = e.t / e.dur
 	var to := to_screen(e.to) - Vector2(0, 14)
@@ -394,6 +425,20 @@ func _effect(e: Dictionary) -> void:
 			var from := to_screen(e.from) + tip(e)
 			var head := from.lerp(to, f)
 			draw_line(head, head - (to - from).normalized() * 13, Color("d9c7a0"), 1.6)
+		"bomb":
+			# Up and over, then everything flies apart.
+			var from := to_screen(e.from) + (Vector2(0, -74) if e.tower else tip(e))
+			var fly := minf(1.0, f / 0.6)
+			if fly < 1.0:
+				var head := from.lerp(to + Vector2(0, 10), fly) - Vector2(0, sin(PI * fly) * 26.0)
+				draw_circle(head, 3.6, Color("16171b"))
+				draw_circle(head + Vector2(2, -4), 1.6, Color("ffd060"))
+			else:
+				var k := (f - 0.6) / 0.4
+				_disc(e.to, 0.5 + 1.1 * k, Color(1, 0.55, 0.15, 0.7 * (1 - k)))
+				for i in 8:
+					var way := Vector2.from_angle(i * TAU / 8.0 + 0.3)
+					draw_circle(to + Vector2(way.x, way.y * 0.6) * (6.0 + 20.0 * k) - Vector2(0, sin(PI * k) * 10.0), 2.4 * (1 - k) + 0.6, Color(0.2, 0.15, 0.1, 1 - k))
 		"shot":
 			var from := to_screen(e.from) + tip(e)
 			var head := from.lerp(to, f)
@@ -457,6 +502,12 @@ func _effect(e: Dictionary) -> void:
 							var size := 5.0 if e.falls == "meteors" else 1.4
 							draw_line(p - Vector2(-drop * 0.4, drop), p - Vector2(-drop * 0.4, drop) + Vector2(16, -40), Color(tint(e), 0.8), size)
 							draw_circle(p - Vector2(-drop * 0.4, drop), size, tint(e).lightened(0.6))
+		"blink":
+			# Smoke where the unit was, and where it is now.
+			for end in [e.from, e.to]:
+				for i in 7:
+					var way := Vector2.from_angle(i * TAU / 7.0) * (4.0 + 15.0 * f)
+					draw_circle(to_screen(end) - Vector2(0, 14.0 + 10.0 * f + 5.0 * sin(i * 3.0)) + Vector2(way.x, way.y * 0.7), 7.0 * (1.0 - f) + 1.0, Color(0.2, 0.1, 0.28, 0.75 * (1.0 - f)))
 		"leap":
 			# A streak that hops through the air.
 			var a := to_screen(e.from) - Vector2(0, 16)

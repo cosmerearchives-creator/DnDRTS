@@ -13,8 +13,10 @@ def tint(a, c): a[..., :3] = np.clip(a[..., :3] * np.array(c), 0, 255).astype(np
 # Dusk: snow must not outshine the units standing on it.
 TINT = {"forest": (.80, .82, .88), "dead": (.92, .95, 1.0), "snow": (.62, .67, .77), "dirt": (.62, .68, .76)}
 # Units are kept smaller than buildings, so the sheet stays within the 4096 that every phone can load.
-KEEP = {"ogre": .66, "wagon": .76, "orc": .76, "troll": .66, "giant": .54, "dragon": .43, "hound": .76, "bear": .66, "mammoth": .54, "griffin": .5, "aurochs": .62, "hellhound": .72, "wyvern": .5, "colossus": .56, "fiend": .64, "avatar": .52, "raven": .86, "leira": .86, "witch": .74}
+KEEP = {"ogre": .66, "wagon": .76, "orc": .76, "troll": .66, "giant": .54, "dragon": .43, "hound": .76, "bear": .66, "mammoth": .54, "griffin": .5, "aurochs": .62, "hellhound": .72, "wyvern": .5, "colossus": .56, "fiend": .64, "avatar": .52, "raven": .86, "leira": .86, "witch": .74, "skirmisher": .86, "bombardier": .86, "kobold": .82, "terazora": .84, "kicks": .84, "gobhound": .76, "gobbat": .66}
 EMBER = ("ember", "brandguard", "soulblade", "cultist", "demonlock", "prophet", "hellhound", "imp", "wyvern", "colossus", "fiend", "powers", "ashwings", "avatar", "raven", "witch", "leira"); BLACK = set()
+HORDE = ("horde", "skirmisher", "bombardier", "kobold", "terazora", "kicks", "gobhound", "gobbat"); GREEN = set()
+LIFT = {"terazora": 1.38, "kicks": 1.38, "bombardier": 1.42, "skirmisher": 1.12}   # dark clothes have to stand out from dark ground
 TAMED = ("hound", "bear", "mammoth", "griffin", "aurochs")
 BEASTS = ("skeleton", "shaman", "troll", "giant", "lich", "dragon")
 def shrink(a, f):
@@ -31,12 +33,13 @@ for f in sorted(glob.glob(SRC + "/*.json")):
     if sheet == "commoner": img = tint(img, (.86, .86, .90))
     if sheet in ("dragon", "troll", "giant"): c = img[..., :3]; img[..., :3] = np.clip((c * .78 + c.mean(-1, keepdims=True) * .22) * (.68 if sheet == "dragon" else .84), 0, 255)
     if sheet in TAMED or sheet == "crown": c = img[..., :3]; img[..., :3] = np.clip((c * .8 + c.mean(-1, keepdims=True) * .2) * .86, 0, 255)
+    if sheet in LIFT: img[..., :3] = np.clip(img[..., :3] * LIFT[sheet], 0, 255)
     if sheet in ("goblin", "orc"): c = img[..., :3]; img[..., :3] = np.clip((c * .68 + c.mean(-1, keepdims=True) * .32) * .86, 0, 255)
     # Drop the faintest haze of shadow, which would only make every sprite bigger.
     dark = img[..., :3].max(-1) < 12; img[..., 3] = np.where(dark, np.clip((img[..., 3].astype(int) - 62) * 1.45, 0, 255), img[..., 3])
     marks.update(d["marks"])
     for name, x, y, w, h, ax, ay in d["sprites"]:
-        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else ""), "crown": name + ("_snow" if look == "snow" else ""), "ember": name + ("_snow" if look == "snow" else ""), "powers": name + ("_snow" if look == "snow" else ""), "gloom": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
+        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else ""), "crown": name + ("_snow" if look == "snow" else ""), "ember": name + ("_snow" if look == "snow" else ""), "powers": name + ("_snow" if look == "snow" else ""), "horde": name + ("_snow" if look == "snow" else ""), "gloom": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
         a = img[round(y * K):round((y + h) * K), round(x * K):round((x + w) * K)].copy(); a[a[..., 3] < 5] = 0
         r, c = np.nonzero(a[..., 3].max(1))[0], np.nonzero(a[..., 3].max(0))[0]; r0, r1, c0, c1 = r[0], r[-1] + 1, c[0], c[-1] + 1
         if r0 == 0 or c0 == 0 or r1 == a.shape[0] or c1 == a.shape[1]: print("touches the edge of its box:", full, r0, a.shape[0] - r1, c0, a.shape[1] - c1)
@@ -44,6 +47,7 @@ for f in sorted(glob.glob(SRC + "/*.json")):
         if "/" in name: f = KEEP.get(sheet, .78); a, fx, fy = shrink(a, f); ox, oy, k = ox * fx, oy * fy, k / f
         sprites[full] = (a, ox, oy, k)
         if sheet in EMBER: BLACK.add(full)
+        if sheet in HORDE: GREEN.add(full)
         if name in d["lights"] and look == "forest": lights[name] = d["lights"][name]
 g = np.linspace(-1, 1, 256); gx, gy = np.meshgrid(g, g); v = np.clip(1 - np.hypot(gx, gy), 0, 1); glow = np.full((256, 256, 4), 255, np.uint8); glow[..., 3] = (v * v * (3 - 2 * v) * 255).astype(np.uint8)
 sprites["glow"] = (glow, 128, 128, 1)
@@ -59,8 +63,8 @@ def pack(names):
     H = -(-int(top.max()) // 4) * 4; sheet = np.zeros((H, W, 4), np.uint8)
     for n in mine: x, y, _ = at[n]; a = sprites[n][0]; sheet[y:y + a.shape[0], x:x + a.shape[1]] = a
     sheets.append(sheet); return rest
-kind = lambda n: 3 if n in BLACK else 0 if "/" not in n or n.split("/")[0] in COMMON else 2 if n.split("/")[0] in BEASTS else 4 if n.split("/")[0] in TAMED else 1
-groups = [[n for n in sprites if kind(n) == i] for i in range(5)]
+kind = lambda n: 5 if n in GREEN else 3 if n in BLACK else 0 if "/" not in n or n.split("/")[0] in COMMON else 2 if n.split("/")[0] in BEASTS else 4 if n.split("/")[0] in TAMED else 1
+groups = [[n for n in sprites if kind(n) == i] for i in range(6)]
 rest = []
 for g in groups: rest = pack(g + rest)
 while rest: rest = pack(rest)

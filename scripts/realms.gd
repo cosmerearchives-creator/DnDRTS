@@ -58,6 +58,30 @@ const ALL := {
 			"raven": {"name": "Raven, the Nightmother", "class": "warlock", "look": "raven", "cost": 2500, "needs": ["pact", "sanctum"], "gear": ["bone_wand", "skull", "ember_robe"], "perks": {"hp": 1.9, "phys": 0.25, "power": 0.15}, "spells": [[1, "spell_black_tentacles"], [15, "spell_circle_of_death"]], "starts": 10, "most": 1, "scale": 1.12, "gloom": 4.5, "about": "Hero, one at a time. Night walks with her: those near her are only seen from close by. Holds groups fast in grasping shadows."},
 		},
 	},
+	"horde": {
+		"name": "The Goblins of Galra", "colour": 1,
+		"about": "Skirmishers, kobolds and bombs. Early, fast, and always more of them. Each one falls quickly.",
+		"twist": "They come in groups for one price, and every one that falls makes the others faster.",
+		# fury: its people run faster when one of them falls nearby. See Data.FURY.
+		"fury": true,
+		"needs": {"witch": ["loot"]},
+		"last": "throne", "homes": ["warren", "greatwarren"], "hall": ["goblinhall", "Chieftain's Hall"],
+		# crowd: how many more the warchief keeps than with other realms. worth: what one of them counts for in a raid.
+		"crowd": 1.7, "worth": 0.55,
+		"plan": ["loot", "warcamp", "kennel", "bombtower", "bombshop", "loot", "bombtower", "batroost", "throne", "bombtower", "tunnel", "bombtower", "bombtower"],
+		"powers": ["frenzy", "swarm"],
+		"menu": {"operational": ["warren", "warcamp", "kennel", "loot", "bombshop", "batroost", "throne", "greatwarren"],
+			"tactical": ["palisade", "bombtower", "tunnel"], "intelligent": [], "monstrous": ["witch", "gobhound", "gobbat"]},
+		"start": ["skirmisher", "skirmisher", "skirmisher", "skirmisher", "skirmisher", "skirmisher", "berserker", "berserker"],
+		# count: how many come for the price. throws: what flies when they attack. kicks: how many attacks they take turns with.
+		# blink: from how far away they teleport to whoever they attack. 6 is the reach of most casters.
+		"people": {
+			"skirmisher": {"name": "Goblin Skirmisher", "many": "Skirmishers x3", "count": 3, "class": "rogue", "look": "skirmisher", "cost": 150, "needs": ["warcamp"], "gear": ["dagger", "parrying_dagger", "hide_jerkin"], "perks": {"hp": 0.05, "magic": 0.15, "speed": 0.1, "study": 0.6, "thrift": 0.5}, "about": "Three at once. Fast, and far more dangerous when they gang up on someone."},
+			"berserker": {"name": "Kobold Berserker", "many": "Berserkers x2", "count": 2, "class": "barbarian", "look": "kobold", "cost": 180, "needs": ["warcamp"], "gear": ["hand_axe", "", "hide_jerkin"], "perks": {"hp": 0.15, "magic": 0.15, "rage": 0.7, "power": 0.1, "study": 0.4, "thrift": 0.4}, "about": "Two at once. Hits far harder once badly hurt, and does not last long after that."},
+			"bombardier": {"name": "Goblin Bombardier", "many": "Bombardiers x2", "count": 2, "class": "ranger", "look": "bombardier", "cost": 320, "needs": ["bombshop"], "gear": ["javelins", "", "hide_jerkin"], "weapon": ["Bomb", 7, 5.5, "crush"], "throws": "bomb", "perks": {"hp": 0.0, "magic": 0.15, "quick": -0.3, "splash": 0.6, "siege": 0.5, "study": 0.4, "thrift": 0.4}, "about": "Two at once. Slow, but the bombs hurt everyone near the target and crack buildings open."},
+			"terazora": {"name": "Terazora, Assassin of Galra", "many": "Terazora", "class": "monk", "look": "terazora", "cost": 2500, "needs": ["warcamp", "throne"], "gear": ["iron_knuckles", "", "hide_jerkin"], "weapon": ["Four Kicks", 9, 1.3, "crush"], "kicks": 4, "blink": 6.0, "perks": {"hp": 1.6, "phys": 0.1, "power": 0.35, "speed": 0.2, "quick": 0.2}, "spells": [[1, "rts_whirling_kick"], [15, "rts_flying_kick"]], "starts": 10, "most": 1, "scale": 1.12, "about": "Hero, one at a time. The queen's own assassin: teleports to whoever comes within a caster's reach, and kicks whole groups off their feet."},
+		},
+	},
 }
 
 
@@ -75,8 +99,9 @@ static func people(realm: Dictionary) -> Dictionary:
 		var row: Array = Gear.ITEMS[gear.main]
 		out[id] = {"id": id, "name": p.name, "kind": kind, "special": "", "perks": perks, "max_level": Data.MAX_LEVEL,
 			"die": die, "average": floori(die / 2.0) + 1, "hp_level": 2.0, "guard": Data.CLASSES[kind].nature.duplicate(), "mod": 3, "speed": 30.0,
-			"weapon": [row[0], row[7], row[8], row[6]], "gear": gear, "plan": p.get("spells", []).map(func(s): return {"level": s[0], "skill": s[1]}), "unknown": [],
-			"look": p.get("look", kind), "portrait": face(p.get("look", kind)), "cost": p.cost, "needs": p.needs, "starts": p.get("starts", 0), "most": p.get("most", 0), "scale": p.get("scale", 1.0), "gloom": p.get("gloom", 0.0), "about": p.about}
+			"weapon": p.get("weapon", [row[0], row[7], row[8], row[6]]), "gear": gear, "plan": p.get("spells", []).map(func(s): return {"level": s[0], "skill": s[1]}), "unknown": [],
+			"look": p.get("look", kind), "portrait": face(p.get("look", kind)), "cost": p.cost, "needs": p.needs, "starts": p.get("starts", 0), "most": p.get("most", 0), "scale": p.get("scale", 1.0), "gloom": p.get("gloom", 0.0), "about": p.about,
+			"many": p.get("many", p.name), "count": p.get("count", 1), "throws": p.get("throws", ""), "kicks": p.get("kicks", 0), "blink": p.get("blink", 0.0), "fury": realm.get("fury", false)}
 	return out
 
 

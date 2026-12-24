@@ -6,7 +6,7 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 
 ## How to play
 
-1. Choose **The Crown** or **The Ember Court** (see below) and tap Start. The warchief plays the other one. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
+1. Choose **The Crown**, **The Ember Court** or **The Goblins of Galra** (see below) and tap Start. The warchief plays one of the other two. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
 2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls, towers, abilities and superpowers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
 3. Build housing, then a way to get gold and a barracks, in the order you like. A dim button says what it still needs; tap it to read all of it.
 4. People train on their own when you recruit them. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Select trained people and tap a school to teach them more.
@@ -66,6 +66,32 @@ Wyvern Spire + Pact Circle -> Infernal Sanctum
 - The Ember Prophet is the hero: fire on whole groups, and everyone nearby hits harder.
 - **Raven, the Nightmother** is the Court's second hero, also one at a time. Darkness walks with her, 4.5 cells around: foes see her and whoever is near her only from close by. She holds groups fast with Grasping Dark and learns Grave Tide at level 15.
 
+## The Goblins of Galra
+
+Skirmishers, kobolds and bombs: early, fast, and always more of them. Each one falls quickly.
+
+```
+Warrens
+|- War Camp (Skirmishers, Kobold Berserkers, Bomb Tower)
+|- Kennels (Goblin Hounds)      <- the goblins' bend: others need a barracks for their beasts
+|  `- Bat Roost (Giant Bats, and the map in the corner)
+|- Loot Pile (gold)
+|  `- Bomb Workshop (Bombardiers, better weapons and armor)
+`- Spiked Palisade
+
+Bat Roost + Bomb Workshop -> Galra's Throne
+   (Terazora, Great Warren, Great Tunnel, levels above 10)
+```
+
+- Everyone but the hero comes in a group for one price: three skirmishers, two berserkers, two bombardiers, two hounds, two bats. They also learn faster and for less gold. The match begins with eight of them instead of five.
+- **Fury**: every goblin that falls makes the others within six cells 20% faster, up to twice their speed after five deaths. It lasts 8 seconds from the last death, and they glow red. Kobolds and Terazora share it; beasts and witches do not.
+- **Skirmishers** do far more damage to a foe one of their own is already fighting. **Berserkers** hit much harder below half health.
+- **Bombardiers** and **Bomb Towers** hurt everyone near the target. The bombs of a Bombardier are the best thing against buildings.
+- Skirmishers and berserkers cannot reach flyers. Against Wyverns and Imps, bring Bombardiers, bats and Bomb Towers early.
+- **Goblin Witches** bring the gold, as they do for the Ember Court.
+- **Terazora, Assassin of Galra** is the hero, one at a time: very fast, with four kicks in turn, and teleports to a target from up to six cells away (the reach of most casters), over walls and water too, every 3 seconds.
+- The Goblin Hound and the Giant Bat are stand-ins until they get models of their own.
+
 Everything about a realm is one row in `scripts/realms.gd`; the numbers of its buildings and beasts are in `scripts/data.gd`.
 
 ## Abilities and superpowers
@@ -76,10 +102,12 @@ Each has a button at the left edge once you own it, and a tile in the Tactical t
 | --- | --- | --- | --- | --- |
 | **Rally** | Crown | Griffin Roost | Your troops there take 40% less damage for 10 seconds | 1:30 |
 | **Wings of Ash** | Ember Court | Wyvern Spire | Your people there fly for 20 seconds, over walls and water | 2:00 |
+| **Frenzy** | Goblins | Bat Roost | Your troops there move and attack 40% faster for 10 seconds | 1:30 |
 | **Dawn's Mercy** | Crown | Dawn Altar | Superpower: heals everyone there, and none of them can die for 10 seconds | 5:00 |
 | **Avatar of the Burning God** | Ember Court | Burning Idol | Superpower: lands where you can see, burns everyone there and fights for you for 45 seconds | 5:00 |
+| **Galra's Horde** | Goblins | Great Tunnel | Superpower: tunnels open where you can see, and 12 skirmishers of level 8 fight for you for 60 seconds | 5:00 |
 
-Abilities are ready as soon as their building stands. Superpowers have to charge first, and are lost with their building. The warchief uses his too, and you are told when he raises an altar or an idol.
+Abilities are ready as soon as their building stands. Superpowers have to charge first, and are lost with their building. The warchief uses his too, and you are told when he raises the building for one.
 
 Swords and claws cannot reach what flies high, such as a Wyvern or an Imp. Bring archers, casters, towers or flyers of your own. A Griffin can be hit while it strikes, and a dragon lands to fight.
 
@@ -93,7 +121,7 @@ The warchief has one too. Its darkness covers even ground you had found, until y
 
 ## The warchief
 
-He plays by your rules, on the other side of the map: the Ember Court, or the Crown when you play the Ember Court yourself. He starts with the same gold, pays the same prices, needs housing and climbs the same tree, so his buildings tell your scouts what is coming. Take one down and what it opened is closed to him until he has built it again.
+He plays by your rules, on the other side of the map, with one of the factions you did not choose. He starts with the same gold, pays the same prices, needs housing and climbs the same tree, so his buildings tell your scouts what is coming. Take one down and what it opened is closed to him until he has built it again.
 
 He has to find you first. From 25 seconds on he sends goblins to look around, two at a time, and only your buildings that his side has seen can be raided. Stop the scouts, or hide in the darkness of a Gloom Tower. What he has seen he remembers.
 

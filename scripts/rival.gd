@@ -164,7 +164,7 @@ func _recruit(sim, rate: float) -> void:
 ## Schools first; while there is one, everyone but the first few waits for the others.
 func _next_person(sim) -> String:
 	var have := band(sim).size()
-	if have >= mini(MOST, 4 + floori(sim.time / GROWS)) or (not has_all_schools(sim) and have >= 4):
+	if have >= mini(MOST, 4 + floori(sim.time / GROWS)) * realm.get("crowd", 1.0) or (not has_all_schools(sim) and have >= 4):
 		return ""
 	var open: Array = realm.people.keys().filter(func(k): return sim.can_recruit(k, ME) and realm.people[k].cost <= maxi(300, sim.purse[ME]) \
 		and sim.buildings.any(func(b): return b.team == ME and b.kind == realm.people[k].needs[0] and b.trainees.size() < Data.TRAIN_SLOTS))
@@ -221,7 +221,7 @@ func _call(sim) -> void:
 			var fights: bool = u.target != null and sim.time - u.struck < 3.0
 			var near: Array = []
 			match id:
-				"rally":
+				"rally", "frenzy":
 					if fights:
 						near = sim.power_catch(id, u.pos, ME)
 				"mercy":
@@ -231,7 +231,7 @@ func _call(sim) -> void:
 					var to := goal(u.pos)
 					if not u.guard and to.x >= 0.0 and to.distance_to(u.pos) < 22.0 and to.distance_to(u.pos) > 3.0:
 						near = sim.power_catch(id, u.pos, ME)
-				"avatar":
+				"avatar", "swarm":
 					# With a raid that has arrived, or when his own base is under attack.
 					if fights and (u.guard or goal(u.pos).distance_to(u.pos) < 12.0):
 						near = [u, u, u]
@@ -288,7 +288,7 @@ func muster(sim, strength: float) -> Array:
 	var free := (band(sim).filter(func(u): return u.level >= 2) + pack(sim)).filter(func(u): return u.guard and u.inside == null and u.order in ["idle", "amove"] and u.target == null)
 	var out: Array = []
 	for u in free:
-		var worth: float = u.level * LEVEL_WORTH if u.level > 0 else Data.BEASTS[u.kind].cost / BEAST_WORTH / Data.BEASTS[u.kind].get("count", 1)
+		var worth: float = u.level * LEVEL_WORTH * realm.get("worth", 1.0) if u.level > 0 else Data.BEASTS[u.kind].cost / BEAST_WORTH / Data.BEASTS[u.kind].get("count", 1)
 		if out.is_empty() or strength >= worth:
 			strength -= worth
 			u.guard = false

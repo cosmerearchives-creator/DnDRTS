@@ -318,6 +318,13 @@ func join(with: Dictionary, people: Dictionary, team: int = Data.PLAYER) -> void
 	for u in units:
 		if u.team == team and u.kind == "commoner" and not start.is_empty():
 			_enlist(u, people[start.pop_front()], 1)
+	# Some realms begin with more of them than usual.
+	var hall = null
+	for b in buildings:
+		if b.team == team and b.kind == "hall":
+			hall = b
+	for i in start.size() if hall != null else 0:
+		_enlist(add_unit("commoner", 0, team, beside(hall, hall.pos + Vector2(4, 1 + i * 0.7))), people[start[i]], 1)
 
 
 func _enlist(u, who: Dictionary, level: int) -> void:
@@ -407,10 +414,12 @@ func recruit_def(kind: String, team: int = Data.PLAYER) -> Dictionary:
 		var c: Dictionary = Data.RECRUITS.commoner
 		var who: Dictionary = peoples[team][kind]
 		if who.has("needs"):
-			return {"name": who.name, "cost": who.cost, "time": c.time, "needs": who.needs, "school": who.needs[0]}
+			return {"name": who.many, "cost": who.cost, "time": c.time * (1.0 + 0.4 * (who.count - 1)), "needs": who.needs, "school": who.needs[0]}
 		var school := Data.school_of(who.kind)
 		return {"name": who.name, "cost": c.cost + Gear.price(who.gear), "time": c.time, "needs": [c.needs, school], "school": school}
 	if Data.BEASTS.has(kind):
+		if realms[team].get("needs", {}).has(kind):
+			return Data.BEASTS[kind].merged({"needs": realms[team].needs[kind]}, true)
 		return Data.BEASTS[kind]
 	var def: Dictionary = Data.RECRUITS[kind].duplicate()
 	def.needs = [def.needs]
@@ -464,8 +473,8 @@ func craft_block(b, id: String) -> String:
 		return "Finished"
 	if buildings.any(func(o): return o.team == b.team and o.making == id):
 		return "Being made"
-	if b.making != "":
-		return "The forge is busy"
+	if b.upgrading > 0.0:
+		return "Busy"
 	if n > 0 and not risen(b.team):
 		return "Needs " + Data.BUILDINGS[realms[b.team].last].name
 	return "" if purse[b.team] >= Data.CRAFTS[id].cost[n] else "Not enough gold"
@@ -700,7 +709,7 @@ func _tick_line(line: Dictionary, dt: float) -> void:
 func _arrive(kind: String, source, team: int) -> void:
 	var out := beside(source, source.pos + Vector2(3, 3))
 	var who: Dictionary = peoples[team].get(kind, {})
-	for i in Data.BEASTS.get(kind, {}).get("count", 1):
+	for i in who.get("count", 1) if not who.is_empty() else Data.BEASTS.get(kind, {}).get("count", 1):
 		var u = add_unit("commoner" if not who.is_empty() else kind, 0, team, out)
 		u.guard = team == Data.ENEMY
 		if not who.is_empty():
@@ -745,7 +754,7 @@ func _tick_building(b, dt: float, rate: float) -> void:
 			var t = _find_target(b, b.def.weapon.range)
 			if t != null:
 				b.cooldown = Data.ROUND
-				_strike(b, t, b.def.weapon, "bolt")
+				_strike(b, t, b.def.weapon, b.def.weapon.get("throws", "bolt"))
 	if b.kind == "hut":
 		b.spawn_timer -= dt
 		if b.spawn_timer <= 0.0:
@@ -896,7 +905,7 @@ func _tick_unit(u, dt: float) -> void:
 		if u.regrown >= 1.0:
 			u.hp += 1
 			u.regrown -= 1.0
-	u.cooldown -= dt
+	u.cooldown -= dt * (1.0 + Data.FRENZY if u.frenzied > time else 1.0)
 	u.second_wind -= dt
 	u.repath -= dt
 	u.think -= dt
@@ -997,6 +1006,9 @@ func _fight(u, dt: float) -> void:
 			_attack(u)
 		_separate(u, dt)
 		return
+	if u.build.get("blink", 0.0) > 0.0 and u.blink_ready <= time and u.rooted <= time and not u.target.hidden and gap(u, u.target) <= u.build.blink:
+		_blink(u, u.target)
+		return
 	if u.repath <= 0.0:
 		u.repath = 0.6
 		_set_path(u, beside(u.target, u.pos) if u.target.is_building else u.target.pos)
@@ -1040,6 +1052,7 @@ func _technique_ready(u) -> bool:
 ## One round of attacks. Each swing or beam may pick a new target.
 func _attack(u) -> void:
 	u.struck = time
+	u.rounds += 1
 	if u.perk("raise") > 0.0 and u.raise_ready <= time and _raise(u, 6.0, int(u.perk("raise"))):
 		u.raise_ready = time + 8.0
 	if u.kind == "barbarian" and u.second_ready <= time:
@@ -1058,7 +1071,7 @@ func _attack(u) -> void:
 		return
 	var style: String = Data.CLASSES[u.kind].style if Data.CLASSES.has(u.kind) else u.stats.get("style", "melee")
 	if not u.build.is_empty():
-		style = "arrow" if u.stats.range > 2.0 else "melee"
+		style = u.build.throws if u.build.get("throws", "") != "" else "arrow" if u.stats.range > 2.0 else "melee"
 	var t = u.target
 	for i in u.stats.attacks:
 		if t == null or not t.alive:
@@ -1067,6 +1080,17 @@ func _attack(u) -> void:
 				return
 			u.target = t
 		_strike(u, t, u.stats, style, i, u.stats.get("col", ""))
+
+
+## Gone, and at once beside the target, whatever lies between.
+func _blink(u, t) -> void:
+	var from: Vector2 = u.pos
+	u.blink_ready = time + Data.BLINK
+	_leap(u, t)
+	u.facing = (t.pos - u.pos).normalized()
+	u.repath = 0.0
+	u.cooldown = minf(u.cooldown, 0.2)
+	effects[-1] = {"type": "blink", "from": from, "to": u.pos, "t": 0.0, "dur": 0.5}
 
 
 ## Lands next to the target.
@@ -1094,7 +1118,7 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col
 		t.marked = false
 	effects.append({"type": style, "col": col, "kind": attacker.kind, "look": attacker.look, "from": attacker.pos, "to": t.pos, "tower": attacker.is_building,
 		"facing": Vector2.ZERO if attacker.is_building else attacker.facing,
-		"t": -0.12 * index, "dur": 0.3})
+		"t": -0.12 * index, "dur": 0.5 if style == "bomb" else 0.3})
 	var amount: int = Skills.average(weapon.dice) + weapon.mod
 	if not attacker.is_building:
 		amount += _extra_damage(attacker, t)
@@ -1102,6 +1126,10 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col
 	effects.append({"type": "number", "from": t.pos, "to": t.pos, "text": str(amount),
 		"t": -0.12 * index, "dur": 0.8})
 	damage(t, amount, attacker, type)
+	if attacker.is_building and weapon.has("splash"):
+		for o in _foes(attacker, t.pos, weapon.splash):
+			if o != t:
+				_hurt(attacker, o, ceili((Skills.average(weapon.dice) + weapon.mod) * 0.6), 0.1, type)
 	if not attacker.is_building:
 		if not t.is_building and t.perk("thorns") > 0.0 and gap(attacker, t) < 2.0:
 			_hurt(t, attacker, ceili(amount * t.perk("thorns")), 0.2, "", true)
@@ -1135,6 +1163,8 @@ func _worth(by, t, amount: int, type: String = "") -> int:
 		if by.hexed > time:
 			more *= 0.75
 	if t.is_building:
+		if by != null and not by.is_building:
+			more += by.perk("siege")
 		more *= Data.WALLS.get(type, 1.0)
 	else:
 		more *= 1.0 - t.resist(type, hone)
@@ -1596,6 +1626,11 @@ func _kill(t, attacker) -> void:
 	t.alive = false
 	t.hp = 0
 	effects.append({"type": "boom" if t.is_building else "death", "from": t.pos, "to": t.pos, "t": 0.0, "dur": 0.7})
+	if not t.is_building and t.build.get("fury", false) and time < t.expires:  # going home is not dying
+		for u in units:
+			if u != t and u.alive and u.team == t.team and u.build.get("fury", false) and u.inside == null and u.pos.distance_to(t.pos) <= Data.FURY.r:
+				u.fury = mini(Data.FURY.most, (u.fury if u.furious > time else 0) + 1)
+				u.furious = time + Data.FURY.lasts
 	if t.is_building:
 		for y in t.size:
 			for x in t.size:
@@ -1689,6 +1724,18 @@ func use_power(id: String, at: Vector2, team: int = Data.PLAYER) -> String:
 		effects.append({"type": "blast", "falls": "meteors", "col": "fire", "kind": "", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 1.0})
 		for o in _around(god, at, p.r):
 			_hurt(god, o, 40, 0.3, "fire")
+	elif id == "swarm":
+		if not sights[team].lit(Vector2i(at.floor())):
+			return "The tunnels can only open where you can see"
+		at = Vector2(nearest_free(Vector2i(at.floor()))) + Vector2(0.5, 0.5)
+		for i in Data.SWARM[0]:
+			var spot: Vector2 = at + Vector2.from_angle(i * 2.4) * p.r * sqrt((i + 0.5) / Data.SWARM[0])
+			var u = add_unit("commoner", 0, team, Vector2(nearest_free(Vector2i(spot.floor()), spot)) + Vector2(0.5, 0.5))
+			_enlist(u, peoples[team].skirmisher, Data.SWARM[1])
+			u.stats.xp = 0
+			u.expires = time + p.lasts + rng.randf()
+			u.home = u.pos
+		effects.append({"type": "tunnels", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 3.0})
 	else:
 		var group := power_catch(id, at, team)
 		if group.is_empty():
@@ -1696,6 +1743,7 @@ func use_power(id: String, at: Vector2, team: int = Data.PLAYER) -> String:
 		for u in group:
 			match id:
 				"rally": u.rallied = time + p.lasts
+				"frenzy": u.frenzied = time + p.lasts
 				"mercy":
 					u.saved = time + p.lasts
 					u.burn_left = 0.0
@@ -1708,7 +1756,7 @@ func use_power(id: String, at: Vector2, team: int = Data.PLAYER) -> String:
 					u.flying = true
 					if u.path.size() > 0:
 						_set_path(u, u.dest if u.order in ["move", "amove"] else u.path[-1])
-		effects.append({"type": "dawn" if id == "mercy" else "burst", "col": "fire" if id == "wings" else "holy", "kind": "", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 1.6 if id == "mercy" else 0.9})
+		effects.append({"type": "dawn" if id == "mercy" else "burst", "col": "fire" if id in ["wings", "frenzy"] else "holy", "kind": "", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 1.6 if id == "mercy" else 0.9})
 	charge[team][id] = 0.0
 	if team == Data.ENEMY and (p.has("super") or sights[Data.PLAYER].lit(Vector2i(at.floor()))):
 		say("The warchief uses %s!" % p.name)
@@ -1758,7 +1806,7 @@ func _tick_wagon(u, dt: float) -> void:
 		var home = null
 		var best := INF
 		for b in buildings:
-			if b.team == u.team and (b.def.get("gathers") == u.kind or b.kind == u.stats.get("home", "")) and b.distance_to(u.pos) < best:
+			if b.team == u.team and (b.def.get("gathers") == u.kind or b.kind in u.stats.get("home", [])) and b.distance_to(u.pos) < best:
 				best = b.distance_to(u.pos)
 				home = b
 		if home == null:
@@ -1843,7 +1891,8 @@ func _walk(u, dt: float) -> bool:
 	var before: Vector2 = u.pos
 	var goal: Vector2 = u.path[u.path_i]
 	var to: Vector2 = goal - u.pos
-	var step: float = (minf(u.stats.speed, u.pace) if u.target == null and u.order == "amove" else u.stats.speed) * dt * (0.5 if u.slowed > time else 1.0)
+	var step: float = (minf(u.stats.speed, u.pace) if u.target == null and u.order == "amove" else u.stats.speed) * dt * (0.5 if u.slowed > time else 1.0) * (1.0 + Data.FRENZY if u.frenzied > time else 1.0) \
+		* (1.0 + Data.FURY.each * u.fury if u.furious > time else 1.0)
 	u.facing = to.normalized() if to.length() > 0.01 else u.facing
 	_try_move(u, to.limit_length(step))
 	_separate(u, dt)

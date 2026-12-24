@@ -762,6 +762,149 @@ func test_witch() -> void:
 	check(left.witch > 0.2 and left.fiend < left.witch, "she fights off two orcs, better than a fiend does (%s)" % left)
 
 
+func test_horde() -> void:
+	var s = a_realm("horde")
+	check(s.units.filter(func(u): return u.team == 0 and u.level > 0).size() == 8, "the goblins begin with eight")
+	put(s, "warren")
+	run(s, 0.1)
+	check(s.unlocked("warcamp") and s.unlocked("kennel") and s.unlocked("loot"), "the first housing opens barracks, beasts and gold at once")
+	for kind in ["warren", "warren", "warren", "warcamp", "kennel", "loot", "bombshop", "batroost"]:
+		put(s, kind)
+	run(s, 0.1)
+	check(s.can_recruit("witch") and not a_realm("ember").can_recruit("witch"), "the witch works for the goblins too")
+	var before: int = s.units.size()
+	var gold: int = s.gold
+	s.queue_recruit("skirmisher")
+	run(s, 12.0, func(): return s.units.size() > before)
+	check(s.units.size() == before + 3 and s.gold <= gold - 150, "three skirmishers for one price")
+	var witch = s.add_unit("witch", 0, 0, Vector2(s.HOME) + Vector2(4.5, -2.5))
+	gold = s.gold
+	run(s, 150.0, func(): return s.gold > gold + 200)
+	check(witch.alive and s.gold > gold, "and she brings gold to the loot pile")
+	# Bombs: everyone near the target is hurt, and buildings suffer most.
+	var a = arena()
+	var folk := Realms.people(Realms.ALL.horde)
+	var thrower = a.add_unit("commoner", 0, 0, Vector2(30, 30))
+	a._enlist(thrower, folk.bombardier, 5)
+	var foes: Array = range(3).map(func(i): return a.add_unit("ogre", 0, 1, Vector2(34.5, 29.4 + i * 0.6)))
+	for o in foes:
+		o.stats.attacks = 0
+	a.order_attack([thrower], foes[1])
+	run(a, 3.0)
+	check(foes.all(func(o): return o.hp < o.max_hp), "one bomb hurts everyone around")
+	var bow = a.add_unit("commoner", 0, 0, Vector2(30, 32))
+	a._enlist(bow, Realms.people(Realms.ALL.crown).longbowman, 5)
+	var hut = a.add_building("hut", 1, Vector2i(50, 50))
+	check(a._worth(thrower, hut, 100, "crush") > 2 * a._worth(bow, hut, 100, "pierce"), "and cracks buildings")
+	a = arena()
+	a.add_building("bombtower", 0, Vector2i(30, 30))
+	foes = range(3).map(func(i): return a.add_unit("orc", 0, 1, Vector2(34, 29.6 + i * 0.6)))
+	for o in foes:
+		o.stats.speed = 0.0
+	run(a, 0.2)
+	check(foes.all(func(o): return o.hp < o.max_hp), "so do those of a bomb tower")
+	# The hero.
+	a = arena()
+	var hero = a.add_unit("commoner", 0, 0, Vector2(30, 30))
+	a._enlist(hero, folk.terazora, 10)
+	var orcs: Array = range(4).map(func(i): return a.add_unit("orc", 0, 1, Vector2(31, 28.8 + i * 0.8)))
+	run(a, 60.0, func(): return not hero.alive or orcs.all(func(o): return not o.alive))
+	check(hero.alive and hero.rounds >= 2, "Terazora beats four orcs alone (%d of %d left, %d rounds)" % [hero.hp, hero.max_hp, hero.rounds])
+
+
+func test_blink() -> void:
+	var who: Dictionary = Realms.people(Realms.ALL.horde).terazora
+	for wide in [5.0, 9.0]:
+		var a = arena()
+		var hero = a.add_unit("commoner", 0, 0, Vector2(30, 30))
+		a._enlist(hero, who, 10)
+		var foe = a.add_unit("ogre", 0, 1, Vector2(30 + wide, 30))
+		foe.stats.attacks = 0
+		foe.stats.speed = 0.0
+		a.order_attack([hero], foe)
+		run(a, 0.2)
+		check((a.gap(hero, foe) < 1.6) == (wide < 6.0), "from %d cells: %.1f left" % [wide, a.gap(hero, foe)])
+		run(a, 3.0)
+		check(foe.hp < foe.max_hp, "and then the foe is hit")
+	var b = arena()
+	var hero = b.add_unit("commoner", 0, 0, Vector2(28, 30))
+	b._enlist(hero, who, 10)
+	for y in b.SIZE:
+		b.astar.set_point_solid(Vector2i(30, y), true)
+	var foe = b.add_unit("ogre", 0, 1, Vector2(33, 30))
+	foe.stats.attacks = 0
+	b.order_attack([hero], foe)
+	run(b, 0.3)
+	check(hero.pos.x > 30.9 and b.is_free(Vector2i(hero.pos.floor())), "a wall is no hindrance")
+	var second = b.add_unit("ogre", 0, 1, Vector2(38, 30))
+	b.order_attack([hero], second)
+	run(b, 0.3)
+	check(hero.pos.x < 35.0, "but not twice in a row")
+	b = arena()
+	hero = b.add_unit("commoner", 0, 0, Vector2(30, 30))
+	b._enlist(hero, who, 10)
+	b.add_unit("ogre", 0, 1, Vector2(35, 30))
+	b.order_move([hero], Vector2(22, 30))
+	run(b, 0.3)
+	check(hero.pos.x < 30.5, "someone who is told to walk away walks")
+
+
+func test_fury() -> void:
+	for realm in Realms.ALL.values():
+		for who in Realms.people(realm).values():
+			for perk in who.perks:
+				check(perk in ["hp", "speed", "quick", "range", "phys", "magic", "tenacity", "hone", "power", "rage", "finish", "opener", "giants", "pack", "might", "ward", "tough", "burn", "splash", "siege", "drain", "chill", "weaken", "root", "mock", "mend", "regen", "thorns", "raise", "undying", "gold", "study", "thrift"], "known perk: " + perk)
+	var folk := Realms.people(Realms.ALL.horde)
+	var a = arena()
+	var group: Array = range(9).map(func(i): return a.add_unit("commoner", 0, 0, Vector2(20 + i * 0.5, 30)))
+	for u in group:
+		a._enlist(u, folk.skirmisher, 1)
+	var far = a.add_unit("commoner", 0, 0, Vector2(20, 40))
+	a._enlist(far, folk.skirmisher, 1)
+	var other = a.add_unit("commoner", 0, 0, Vector2(20, 31))
+	a._enlist(other, Realms.people(Realms.ALL.crown).man_at_arms, 1)
+	a.damage(group[8], 9999, null)
+	check(group[0].fury == 1 and far.fury == 0 and other.fury == 0, "one death stirs the goblins close by, and only them")
+	var pace := func(u) -> float:
+		var from: Vector2 = u.pos
+		a.order_move([u], u.pos + Vector2(20, 12))
+		run(a, 1.0)
+		return u.pos.distance_to(from)
+	for i in 7:
+		a.damage(group[7 - i], 9999, null)
+	check(group[0].fury == 5, "it stops at five")
+	var fast: float = pace.call(group[0])
+	var slow: float = pace.call(far)
+	check(fast > slow * 1.85 and fast < slow * 2.15, "which is twice the speed (%.2f and %.2f)" % [fast, slow])
+	run(a, 9.0)
+	a.damage(other, 9999, null)
+	check(group[0].furious < a.time, "and it wears off")
+
+
+func test_horde_powers() -> void:
+	var s = a_power("frenzy", "horde")
+	var at := Vector2(40, 90)
+	var pair: Array = range(2).map(func(i): return s.add_unit("fighter", 5, 0, at + Vector2(0, i * 6)))
+	check(s.use_power("frenzy", at) == "" and pair[0].frenzied > s.time and pair[1].frenzied == 0.0, "frenzy takes those around the spot")
+	var from: Array = pair.map(func(u): return u.pos)
+	for u in pair:
+		s.order_move([u], u.pos + Vector2(14, 0))
+	run(s, 3.0)
+	var ran: float = pair[0].pos.distance_to(from[0])
+	var walked: float = pair[1].pos.distance_to(from[1])
+	check(ran > walked * 1.25 and ran < walked * 1.55, "they run faster (%.1f and %.1f)" % [ran, walked])
+
+	s = a_power("swarm", "horde")
+	run(s, 301.0)
+	check(s.use_power("swarm", Vector2(100, 20)) != "", "the tunnels do not open in the unknown")
+	var before: int = s.units.size()
+	at = Vector2(s.HOME) + Vector2(7, 9)
+	check(s.use_power("swarm", at) == "" and s.units.size() == before + 12, "twelve goblins pour out")
+	check(s.units.slice(-12).all(func(u): return u.level == 8 and u.look == "skirmisher" and s.is_free(Vector2i(u.pos.floor()))), "of level 8, on open ground")
+	run(s, 62.0)
+	check(s.units.size() <= before, "and are gone after a minute")
+
+
 func test_leira() -> void:
 	var s = a_realm("crown")
 	for kind in ["house", "house", "house", "barracks", "citadel"]:
@@ -859,7 +1002,7 @@ func test_gloom_tower() -> void:
 
 
 func test_rival() -> void:
-	for id in ["ember", "crown"]:
+	for id in ["ember", "crown", "horde"]:
 		var r = Sim.new(6)
 		r.new_game()
 		r.rival.play(r, id)
@@ -1218,7 +1361,7 @@ func test_flyers() -> void:
 
 
 func test_rival_powers() -> void:
-	for id in ["ember", "crown"]:
+	for id in ["ember", "crown", "horde"]:
 		var s = Sim.new(6)
 		s.new_game()
 		s.rival.play(s, id)
@@ -1237,13 +1380,13 @@ func test_rival_powers() -> void:
 
 func test_beasts() -> void:
 	# Each beast against its price in men-at-arms, at level 5.
-	for kind in ["bear", "griffin", "mammoth", "hellhound", "imp", "wyvern", "colossus"]:
+	for kind in ["bear", "griffin", "mammoth", "hellhound", "imp", "wyvern", "colossus", "gobhound", "gobbat"]:
 		var s = arena()
 		s.join({"start": []}, Realms.people(Realms.ALL.crown))
 		var men: Array = []
 		for i in maxi(1, roundi(Data.BEASTS[kind].cost / 600.0)):
 			# Swords cannot reach what throws fire from the air.
-			var high: bool = kind in ["imp", "wyvern"]
+			var high: bool = kind in ["imp", "wyvern", "gobbat"]
 			var u = s.add_unit("ranger" if high else "fighter", 5, 0, Vector2(30, 30 + i))
 			u.build = s.builds.longbowman if high else s.builds.man_at_arms
 			u.refresh(true)

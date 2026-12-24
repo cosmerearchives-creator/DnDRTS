@@ -11,9 +11,11 @@ var id := ""
 # What each one calls the same step of the tree.
 const NAMES := {
 	"crown": {"build": ["house", "barracks", "house", "vault", "menagerie", "roost", "house", "chapel", "forge", "citadel", "manor", "tower", "suntower", "altar"], "powers": ["rally", "mercy"], "locked": ["menagerie", "Barracks"], "roost": "roost",
-		"wall": "wall", "people": ["man_at_arms", "priest", "templar", "marshal", "leira"], "beasts": ["hound", "bear", "griffin", "mammoth"], "ox": "aurochs", "look": ["barracks", "forge", "citadel", "vault"], "foe": "ember"},
+		"wall": "wall", "people": ["man_at_arms", "priest", "templar", "marshal", "leira"], "beasts": ["hound", "bear", "griffin", "mammoth"], "ox": "aurochs", "look": ["barracks", "forge", "citadel", "vault"]},
 	"ember": {"build": ["quarters", "pact", "quarters", "brandyard", "furnace", "pit", "spire", "quarters", "brandforge", "sanctum", "palace", "spitter", "gloom", "pyre", "idol"], "powers": ["wings", "avatar"], "locked": ["pit", "Brand Yard"], "roost": "spire",
-		"wall": "bonewall", "people": ["brandguard", "demonlock", "soulblade", "prophet", "raven"], "beasts": ["hellhound", "imp", "wyvern", "colossus"], "ox": "fiend", "more": ["witch"], "look": ["brandyard", "brandforge", "sanctum", "furnace"], "foe": "crown"},
+		"wall": "bonewall", "people": ["brandguard", "demonlock", "soulblade", "prophet", "raven"], "beasts": ["hellhound", "imp", "wyvern", "colossus"], "ox": "fiend", "more": ["witch"], "look": ["brandyard", "brandforge", "sanctum", "furnace"]},
+	"horde": {"build": ["warren", "kennel", "warren", "warcamp", "loot", "batroost", "warren", "bombshop", "throne", "greatwarren", "bombtower", "bombtower", "tunnel"], "powers": ["frenzy", "swarm"], "locked": ["batroost", "Kennels"], "roost": "batroost",
+		"wall": "palisade", "people": ["skirmisher", "berserker", "bombardier", "terazora"], "beasts": ["gobhound", "gobbat"], "ox": "witch", "look": ["warcamp", "bombshop", "throne", "loot"]},
 }
 
 
@@ -136,7 +138,7 @@ func _play() -> void:
 	sim.gold = 60000
 	sim.next_raid = INF
 	expect(sim.realm == Realms.ALL[id] and main.army().is_empty(), "the match is played as " + id)
-	expect(sim.rival.realm == Realms.ALL[n.foe], "against the other one")
+	expect(sim.rival.realm != Realms.ALL[id] and sim.rival.realm in Realms.ALL.values(), "against one of the others")
 	expect(hud.map_state().begins_with("No map"), "without a map to begin with")
 	fits("operational")
 	await shot("c1_start.png")
@@ -176,7 +178,7 @@ func _play() -> void:
 	expect(sim.buildings.filter(func(b): return b.kind == n.wall).size() == 6 and main.placing, "two ends make a wall, and placing goes on (%d)" % sim.buildings.filter(func(b): return b.kind == n.wall).size())
 	var g: int = sim.gold
 	await tap(mid(hud.act.cancel))
-	expect(not main.placing and sim.build.is_empty() and sim.gold >= g + 50, "Cancel stops it and gives the last piece back")
+	expect(not main.placing and sim.build.is_empty() and sim.gold >= g + Data.BUILDINGS[n.wall].cost, "Cancel stops it and gives the last piece back")
 	# People and beasts.
 	await tap(mid(hud.tabs.intelligent))
 	for who in n.people:
@@ -195,7 +197,7 @@ func _play() -> void:
 		expect(sim.units.any(func(u): return u.team == 0 and u.kind == who), who + " is tamed")
 	expect(sim.units.filter(func(u): return u.team == 0 and u.kind == n.ox).size() == 2, "and a second one fetches gold")
 	await tap(mid(hud.act.army))
-	expect(main.army().any(func(u): return u.kind == n.beasts[3]) and not main.army().any(func(u): return u.kind == n.ox), "All army takes beasts along, but not those who fetch gold")
+	expect(main.army().any(func(u): return u.kind == n.beasts[-1]) and not main.army().any(func(u): return u.kind == n.ox), "All army takes beasts along, but not those who fetch gold")
 	var hero = sim.units.filter(func(u): return u.build.get("id", "") == n.people[3])
 	expect(hero.size() == 1, "the hero has come")
 	for pair in [["school", n.look[0]], ["forge", n.look[1]], ["citadel", n.look[2]], ["vault", n.look[3]]]:
@@ -204,18 +206,18 @@ func _play() -> void:
 		fits(pair[0] + " info")
 		await shot("c5_%s.png" % pair[0])
 	if true:
-		var raven = sim.units.filter(func(u): return u.look == n.people[4])
-		expect(raven.size() == 1, n.people[4] + " has come too")
+		var raven = sim.units.filter(func(u): return u.look == n.people[-1])
+		expect(raven.size() == 1, n.people[-1] + " has come too")
 		main.selected = raven
 		main.look_at_cell(raven[0].pos)
 		await frames(3)
 		fits("second hero info")
-		await shot("c6_%s.png" % n.people[4])
+		await shot("c6_%s.png" % n.people[-1])
 	main.selected = [sim.buildings.filter(func(b): return b.team == 0 and b.kind == n.look[1])[0]]
 	await frames(3)
 	await tap(mid(hud.craft_buttons.blades))
 	expect(main.selected[0].making == "blades", "the forge starts with a tap")
-	for who in [n.beasts[3], n.ox]:
+	for who in [n.beasts[-1], n.ox]:
 		main.selected = [sim.units.filter(func(u): return u.kind == who)[0]]
 		await frames(3)
 		fits(who + " info")

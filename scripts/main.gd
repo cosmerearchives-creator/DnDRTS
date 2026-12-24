@@ -81,7 +81,9 @@ func begin(with: Dictionary = {}) -> void:
 		sim.join(realm, Realms.people(realm))
 	else:
 		sim.builds = Factions.roster(faction, library)
-	sim.rival.play(sim, "crown" if faction.get("realm", "") == "ember" else "ember")
+	# The warchief leads one of the other realms.
+	var others := Realms.ALL.keys().filter(func(id): return id != faction.get("realm", ""))
+	sim.rival.play(sim, others[randi() % others.size()])
 	View.TEAM[Data.PLAYER] = Factions.COLOURS[faction.get("colour", 0)]
 	muster.queue_free()
 	muster = null

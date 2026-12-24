@@ -389,6 +389,20 @@ func _draw_power(icon: Control, id: String, c: Vector2) -> void:
 			for s in [-1, 1]:
 				icon.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 7, -7), c + Vector2(s * 19, -9), c + Vector2(s * 21, -21), c + Vector2(s * 26, -9), c + Vector2(s * 18, -1), c + Vector2(s * 10, -1)]), fire)
 				icon.draw_circle(c + Vector2(s * 5, 0), 2.6, Color("2a1410"))
+		"frenzy":
+			# Two crossed blades over drops of blood.
+			for s in [-1, 1]:
+				icon.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 15, 15), c + Vector2(s * 11, 18), c + Vector2(-s * 14, -13), c + Vector2(-s * 17, -21), c + Vector2(-s * 9, -17)]), fire)
+				icon.draw_line(c + Vector2(s * 5, 14), c + Vector2(s * 14, 5), gold, 4.0)
+		"swarm":
+			# Eyes in a hole in the ground.
+			icon.draw_set_transform(c + Vector2(0, 2), 0.0, Vector2(1.0, 0.72))
+			icon.draw_circle(Vector2.ZERO, 24.0, Color("8a6a45"))
+			icon.draw_circle(Vector2.ZERO, 18.0, Color("120d08"))
+			icon.draw_set_transform(Vector2.ZERO)
+			for p in [Vector2(-9, -2), Vector2(3, -5), Vector2(1, 5)]:
+				icon.draw_circle(c + p, 2.3, Color("c8f03a"))
+				icon.draw_circle(c + p + Vector2(6, 0), 2.3, Color("c8f03a"))
 
 
 ## The corner map needs a building of its own in some realms, and housing enough to run it.
@@ -708,7 +722,10 @@ func _update_selection() -> void:
 				info.text = "%s\nTraining %d of %d\n%s" % [s.title(), s.trainees.size(), Data.TRAIN_SLOTS,
 					"Pick a class for these %d:" % main.pupils.size() if not main.pupils.is_empty() else "Tap a class to train one:"]
 				if not main.sim.realm.is_empty():
-					info.text = "%s\nTraining %d of %d\nNew recruits learn here on their own. To teach others more, select them and tap this building." % [s.title(), s.trainees.size(), Data.TRAIN_SLOTS]
+					info.text = "%s\nTraining %d of %d" % [s.title(), s.trainees.size(), Data.TRAIN_SLOTS]
+					# A school that is a forge as well has no room for more words.
+					if not s.def.has("crafts"):
+						info.text += "\nNew recruits learn here on their own. To teach others more, select them and tap this building."
 				elif not class_buttons.values().any(func(b2): return b2.visible):
 					info.text = "%s\nNobody in your faction trains here." % s.title()
 				var held_back: bool = s.tier < Data.TIER_CAP.size() - 1 and Data.TIER_CAP[s.tier] >= 10 and not main.sim.risen()

@@ -65,6 +65,25 @@ const BUILDINGS := {
 		"about": "A fire that never goes out, and reaches far."},
 	"idol": {"name": "Burning Idol", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["sanctum"], "height": 98.0,
 		"about": "Gathers fire until the Burning God can send his Avatar. If it falls, the fire is lost. It gathers at half speed while you are short of housing."},
+	# The goblins' own.
+	"warren": {"name": "Warrens", "size": 2, "hp": 180, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 52.0},
+	"warcamp": {"name": "War Camp", "size": 2, "hp": 260, "cost": 450, "time": 7.0, "housing": -4, "needs": ["warren"], "height": 62.0, "teaches": []},
+	"kennel": {"name": "Kennels", "size": 2, "hp": 260, "cost": 550, "time": 8.0, "housing": -5, "needs": ["warren"], "height": 48.0,
+		"about": "Home of the hounds. They are at full strength at once and learn nothing more."},
+	"loot": {"name": "Loot Pile", "size": 3, "hp": 320, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["warren"], "height": 88.0, "gathers": "witch",
+		"about": "Everything that shines ends up here. A Goblin Witch carries it over from the fallen hoards on a spell."},
+	"bombshop": {"name": "Bomb Workshop", "size": 2, "hp": 260, "cost": 800, "time": 11.0, "housing": -5, "needs": ["loot"], "height": 84.0, "teaches": [], "crafts": true},
+	"batroost": {"name": "Bat Roost", "size": 2, "hp": 260, "cost": 850, "time": 12.0, "housing": -6, "needs": ["kennel"], "height": 108.0, "map": true,
+		"about": "Giant bats sleep here. What they hear draws the map in the corner, as long as you have enough housing."},
+	"throne": {"name": "Galra's Throne", "size": 3, "hp": 650, "cost": 2400, "time": 20.0, "housing": -10, "needs": ["batroost", "bombshop"], "height": 118.0,
+		"about": "The seat of the Goblin Queen. Opens Terazora, Great Warrens and the Great Tunnel, and lets schools teach beyond level 10."},
+	"greatwarren": {"name": "Great Warren", "size": 2, "hp": 380, "cost": 800, "time": 10.0, "housing": 60, "needs": ["throne"], "height": 84.0},
+	"palisade": {"name": "Spiked Palisade", "size": 1, "hp": 230, "cost": 35, "time": 1.2, "housing": 0, "needs": ["warren"], "height": 38.0, "wall": true,
+		"about": "Set one in line with another and the gap between them fills up. Leave a way out for your own people."},
+	"bombtower": {"name": "Bomb Tower", "size": 1, "hp": 180, "cost": 500, "time": 8.0, "housing": -3, "needs": ["warcamp"], "height": 96.0, "weapon": {"type": "crush", "dice": [2, 8], "mod": 4, "range": 6.5, "splash": 1.5, "throws": "bomb"},
+		"about": "Its bombs hurt everyone close to where they land."},
+	"tunnel": {"name": "Great Tunnel", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["throne"], "height": 60.0,
+		"about": "The drums call them up from below until there are enough for Galra's Horde. If it falls, they go home. They gather at half speed while you are short of housing."},
 	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 20, "height": 104.0},
 	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
@@ -109,11 +128,11 @@ const RECRUITS := {
 }
 
 # Those who fetch gold. load: how much at a time. digs: seconds to pick it up, 4 if not given.
-# home: where to take it, if no building brings one along. bolt: what they throw at foes who come near.
+# home: the places to take it to, if no building brings one along. bolt: what they throw at foes who come near.
 const GATHERERS := {
 	"wagon": {"hp": 80, "guard": [0.1, 0.1, 0.0], "speed": 2.0, "load": 400},
 	"fiend": {"hp": 95, "guard": [0.15, 0.25, 0.3], "speed": 2.2, "load": 370, "perks": {"thorns": 0.35}, "bursts": 26},
-	"witch": {"hp": 130, "guard": [0.15, 0.35, 0.35], "speed": 2.0, "load": 340, "digs": 5.5, "home": "furnace",
+	"witch": {"hp": 130, "guard": [0.15, 0.35, 0.35], "speed": 2.0, "load": 340, "digs": 5.5, "home": ["furnace", "loot"],
 		"bolt": {"type": "death", "dice": [2, 6], "mod": 5, "range": 5.0, "every": 1.6}},
 	"aurochs": {"hp": 170, "guard": [0.3, 0.2, 0.5], "speed": 1.65, "load": 480},
 }
@@ -130,7 +149,7 @@ const BEASTS := {
 	"mammoth": {"name": "War Mammoth", "cost": 1900, "time": 18.0, "needs": ["menagerie", "citadel"], "about": "Tramples whatever stands close, and breaks walls and buildings.",
 		"hp": 330, "guard": [0.4, 0.15, 0.6], "type": "crush", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.7, "xp": 1200, "powers": ["stomp"]},
 	"fiend": {"name": "Hoard Fiend", "cost": 700, "time": 10.0, "needs": ["furnace"], "about": "Fetches gold. Quick, claws back at whoever strikes it, and bursts into flame when it dies."},
-	"witch": {"name": "Goblin Witch", "cost": 800, "time": 11.0, "needs": ["furnace"], "about": "Fetches gold. She and her load float on a spell. A little slower than a Hoard Fiend, but tough, and she throws dark bolts at foes who come near."},
+	"witch": {"name": "Goblin Witch", "cost": 800, "time": 11.0, "needs": ["furnace"], "about": "Fetches gold. She and her load float on a spell. She digs slowly, but is tough and throws dark bolts at foes who come near."},
 	"hellhound": {"name": "Hellhound", "cost": 270, "time": 5.0, "needs": ["pit"], "about": "Its bite sets foes on fire. Fast, but it falls quickly.",
 		"hp": 27, "guard": [0.05, 0.1, 0.1], "type": "fire", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 100, "perks": {"burn": 0.35}},
 	"imp": {"name": "Imp Swarm", "one": "Imp", "count": 3, "cost": 480, "time": 9.0, "needs": ["pit"], "about": "Three at once. They fly, and throw fire from a distance.",
@@ -139,6 +158,10 @@ const BEASTS := {
 		"hp": 98, "guard": [0.2, 0.2, 0.25], "type": "fire", "dice": [3, 8], "mod": 9, "attacks": 1, "range": 4.0, "speed": 3.3, "xp": 450, "flies": true, "style": "shot", "col": "fire"},
 	"colossus": {"name": "Horned Colossus", "cost": 2000, "time": 18.0, "needs": ["pit", "sanctum"], "about": "Burns whole groups when it stamps the ground.",
 		"hp": 235, "guard": [0.35, 0.3, 0.6], "type": "fire", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.8, "xp": 1200, "powers": ["fire_stomp"]},
+	"gobhound": {"name": "Goblin Hounds", "one": "Goblin Hound", "count": 2, "cost": 360, "time": 6.0, "needs": ["kennel"], "about": "Two at once. Mostly teeth. Worse still when an ally bites the same foe.",
+		"hp": 22, "guard": [0.05, 0.0, 0.1], "type": "pierce", "dice": [1, 8], "mod": 3, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 80, "perks": {"burn": 0.2}},
+	"gobbat": {"name": "Giant Bats", "one": "Giant Bat", "count": 2, "cost": 700, "time": 10.0, "needs": ["batroost"], "about": "Two at once. They fly over woods, water and walls, and drink a little life with every bite.",
+		"hp": 48, "guard": [0.15, 0.1, 0.15], "type": "pierce", "dice": [2, 6], "mod": 4, "attacks": 1, "every": 1.5, "range": 1.5, "speed": 3.6, "xp": 200, "flies": true, "perks": {"drain": 0.25}},
 	# Never bought: see POWERS.
 	"avatar": {"name": "Avatar of the Burning God", "cost": 0, "time": 1.0, "needs": ["idol"], "about": "It burns out after 45 seconds.",
 		"hp": 900, "guard": [0.45, 0.4, 1.0], "type": "fire", "dice": [6, 10], "mod": 25, "attacks": 1, "range": 2.4, "speed": 2.6, "xp": 1500, "boss": true, "powers": ["fire_storm_stomp"]},
@@ -151,7 +174,14 @@ const POWERS := {
 	"mercy": {"name": "Dawn's Mercy", "needs": ["altar"], "every": 300.0, "r": 5.0, "lasts": 10.0, "super": true, "about": "Heals your troops around the spot completely. For 10 seconds nothing can kill them."},
 	"wings": {"name": "Wings of Ash", "needs": ["spire"], "every": 120.0, "r": 3.5, "lasts": 20.0, "about": "Your people around the spot fly for 20 seconds, over woods, water and walls."},
 	"avatar": {"name": "Avatar of the Burning God", "short": "The Avatar", "needs": ["idol"], "every": 300.0, "r": 3.0, "lasts": 45.0, "super": true, "about": "Lands where you can see, burns everyone there and fights for you for 45 seconds."},
+	"frenzy": {"name": "Frenzy", "needs": ["batroost"], "every": 90.0, "r": 4.0, "lasts": 10.0, "about": "Your troops around the spot move and attack 40% faster for 10 seconds."},
+	"swarm": {"name": "Galra's Horde", "needs": ["tunnel"], "every": 300.0, "r": 2.6, "lasts": 60.0, "super": true, "about": "Tunnels open where you can see, and 12 skirmishers of level 8 pour out. They fight for you for 60 seconds."},
 }
+# Goblins get furious when one of their own falls: each death nearby adds this much speed, up to so many times.
+const FURY := {"each": 0.2, "most": 5, "r": 6.0, "lasts": 8.0}
+const FRENZY := 0.4        # how much faster a frenzied unit is
+const SWARM := [12, 8]     # how many come out of the tunnels, and their level
+const BLINK := 3.0         # seconds between two teleports of someone who can
 const RALLY := 0.4         # the damage a rallied unit shrugs off
 
 # What a forge can make, twice each. The second time needs the building that opens the strongest things.

@@ -41,6 +41,10 @@ func _draw() -> void:
 			light(p - Vector2(0, 14), 32, Color("ffcf6a"), 0.3)
 		elif t.rallied > time:
 			light(p - Vector2(0, 12), 26, Color("ffcf6a"), 0.2)
+		if t.furious > time:
+			light(p - Vector2(0, 14), 18.0 + 2.0 * t.fury, Color(1, 0.12, 0.05), 0.12 * t.fury)
+		if t.frenzied > time:
+			light(p - Vector2(0, 12), 26, FIRE, 0.25)
 		if t.look == "witch":
 			light(p, 26, KINDS.gloom, 0.5)
 		if t.look == "avatar":
@@ -84,6 +88,11 @@ func _draw() -> void:
 				light(to, 25 + e.r * 25, Color("ffe08a"), f)
 			"lightning":
 				light(to, 90, Color("9cc4ff"), 0.9 * f)
+			"bomb" when f < 0.4:
+				light(to, 46, FIRE, 0.9 * f * 2.5)
+			"blink":
+				light(to, 40, KINDS.gloom, 0.8 * f)
+				light(view.to_screen(e.from) - Vector2(0, 14), 40, KINDS.gloom, 0.8 * f)
 			"smite":
 				light(to, 48, Color("ffcf6a"), 0.9 * f)
 			"heal":
