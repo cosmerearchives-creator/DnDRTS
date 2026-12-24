@@ -76,13 +76,21 @@ func _play() -> void:
 	await tap(ui.next)
 	await tap(ui.page.get_child(1).get_child(1))
 	await tap(ui.page.get_child(3).get_child(2))
-	expect(ui.c.race == "hill" and ui.c.background == "courier", "race and background on the next")
+	await tap(ui.page.get_child(5).get_child(1))
+	expect(ui.c.race == "hill" and ui.c.background == "courier" and ui.c.focus == "tough", "race, background and focus on the next")
 	await shot("w3_origin.png")
 	await tap(ui.next)
-	await tap(ui.page.get_child(1).get_child(1))
-	await tap(ui.page.get_child(3).get_child(1))
-	expect(ui.c.gear == "sorcerer_kit1" and ui.c.focus == "tough", "then gear and focus")
-	await shot("w4_style.png")
+	var wanted_gear := {"main": "storm_rod", "off": "skull", "armor": "ember_robe", "trinket": "blood_ring"}
+	for i in 4:
+		await tap(ui.pinned.get_child(i))
+		for b in ui.page.get_child(0).get_children():
+			if b.get_meta("item") == wanted_gear.values()[i]:
+				ui.scroll.ensure_control_visible(b)
+				await frames(3)
+				await tap(b)
+				break
+		await shot("w4_gear%d.png" % i)
+	expect(ui.c.gear == wanted_gear, "then gear for all four slots (%s)" % ui.c.gear)
 	await tap(ui.next)
 	# Choose the spell of every tier by hand: always the last one offered.
 	var wanted: Array = []
@@ -117,7 +125,7 @@ func _play() -> void:
 		var b: Dictionary = main.sim.builds[id]
 		expect(b.kind == kind and b.max_level == 20 and b.plan.size() > 0 and b.unknown.is_empty() and b.portrait != null, "with its class, level, attacks and portrait (%s %s, %d attacks, unknown %s)" % [kind, b.kind, b.plan.size(), b.unknown])
 		var real: Dictionary = Builds.stats(b, 20)
-		expect(str(real.hp) == said.Health and str(real.ac) == said.Armor, "with the health and armor the builder promised (%s)" % said)
+		expect(str(real.hp) == said.Health and "%d%%" % roundi(real.guard[0] * 100) == said.Physical and b.gear == wanted_gear and main.sim.recruit_def(id).cost == 550, "with the health, resistance, gear and price the builder promised (%s)" % said)
 		expect(b.special == "lucky_star" and not b.perks.is_empty(), "and its specialty (%s)" % b.special)
 		var got: Array = b.plan.map(func(step): return step.skill)
 		got.sort()

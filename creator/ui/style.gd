@@ -1,6 +1,7 @@
 extends RefCounted
 ## The look of the unit builder: dark panels, gold edges, painted cards.
 
+const Gear := preload("res://scripts/gear.gd")
 const GOLD := Color("f5d393")
 const INK := Color("fff0d4")
 const MUTED := Color("b8ab94")
@@ -10,7 +11,12 @@ const CARDS := {
 	"background":[preload("res://creator/ui/backgrounds.png"),3,2]
 }
 const STATS := preload("res://creator/ui/stat_icons.svg")
-const GEAR := preload("res://creator/ui/choices.svg")
+# Simple shapes for the gear until it is painted, in this order.
+const GEAR := preload("res://creator/ui/gear.svg")
+const SHAPES := ["knife", "sword", "greatsword", "axe", "greataxe", "mace", "hammer", "spear", "halberd", "staff", "gemstaff", "wand", "bow", "crossbow", "knives", "javelin", "fist", "claws", "buckler", "shield", "tower", "book", "orb", "skull", "quiver", "tunic", "robe", "leather", "mail", "plate", "coin", "ring", "gem", "stone", "tooth", "feather", "heart", "eye", "drum", "none"]
+# A shape takes the colour of the first of these effects its item has.
+const TINTS := {"burn":"ff8a3c","chill":"8fd6ff","drain":"d0506a","mend":"8fe08a","regen":"8fe08a","splash":"b7c8ff","root":"9cc25a","thorns":"9cc25a","undying":"ffb347",
+	"ward":"9fd0ff","might":"ffb347","weaken":"b58be0","tenacity":"d8b48a","magic":"c79bff","hone":"ffe066","gold":"ffd24a","quick":"a8e6d0","speed":"a8e6d0","power":"ff9c8a"}
 static var serif: SystemFont
 
 static func box(active := false) -> StyleBoxFlat:
@@ -79,6 +85,17 @@ static func art(kind: String, entry: Dictionary) -> Texture2D:
 		var last: bool = int(entry.sheet)==3
 		return cell(load("res://creator/ui/paths_%d.png" % int(entry.sheet)),2 if last else 4,2 if last else 3,int(entry.portrait))
 	return cell(CARDS[kind][0],CARDS[kind][1],CARDS[kind][2],int(entry.portrait))
+
+## The shape of a piece of gear and its colour. An empty slot has a dashed ring.
+static func gear(parent: Control, id: String, size: Vector2) -> TextureRect:
+	var row: Array = Gear.ITEMS.get(id,["","","","none",0,{}])
+	var p := picture(parent,icon(GEAR,SHAPES.find(row[3])),size,false)
+	p.modulate = Color("dfe3ea") if id else MUTED
+	for key in TINTS:
+		if row[5].has(key):
+			p.modulate = Color(TINTS[key])
+			break
+	return p
 
 static func icon(sheet: Texture2D, index: int) -> AtlasTexture:
 	var side := sheet.get_height()

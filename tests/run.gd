@@ -50,17 +50,14 @@ func test_dnd_numbers() -> void:
 	var field = Sim.new(5)
 	var caster = field.add_unit("fighter", 5, 0, Vector2(30, 30))
 	var dummy = field.add_unit("giant", 0, 1, Vector2(31, 30))
-	dummy.stats.ac = 0
 	var seen := {}
 	for i in 200:
 		dummy.hp = 5000
-		field._strike(caster, dummy, {"hit": 30, "dice": [4, 6], "mod": 2}, "shot")
-		if dummy.hp < 5000:
-			seen[5000 - dummy.hp] = true
-	check(seen.keys() == [16], "every hit does the same damage %s" % [seen.keys()])
+		field._strike(caster, dummy, {"dice": [4, 6], "mod": 2}, "shot")
+		seen[5000 - dummy.hp] = true
+	check(seen.keys() == [16], "every attack hits, for the same damage %s" % [seen.keys()])
 	check(Data.stats("warlock", 4).attacks == 1 and Data.stats("warlock", 5).attacks == 2, "eldritch blast beams")
 	check(Data.stats("wizard", 5).dice == [2, 8], "cantrips grow at level 5")
-	check(Data.stats("warlock", 10).hit == 9, "level 10 warlock to-hit")
 	check(Data.stats("fighter", 5).attacks == 2, "extra attack")
 
 
@@ -162,7 +159,7 @@ func test_builds() -> void:
 	var b: Dictionary = r.build
 	check(b.name == "Missile Wizard" and b.kind == "wizard" and b.max_level == 20 and b.portrait != null, "name, class, level and portrait")
 	var top := Builds.stats(b, 20)
-	check(top.hp == 142 and top.ac == 10 and top.spell_hit == 8, "level 20 matches the creator (hp %d, ac %d, spell %d)" % [top.hp, top.ac, top.spell_hit])
+	check(top.hp == 142 and top.guard == [0.0, 0.3, 0.1], "level 20 matches the creator (hp %d, resists %s)" % [top.hp, top.guard])
 	check(Builds.stats(b, 1).hp == 9, "level 1 health is a d6 plus 3 (%d)" % Builds.stats(b, 1).hp)
 	check(Builds.stats(b, 1).skill.name == "Seeking Motes" and Builds.stats(b, 1).skill.count == 3, "three missiles at level 1")
 	check(Builds.stats(b, 16).skill.count == 10 and top.skill.name == "Falling Stars", "ten at level 16, then Falling Stars")
@@ -383,7 +380,7 @@ func test_monsters() -> void:
 	var until: float = dragon.stunned
 	run(s, 2.0)
 	s._afflict(wizard, dragon, "stun", 20.0)
-	check(dragon.stunned == until, "and cannot be held again at once")
+	check(dragon.stunned > until and dragon.stunned <= s.time + 0.8, "and a second time only half as long")
 
 	# Dragons fly over what others walk around, and their breath hits a group.
 	s = arena()
@@ -454,6 +451,7 @@ func test_techniques() -> void:
 				o.max_hp = 9999
 				o.hp = 9999
 				o.rooted = INF
+				o.stats.attacks = 0   # else they pick whom the hero faces
 				foes.append(o)
 			var held := false
 			var burst := false
@@ -528,9 +526,9 @@ func test_specialties() -> void:
 		check(o.hp < 1000, "%s fights" % id)
 	check(Builds.read("res://builds/hero_d023f40a2006284dd751.zip").build.perks.is_empty(), "units from before have none")
 	# Plain numbers.
-	var base := Builds.stats(a_build("ranger", "", 1).merged({"gear": "bow"}, true), 10)
-	var more := Builds.stats(a_build("ranger", "", 1).merged({"gear": "bow", "perks": {"hp": 0.1, "ac": 2, "hit": 1, "speed": 0.2, "range": 2}}, true), 10)
-	check(more.hp == roundi(base.hp * 1.1) and more.ac == base.ac + 2 and more.hit == base.hit + 1 and is_equal_approx(more.speed, base.speed * 1.2) and more.range == base.range + 2, "health, armor, aim, speed, reach")
+	var base := Builds.stats(a_build("ranger", "", 1).merged({"weapon": ["Longbow", 5, 7.5, "pierce"]}, true), 10)
+	var more := Builds.stats(a_build("ranger", "", 1).merged({"weapon": ["Longbow", 5, 7.5, "pierce"], "perks": {"hp": 0.1, "phys": 0.1, "tenacity": 0.2, "speed": 0.2, "range": 2}}, true), 10)
+	check(more.hp == roundi(base.hp * 1.1) and is_equal_approx(more.guard[0], base.guard[0] + 0.1) and is_equal_approx(more.guard[2], base.guard[2] + 0.2) and is_equal_approx(more.speed, base.speed * 1.2) and more.range == base.range + 2, "health, resistance, tenacity, speed, reach")
 	# Damage given and taken.
 	var s = arena()
 	var o = a_dummy(s, Vector2(21, 20))
@@ -577,7 +575,7 @@ func test_specialties() -> void:
 	hero.hp = 999
 	o = a_dummy(s, Vector2(21, 20))
 	while hero.hp == 999:
-		s._strike(o, hero, {"hit": 30, "dice": [0, 0], "mod": 50}, "melee")
+		s._strike(o, hero, {"dice": [0, 0], "mod": 50}, "melee")
 	check(hero.hp == 949 and o.hp == 980, "thorns (%d)" % o.hp)
 	# Too stubborn to die, once a minute.
 	hero = a_hero(s, "fighter", {"undying": 0.2}, Vector2(60, 20))
@@ -645,3 +643,77 @@ func test_specialties() -> void:
 				n += 1
 		hits.append(n)
 	check(absf(float(hits[1]) / hits[0] - 1.2) < 0.06, "attacks faster %s" % [hits])
+
+
+const Gear = preload("res://scripts/gear.gd")
+
+
+func test_resistance() -> void:
+	var s = arena()
+	var hero = a_hero(s, "fighter", {}, Vector2(20, 20))
+	var o = a_dummy(s, Vector2(21, 20))
+	o.stats.guard = [0.4, 0.2, 0.5]
+	check(["slash", "pierce", "crush"].all(func(t): return s._worth(hero, o, 100, t) == 60), "physical resistance stops weapons")
+	check(["fire", "force", "mind", "steel"].all(func(t): return s._worth(hero, o, 100, t) == 80), "magical resistance stops spells")
+	check(s._worth(a_hero(s, "fighter", {"hone": 0.5}, Vector2(30, 30)), o, 100, "slash") == 80, "honing gets past half of it")
+	check(s._worth(hero, o, 100, "") == 100, "nothing resists what cannot be resisted")
+	var safe := Builds.stats(a_build("fighter", "", 1).merged({"perks": {"phys": 5.0}}, true), 20)
+	check(safe.guard[0] == Data.MOST_RESIST, "nobody is untouchable")
+	# Walls care about the kind of damage instead.
+	var wall = s.add_building("hut", 1, Vector2i(30, 20))
+	check(s._worth(hero, wall, 100, "crush") == 150 and s._worth(hero, wall, 100, "slash") == 100 and s._worth(hero, wall, 100, "pierce") == 50 and s._worth(hero, wall, 100, "death") == 25, "hammers break walls, arrows do not")
+	# Tenacity shortens every condition, and repeated holds wear off.
+	for what in ["stunned", "asleep", "feared", "rooted", "slowed", "weak", "hexed"]:
+		o = a_dummy(s, Vector2(24, 24))
+		o.stats.guard = [0.0, 0.0, 0.5]
+		o.rooted = 0.0
+		s._afflict(hero, o, {"stunned": "stun", "asleep": "sleep", "feared": "fear", "rooted": "root", "slowed": "slow", "weak": "weak", "hexed": "hex"}[what], 4.0)
+		check(is_equal_approx(o.get(what), s.time + 2.0), "tenacity halves %s (%s)" % [what, o.get(what)])
+	o = a_dummy(s, Vector2(24, 26))
+	o.stats.guard = [0.0, 0.0, 0.0]
+	var lasted: Array = []
+	for i in 3:
+		o.stunned = 0.0
+		s._afflict(hero, o, "stun", 4.0)
+		lasted.append(o.stunned - s.time)
+	check(lasted == [4.0, 2.0, 1.0], "each repeat lasts half as long %s" % [lasted])
+
+
+func test_gear() -> void:
+	check(Gear.ITEMS.size() > 100, "plenty to choose from (%d)" % Gear.ITEMS.size())
+	var used := {}
+	for kind in Data.CLASSES:
+		var first := Gear.starter(kind)
+		check(Gear.tidy(first, kind) == first and Gear.price(first) == 0 and Gear.lessons(first) == 0.0, kind + " starts with plain gear it can use")
+		for slot in Gear.SLOTS:
+			var grades := {}
+			for id in Gear.options(slot, kind, first.main if slot != "off" else ("shortbow" if kind == "ranger" else "dagger")):
+				used[id] = true
+				grades[Gear.ITEMS[id][4] if id != "" else 0] = true
+			check(grades.size() == 3 or slot == "off", "%s has plain, fine and masterwork %s" % [kind, slot])
+			for id in Gear.options(slot, kind, "shortbow"):
+				used[id] = true
+	for id in Gear.ITEMS:
+		var row: Array = Gear.ITEMS[id]
+		check(used.has(id), "someone can use " + id)
+		check(row[5].keys().all(func(k): return Gear.SHARES.has(k) or Gear.SAYS.has(k)) and Gear.about(id).length() > 5 and not "{" in Gear.about(id), "described: " + id)
+		check(row[1] != "main" or row.size() == 10 and Gear.TYPES.has(row[6]), "a whole weapon: " + id)
+	for old in Gear.BEFORE:
+		var kind: String = old.get_slice("_", 0) if "_" in old else ("wizard" if old in ["staff", "knife"] else "fighter")
+		check(Gear.from_before(old, kind).main == Gear.BEFORE[old][0] and Gear.from_before(old, kind).off == Gear.BEFORE[old][1], "older gear carries over: " + old)
+	check(Gear.tidy({"main": "greatsword", "off": "iron_shield", "armor": "star_mantle", "trinket": "nonsense"}, "fighter") == {"main": "greatsword", "off": "", "armor": "star_mantle", "trinket": ""}, "two hands leave none for a shield")
+	check(Gear.tidy({"main": "greatsword", "armor": "full_plate"}, "wizard") == Gear.starter("wizard"), "a wizard cannot wear plate")
+	# What it costs and does in a match.
+	var make := func(gear): return Builds.parse({"format": "character-creator-rts-unit", "schema": 1, "stats": {"HP": 200, "Speed": 30, "Damage": 5},
+		"unit": {"id": "x", "choices": {"class": "fighter", "level": 20, "race": "human", "background": "courier", "specialty": "duelist", "focus": "balanced", "gear": gear}}}).build
+	var plain: Dictionary = make.call(Gear.starter("fighter"))
+	var rich: Dictionary = make.call({"main": "flamebrand", "off": "tower_shield", "armor": "mountain_plate", "trinket": "phoenix_feather"})
+	var a := Builds.stats(plain, 20)
+	var b := Builds.stats(rich, 20)
+	check(b.guard[0] > a.guard[0] + 0.2 and b.guard[2] > a.guard[2] and b.speed < a.speed and b.mod == a.mod + 1 and rich.perks.burn == 0.22, "better gear shows in the numbers %s %s" % [a.guard, b.guard])
+	var s = arena()
+	s.builds = {"plain": plain, "rich": rich}
+	check(s.recruit_def("plain").cost == 50 and s.recruit_def("rich").cost == 550, "and in the price")
+	var u = s.add_unit("commoner", 0, 0, Vector2(20, 20))
+	u.build = rich
+	check(s._lesson_cost(u) == roundi(Data.train_cost(1) * 1.4), "and in every lesson")

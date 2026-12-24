@@ -3,8 +3,8 @@ extends RefCounted
 ## To add one, add a row. The shapes are carried out by _use() in sim.gd.
 ##
 ## Shapes: weapon  a normal weapon attack with extra dice
-##         bolts   one or more shots, each rolled to hit ("sure" never misses)
-##         curse   picks out one or more foes, who may save
+##         bolts   one or more shots, "sure" ones get past any resistance
+##         curse   picks out one or more foes
 ##         blast   everyone around the target
 ##         burst   everyone around the caster
 ##         cone, line   from the caster towards the target
@@ -12,8 +12,8 @@ extends RefCounted
 ##         zone    stays on the ground and hurts whoever is inside each round
 ##         spirit  a summoned thing that strikes one foe near it each round
 ##
-## Conditions: stun, sleep (ends when hurt), root, slow, hex (worse aim), weak (half damage),
-##             fear (runs away), turn (fights for you), push, mark (easier to hit next)
+## Conditions: stun, sleep (ends when hurt), root, slow, hex (a quarter less damage), weak (half damage),
+##             fear (runs away), turn (fights for you), push, mark (the next blow does more)
 
 const COLORS := {
 	"force": Color("b48cff"), "fire": Color("ff7a24"), "cold": Color("7fd0ff"), "storm": Color("a8c8ff"), "acid": Color("b6e02c"),
@@ -24,7 +24,7 @@ const EVERY := [2.0, 2.0, 2.5, 3.5, 4.0, 4.5, 5.0, 6.0, 7.0, 9.0]
 
 # id: [name, tier, shape, damage, more, colour, range, radius, condition, its seconds, extras]
 # more = damage added per spell tier above its own. Extras: count / upcount = shots or targets,
-#         none = a save avoids all damage, sure, each = every hit of the round, drain, follow, kill, falls, every, lasts
+#         sure = no resistance or tenacity helps, each = every hit of the round, drain, follow, kill, falls, every, lasts
 const ROWS := {
 	"spell_magic_missile": ["Seeking Motes", 1, "bolts", 4, 0, "force", 6.5, 0.0, "", 0.0, {"sure": true, "count": 3, "upcount": 1}],
 	"spell_sleep": ["Slumber Mist", 1, "blast", 0, 0, "mind", 6.0, 2.0, "sleep", 8.0, {"every": 7.0}],
@@ -56,7 +56,7 @@ const ROWS := {
 	"rts_oathbound_blow": ["Oathbound Blow", 2, "weapon", 15, 5, "holy", 0.0, 0.0, "slow", 2.0, {}],
 	"rts_piercing_volley": ["Piercing Volley", 2, "line", 15, 5, "steel", 7.0, 0.0, "", 0.0, {}],
 
-	"spell_bestow_curse": ["Black Omen", 3, "curse", 5, 5, "death", 2.0, 0.0, "hex", 8.0, {"none": true, "every": 2.5}],
+	"spell_bestow_curse": ["Black Omen", 3, "curse", 5, 5, "death", 2.0, 0.0, "hex", 8.0, {"every": 2.5}],
 	"spell_call_lightning": ["Skybrand", 3, "blast", 15, 6, "storm", 6.5, 1.0, "", 0.0, {"falls": "lightning", "every": 2.5}],
 	"spell_conjure_animals": ["Ghost Pack", 3, "spirit", 10, 4, "wild", 5.5, 2.5, "", 0.0, {"lasts": 12.0, "every": 5.0}],
 	"spell_fear": ["Dread Howl", 3, "cone", 0, 0, "mind", 4.0, 0.0, "fear", 4.0, {"every": 7.0}],
@@ -75,7 +75,7 @@ const ROWS := {
 	"spell_conjure_woodland_beings": ["Grove Wardens", 4, "spirit", 15, 4, "wild", 5.5, 3.0, "", 0.0, {"lasts": 12.0, "every": 5.0}],
 	"spell_guardian_of_faith": ["Silent Sentinel", 4, "zone", 20, 5, "holy", 4.5, 1.5, "", 0.0, {"lasts": 8.0, "every": 7.0}],
 	"spell_ice_storm": ["Hailfall", 4, "blast", 25, 4, "cold", 7.5, 2.0, "slow", 3.0, {}],
-	"spell_phantasmal_killer": ["Waking Nightmare", 4, "curse", 35, 6, "mind", 6.5, 0.0, "fear", 3.0, {"none": true}],
+	"spell_phantasmal_killer": ["Waking Nightmare", 4, "curse", 35, 6, "mind", 6.5, 0.0, "fear", 3.0, {}],
 	"spell_wall_of_fire": ["Burning Ring", 4, "zone", 25, 5, "fire", 6.5, 1.5, "", 0.0, {"lasts": 6.0, "every": 7.0}],
 	"rts_discordant_chorus": ["Discordant Chorus", 4, "burst", 25, 5, "mind", 3.0, 3.2, "hex", 3.0, {}],
 	"rts_beacon_strike": ["Beacon Strike", 4, "weapon", 25, 5, "holy", 0.0, 1.6, "mark", 0.0, {"every": 3.0}],
@@ -88,7 +88,7 @@ const ROWS := {
 	"spell_contagion": ["Plague Touch", 5, "bolts", 15, 6, "poison", 1.3, 0.0, "weak", 8.0, {"every": 2.5}],
 	"spell_dominate_person": ["Puppet Strings", 5, "curse", 0, 0, "mind", 5.5, 0.0, "turn", 12.0, {"every": 9.0}],
 	"spell_flame_strike": ["Pillar of Dawn", 5, "blast", 30, 4, "holy", 5.5, 1.3, "", 0.0, {"falls": "fireball"}],
-	"spell_geas": ["Binding Oath", 5, "curse", 30, 6, "mind", 5.5, 0.0, "stun", 3.0, {"none": true}],
+	"spell_geas": ["Binding Oath", 5, "curse", 30, 6, "mind", 5.5, 0.0, "stun", 3.0, {}],
 	"spell_hold_monster": ["Stone Shackles", 5, "curse", 0, 0, "mind", 6.0, 0.0, "stun", 6.0, {"upcount": 1, "every": 7.0}],
 	"spell_insect_plague": ["Devouring Swarm", 5, "zone", 20, 6, "poison", 7.5, 2.0, "slow", 2.2, {"lasts": 8.0, "every": 8.0}],
 	"rts_dawn_hammer": ["Dawn Hammer", 5, "weapon", 30, 5, "holy", 0.0, 2.0, "stun", 1.0, {"every": 3.5}],
@@ -99,7 +99,7 @@ const ROWS := {
 	"spell_blade_barrier": ["Storm of Blades", 6, "zone", 35, 6, "steel", 6.0, 1.8, "", 0.0, {"lasts": 6.0, "every": 8.0}],
 	"spell_chain_lightning": ["Leaping Arc", 6, "chain", 45, 0, "storm", 7.5, 3.0, "", 0.0, {"count": 4, "upcount": 1}],
 	"spell_circle_of_death": ["Grave Tide", 6, "blast", 30, 7, "death", 7.5, 3.5, "", 0.0, {}],
-	"spell_disintegrate": ["Unmaking Ray", 6, "curse", 75, 11, "acid", 5.5, 0.0, "", 0.0, {"none": true}],
+	"spell_disintegrate": ["Unmaking Ray", 6, "curse", 75, 11, "acid", 5.5, 0.0, "", 0.0, {}],
 	"spell_eyebite": ["Heavy Gaze", 6, "curse", 0, 0, "mind", 5.5, 0.0, "sleep", 12.0, {"count": 2, "every": 4.0}],
 	"spell_harm": ["Ruin", 6, "curse", 50, 4, "death", 5.5, 0.0, "", 0.0, {}],
 	"spell_irresistible_dance": ["Maddening Dance", 6, "curse", 0, 0, "mind", 4.5, 0.0, "stun", 9.0, {"every": 7.0}],
@@ -128,7 +128,7 @@ const ROWS := {
 	"spell_prismatic_wall": ["Rainbow Veil", 9, "zone", 50, 4, "mind", 5.5, 2.2, "slow", 2.2, {"lasts": 8.0, "every": 10.0}],
 	"spell_storm_of_vengeance": ["Wrathful Sky", 9, "zone", 35, 4, "storm", 7.5, 4.5, "slow", 2.2, {"lasts": 10.0, "every": 11.0}],
 	"spell_true_polymorph": ["Harmless Shape", 9, "curse", 0, 0, "force", 5.0, 0.0, "stun", 30.0, {"every": 5.0}],
-	"spell_weird": ["Shared Nightmare", 9, "blast", 55, 6, "mind", 6.5, 3.0, "fear", 4.0, {"none": true}],
+	"spell_weird": ["Shared Nightmare", 9, "blast", 55, 6, "mind", 6.5, 3.0, "fear", 4.0, {}],
 	"rts_heavenfall": ["Heavenfall", 9, "blast", 110, 5, "holy", 7.5, 3.0, "", 0.0, {"falls": "meteors"}],
 	"rts_radiant_tempest": ["Radiant Tempest", 9, "zone", 65, 5, "holy", 7.0, 3.0, "hex", 2.2, {"lasts": 6.0, "every": 10.0}],
 	"rts_wrath_of_the_grove": ["Wrath of the Grove", 9, "zone", 65, 5, "wild", 7.0, 3.0, "root", 2.2, {"lasts": 6.0, "every": 10.0}],
@@ -180,7 +180,7 @@ const BEASTS := {
 
 # What the unit builder says about each one.
 const TEXT := {
-	"spell_magic_missile": "Glowing motes that curve around cover and always find their mark.",
+	"spell_magic_missile": "Glowing motes that slip past any protection.",
 	"spell_sleep": "A drowsy haze. Whoever breathes it drops until something wakes them.",
 	"spell_burning_hands": "A short sweep of fire for anyone who gets too close.",
 	"spell_thunderwave": "A blast of pressure that throws back everyone around the caster.",
@@ -190,7 +190,7 @@ const TEXT := {
 	"spell_entangle": "Roots burst from the soil and hold whoever stands there.",
 	"spell_hunters_mark": "The hunter studies one foe, and every arrow finds the weak spot.",
 	"spell_hellish_rebuke": "Dark fire answers an insult.",
-	"spell_bane": "A muttered jinx that makes hands slip and blades go wide.",
+	"spell_bane": "A muttered jinx that makes hands slip and blades turn.",
 	"rts_sunlit_strike": "A weapon blow with a flash of morning behind it.",
 	"rts_briar_shot": "The arrow sprouts thorny vines where it lands.",
 	"spell_hold_person": "Muscles lock as if cast in iron.",
@@ -208,7 +208,7 @@ const TEXT := {
 	"spell_web": "Thick strands drop from nowhere and stick fast.",
 	"rts_oathbound_blow": "A sworn promise given weight. The foe staggers under it.",
 	"rts_piercing_volley": "Arrows driven hard enough to pass through a whole line.",
-	"spell_bestow_curse": "A mark of bad luck that aches and spoils the aim.",
+	"spell_bestow_curse": "A mark of bad luck that aches and saps the arm.",
 	"spell_call_lightning": "The caster points, and the clouds strike there.",
 	"spell_conjure_animals": "Spectral wolves that harry one foe after another.",
 	"spell_fear": "A cry that empties the mind of everything except running.",
@@ -228,7 +228,7 @@ const TEXT := {
 	"spell_ice_storm": "Fist-sized ice hammers an area and leaves it slick.",
 	"spell_phantasmal_killer": "The foe meets the thing they fear most. Nobody else sees it.",
 	"spell_wall_of_fire": "A circle of high flames that refuses to die down.",
-	"rts_discordant_chorus": "A choir of wrong notes that hurts to hear and ruins the aim.",
+	"rts_discordant_chorus": "A choir of wrong notes that hurts to hear and saps the will.",
 	"rts_beacon_strike": "A blow that bursts into light and exposes everyone nearby.",
 	"rts_storm_arrow": "An arrow with a thunderhead packed behind its point.",
 	"spell_animate_objects": "Loose blades, pots and shields take off and attack.",
@@ -300,8 +300,8 @@ const TEXT := {
 	"rts_assassinate": "The one they trained for.",
 }
 
-const WORDS := {"stun": "holds them still", "sleep": "puts them to sleep", "root": "roots them", "slow": "slows them", "hex": "spoils their aim",
-	"weak": "halves their damage", "fear": "scares them off", "turn": "makes them fight for you", "push": "pushes them back", "mark": "makes them easier to hit"}
+const WORDS := {"stun": "holds them still", "sleep": "puts them to sleep", "root": "roots them", "slow": "slows them", "hex": "saps a quarter of their damage",
+	"weak": "halves their damage", "fear": "scares them off", "turn": "makes them fight for you", "push": "pushes them back", "mark": "makes the next blow on them stronger"}
 
 
 ## Damage never varies: dice always count as their average, with halves rounded up.
@@ -359,7 +359,7 @@ static func _read(id: String, r: Array, above: int) -> Dictionary:
 	var x: Dictionary = r[10]
 	return {"id": id, "name": r[0], "tier": r[1], "shape": r[2], "damage": r[3] + above * r[4], "col": r[5],
 		"range": r[6], "r": r[7], "does": r[8], "secs": r[9], "count": x.get("count", 1) + above * x.get("upcount", 0),
-		"none": x.has("none"), "sure": x.has("sure"), "each": x.has("each"), "drain": x.has("drain"),
+		"sure": x.has("sure"), "each": x.has("each"), "drain": x.has("drain"),
 		"follow": x.has("follow"), "kill": x.get("kill", 0), "falls": x.get("falls", ""), "every": x["every"] if x.has("every") else EVERY[r[1]], "lasts": x.get("lasts", 0.0),
 		"blows": x.get("blows", 0), "twice": x.has("twice"), "leap": x.has("leap"), "look": x.get("look", ""), "martial": false}
 

@@ -55,7 +55,7 @@ func _card(record):
 	Style.label(words,"%s %s\n%s" % [rules.items[rules.c.race].name,rules.items[rules.c["class"]].name,Perks.title(rules.c.specialty)],15,Style.GOLD)
 	if record.get("status")!="complete":
 		Style.label(words,"Not saved to the game yet",14,Style.MUTED)
-	elif not record.choices.has("focus"):
+	elif not record.choices.get("gear") is Dictionary:
 		Style.label(words,"Older unit: open and save to update",14,Style.MUTED)
 	var tools := Style.row(column,6)
 	Style.button(tools,"Copy",copy.bind(record),0,46,15)

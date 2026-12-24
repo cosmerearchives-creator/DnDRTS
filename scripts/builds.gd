@@ -4,23 +4,24 @@ extends RefCounted
 const Data = preload("res://scripts/data.gd")
 const Skills = preload("res://scripts/skills.gd")
 const Perks = preload("res://scripts/perks.gd")
+const Gear = preload("res://scripts/gear.gd")
 const FOLDER := "user://builds"
 const MOST_BYTES := 20000000
 const DIE := {"barbarian": 12, "fighter": 10, "paladin": 10, "ranger": 10, "bard": 8, "cleric": 8, "druid": 8, "monk": 8, "rogue": 8, "warlock": 8, "sorcerer": 6, "wizard": 6}
-# The builder's gear: name, damage, reach in cells.
+# The gear of units from before version 5: name, damage, reach in cells, damage type. Newer ones use gear.gd.
 const GEAR := {
-	"blade": ["Longsword", 5, 1.3], "great": ["Greatsword", 7, 1.3], "bow": ["Longbow", 5, 7.5],
-	"staff": ["Quarterstaff", 5, 1.3], "knife": ["Dagger", 3, 1.3],
-	"barbarian_kit0": ["Greataxe", 7, 1.3], "barbarian_kit1": ["Handaxe", 4, 1.3],
-	"bard_kit0": ["Rapier", 5, 1.3], "bard_kit1": ["Shortbow", 4, 6.0],
-	"cleric_kit0": ["Mace", 4, 1.3], "cleric_kit1": ["Light crossbow", 5, 6.0],
-	"druid_kit0": ["Club", 3, 1.3], "druid_kit1": ["Scimitar", 4, 1.3],
-	"monk_kit0": ["Quarterstaff", 5, 1.3], "monk_kit1": ["Shortsword", 4, 1.3],
-	"paladin_kit0": ["Sword", 5, 1.3], "paladin_kit1": ["Maul", 7, 1.3],
-	"ranger_kit0": ["Longbow", 5, 7.5], "ranger_kit1": ["Shortswords", 4, 1.3],
-	"rogue_kit0": ["Rapier", 5, 1.3], "rogue_kit1": ["Shortbow", 4, 6.0],
-	"sorcerer_kit0": ["Quarterstaff", 5, 1.3], "sorcerer_kit1": ["Dagger", 3, 1.3],
-	"warlock_kit0": ["Shortbow", 4, 6.0], "warlock_kit1": ["Dagger", 3, 1.3],
+	"blade": ["Longsword", 5, 1.3, "slash"], "great": ["Greatsword", 7, 1.3, "slash"], "bow": ["Longbow", 5, 7.5, "pierce"],
+	"staff": ["Quarterstaff", 5, 1.3, "crush"], "knife": ["Dagger", 3, 1.3, "pierce"],
+	"barbarian_kit0": ["Greataxe", 7, 1.3, "slash"], "barbarian_kit1": ["Handaxe", 4, 1.3, "slash"],
+	"bard_kit0": ["Rapier", 5, 1.3, "pierce"], "bard_kit1": ["Shortbow", 4, 6.0, "pierce"],
+	"cleric_kit0": ["Mace", 4, 1.3, "crush"], "cleric_kit1": ["Light crossbow", 5, 6.0, "pierce"],
+	"druid_kit0": ["Club", 3, 1.3, "crush"], "druid_kit1": ["Scimitar", 4, 1.3, "slash"],
+	"monk_kit0": ["Quarterstaff", 5, 1.3, "crush"], "monk_kit1": ["Shortsword", 4, 1.3, "pierce"],
+	"paladin_kit0": ["Sword", 5, 1.3, "slash"], "paladin_kit1": ["Maul", 7, 1.3, "crush"],
+	"ranger_kit0": ["Longbow", 5, 7.5, "pierce"], "ranger_kit1": ["Shortswords", 4, 1.3, "pierce"],
+	"rogue_kit0": ["Rapier", 5, 1.3, "pierce"], "rogue_kit1": ["Shortbow", 4, 6.0, "pierce"],
+	"sorcerer_kit0": ["Quarterstaff", 5, 1.3, "crush"], "sorcerer_kit1": ["Dagger", 3, 1.3, "pierce"],
+	"warlock_kit0": ["Shortbow", 4, 6.0, "pierce"], "warlock_kit1": ["Dagger", 3, 1.3, "pierce"],
 }
 
 
@@ -109,10 +110,10 @@ static func parse(data) -> Dictionary:
 	if not Data.CLASSES.has(kind):
 		return {"error": "Unknown class: " + kind.left(30)}
 	var level := clampi(int(_num(picks, "level", 1)), 1, Data.MAX_LEVEL)
-	var prof := int(_num(s, "Proficiency", Data.proficiency(level)))
 	var die: int = DIE[kind]
 	var average := floori(die / 2.0) + 1
-	var gear := str(picks.get("gear", ""))
+	var wears = Gear.tidy(picks.gear, kind) if picks.get("gear") is Dictionary else null
+	var gear := str(picks.get("gear", "")) if wears == null else ""
 	var plan: Array = []
 	var unknown: Array = []
 	if unit.get("progression") is Array:
@@ -128,15 +129,25 @@ static func parse(data) -> Dictionary:
 	var special := str(picks.get("specialty", ""))
 	var perks := {}
 	if Perks.SPECIAL.has(special) and Perks.SPECIAL[special][0] == kind:
-		perks = Perks.of(special, str(picks.get("race", "")), str(picks.get("background", "")), str(picks.get("focus", "")), gear)
+		perks = Perks.of(special, str(picks.get("race", "")), str(picks.get("background", "")), str(picks.get("focus", "")), gear if wears == null else wears)
 	else:
 		special = ""
+		if wears != null:
+			perks = Gear.bonus(wears)
+	# Physical, magical, tenacity. The armor of older units is a number from 10 up.
+	var guard: Array = Data.CLASSES[kind].nature.duplicate()
+	if wears == null:
+		guard[0] += clampf((_num(s, "AC", 10) - 10) * 0.05, 0.0, 0.45)
+	var g: Array = GEAR.get(gear, GEAR.knife)
+	if wears != null:
+		var row: Array = Gear.ITEMS[wears.main]
+		g = [row[0], row[7], row[8], row[6]]
 	return {"error": "", "build": {
 		"special": special, "perks": perks,
 		"id": id, "name": str(unit.get("name", "Unnamed")).strip_edges().left(40), "kind": kind, "max_level": level,
 		"die": die, "average": average, "hp_level": (_num(s, "HP", die + (level - 1) * average) - die - (level - 1) * average) / level,
-		"ac": int(_num(s, "AC", 10)), "hit": int(_num(s, "Attack", prof + 3)) - prof, "mod": int(_num(s, "Damage", 3)),
-		"spell": int(_num(s, "Spell attack", prof)) - prof, "speed": clampf(_num(s, "Speed", 30), 10, 80), "gear": gear if GEAR.has(gear) else "knife",
+		"guard": guard, "mod": int(_num(s, "Damage", 3)),
+		"speed": clampf(_num(s, "Speed", 30), 10, 80), "weapon": g, "gear": wears if wears != null else {},
 		"plan": plan, "unknown": unknown, "portrait": null}}
 
 
@@ -149,13 +160,12 @@ static func skill_at(b: Dictionary, level: int) -> String:
 
 
 static func stats(b: Dictionary, level: int) -> Dictionary:
-	var prof := Data.proficiency(level)
-	var g: Array = GEAR[b.gear]
+	var g: Array = b.weapon
 	var id := skill_at(b, level)
 	var p: Dictionary = b.perks
-	var out := {"hp": maxi(1, roundi(b.die + (level - 1) * b.average + level * b.hp_level)), "ac": b.ac, "hit": prof + b.hit, "dice": [0, 0], "mod": g[1] + b.mod,
+	var out := {"hp": maxi(1, roundi(b.die + (level - 1) * b.average + level * b.hp_level)), "guard": [], "type": g[3], "dice": [0, 0], "mod": g[1] + b.mod,
 		"attacks": Data.attacks(b.kind, level) if b.kind in ["barbarian", "fighter", "monk", "paladin", "ranger"] else 1,
-		"range": g[2], "speed": 2.2 * b.speed / 30.0, "xp": 50 * level, "weapon": g[0], "spell_hit": prof + b.spell, "skill": {}, "every": Data.ROUND, "technique": {}}
+		"range": g[2], "speed": 2.2 * b.speed / 30.0, "xp": 50 * level, "weapon": g[0], "skill": {}, "every": Data.ROUND, "technique": {}}
 	if id == "":
 		out.technique = Skills.technique(b.kind, level)
 	elif Skills.MARTIAL.has(id):
@@ -168,9 +178,8 @@ static func stats(b: Dictionary, level: int) -> Dictionary:
 		if s.damage > 0 or s.kill > 0:
 			out.every = s.every
 	out.hp = roundi(out.hp * (1.0 + p.get("hp", 0.0)))
-	out.ac += int(p.get("ac", 0))
-	out.hit += int(p.get("hit", 0))
-	out.spell_hit += int(p.get("hit", 0))
+	for i in 3:
+		out.guard.append(clampf(b.guard[i] + p.get(["phys", "magic", "tenacity"][i], 0.0), 0.0, Data.MOST_RESIST))
 	out.speed *= 1.0 + p.get("speed", 0.0)
 	if out.range > 2.0:
 		out.range += p.get("range", 0.0)

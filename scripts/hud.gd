@@ -508,7 +508,9 @@ func _update_selection() -> void:
 		return
 	if sel.size() == 1:
 		var s = sel[0]
-		info.text = "%s\nHP %d / %d   Armor %d" % [s.title(), s.hp, s.max_hp, s.ac()]
+		info.text = "%s\nHP %d / %d" % [s.title(), s.hp, s.max_hp]
+		if not s.is_building:
+			info.text += "\nResists %d%% / %d%% magic\nTenacity %d%%" % [roundi(s.stats.guard[0] * 100), roundi(s.stats.guard[1] * 100), roundi(s.stats.guard[2] * 100)]
 		if s.is_building:
 			if school.visible:
 				level_label.text = "Train to\nLv %d" % s.target_level

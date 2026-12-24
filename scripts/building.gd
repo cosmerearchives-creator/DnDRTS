@@ -32,10 +32,6 @@ func setup(new_kind: String, at: Vector2i) -> void:
 	hp = max_hp
 
 
-func ac() -> int:
-	return 10
-
-
 func radius() -> float:
 	return size * 0.5
 

@@ -211,9 +211,9 @@ func apply(c):
 		head.position.y = 0
 		var shade = Color("92bd68") if index>=2 else (Color("d56147") if index==1 else Color("cb9153"))
 		body.material.set_shader_parameter("skin",Color(SKINS[look.skin])*shade)
-	weapon.visible = not bust and look.suit in LAYERS and look.suit!="base" and c.get("show_weapon",true)!=false and c["class"] in Sets.GRIPS
+	weapon.visible = not bust and look.suit in LAYERS and look.suit!="base" and c.get("show_weapon",true)!=false and Sets.painting(c)!=""
 	if weapon.visible:
-		Sets.arm(weapon,c["class"],anchor*shape,shape.y)
+		Sets.arm(weapon,Sets.painting(c),anchor*shape,shape.y)
 	fit()
 
 func fit():

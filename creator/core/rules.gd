@@ -3,17 +3,18 @@ extends RefCounted
 
 const Skills = preload("res://scripts/skills.gd")
 const Perks = preload("res://scripts/perks.gd")
+const Gear = preload("res://scripts/gear.gd")
 const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
 const LEVEL := 20   # every unit can be trained all the way
 # What a saved unit may hold. Anything else in an old one is left behind.
 const KEYS = ["class","specialty","race","background","gear","focus","attacks","name","look","show_weapon"]
-# Saved units this version can open: ours, and those from before focuses and specialties.
-const KNOWN = [["dndrts",4],["dndrts",3],["srd.2014",2]]
+# Saved units this version can open: ours, and those from before gear slots, focuses and specialties.
+const KNOWN = [["dndrts",5],["dndrts",4],["dndrts",3],["srd.2014",2]]
 var pack: Dictionary
 var items := {}
 var attacks := {}     # spell id -> {"id", "name", "tier", "classes"}
-var c := {"class":"fighter","specialty":"bulwark","race":"human","background":"acolyte","gear":"blade","focus":"balanced","attacks":{},"name":""}
+var c := {"class":"fighter","specialty":"bulwark","race":"human","background":"acolyte","gear":Gear.starter("fighter"),"focus":"balanced","attacks":{},"name":""}
 
 func _init(data: Dictionary):
 	pack = data
@@ -29,8 +30,6 @@ func options(kind: String) -> Array:
 			return Perks.for_class(c["class"]).map(func(id): return {"id":id,"name":Perks.SPECIAL[id][1],"sheet":Perks.SPECIAL[id][2],"portrait":Perks.SPECIAL[id][3],"detail":Perks.about(id)})
 		"focus":
 			return Perks.FOCUS.keys().map(func(id): return {"id":id,"name":Perks.FOCUS[id][0],"detail":Perks.fill(Perks.FOCUS[id][2],Perks.FOCUS[id][1])})
-		"gear":
-			return pack.entries.filter(func(e): return e.kind=="gear" and e.owner==c["class"]).map(func(e): return e.merged({"detail":Perks.fill(e.detail,Perks.KIT.get(e.id,{}))},true))
 	return pack.entries.filter(func(e): return e.kind==kind)
 
 func title() -> String:
@@ -40,8 +39,7 @@ func title() -> String:
 func settle():
 	if Perks.SPECIAL.get(c.specialty,[""])[0]!=c["class"]:
 		c.specialty = Perks.for_class(c["class"])[0]
-	if items.get(c.gear,{}).get("owner")!=c["class"]:
-		c.gear = options("gear")[0].id
+	c.gear = Gear.tidy(c.gear,c["class"]) if c.gear is Dictionary else Gear.from_before(c.gear,c["class"])
 	for step in tiers():
 		if not chosen(step):
 			choose(step,suggest(step))
@@ -80,18 +78,17 @@ func roll():
 	for key in ["class","race","background","focus"]:
 		c[key] = options(key).pick_random().id
 	c.specialty = options("specialty").pick_random().id
-	c.gear = options("gear").pick_random().id
+	c.gear = {}
+	for slot in Gear.SLOTS:
+		c.gear[slot] = Gear.options(slot,c["class"],c.gear.get("main","")).pick_random()
 	for step in tiers():
 		choose(step,step.pool.pick_random().id)
 
 ## The numbers saved with the unit, before specialty, race, background, focus and gear bonuses.
 func stats() -> Dictionary:
 	var job = items[c["class"]]
-	var gear = items[c.gear]
-	var skill := Data.proficiency(LEVEL)
-	return {"Proficiency":skill,"HP":int(job.health[0]+(LEVEL-1)*job.health[1]+LEVEL*job.grit),
-		"AC":int(gear.armor+(0 if gear.armor>=16 else job.dodge)),"Speed":int(job.pace),
-		"Attack":int(job.weapon)+skill,"Damage":int(job.weapon),"Spell attack":int(job.spell)+skill}
+	return {"HP":int(job.health[0]+(LEVEL-1)*job.health[1]+LEVEL*job.grit),
+		"Speed":int(job.pace),"Damage":int(job.weapon)}
 
 ## The numbers a fully trained unit really has, asked from the game itself.
 func shown() -> Dictionary:
@@ -102,8 +99,14 @@ func shown() -> Dictionary:
 	var weapon: bool = s.skill.is_empty() or s.skill.shape=="weapon"
 	var damage: int = roundi((Skills.average(s.dice)+s.mod if weapon else s.skill.damage)*more)
 	var times: int = s.attacks if weapon else (int(s.skill.count) if s.skill.shape=="bolts" else 1)
-	return {"Health":str(s.hp),"Armor":str(s.ac),"Damage":("%d × %d" % [times,damage] if times>1 else str(damage)) if damage else "None",
-		"Speed":"%d%%" % roundi(s.speed/2.2*100),"To hit":"%+d" % (s.hit if weapon else s.spell_hit)}
+	if damage==0:   # a spell that only holds is cast now and then, with a plain bolt in between
+		damage = roundi(Skills.average([Data.growth(LEVEL),8])*more)
+	return {"Health":str(s.hp),"Damage":"%d × %d" % [times,damage] if times>1 else str(damage),"Physical":"%d%%" % roundi(s.guard[0]*100),
+		"Magical":"%d%%" % roundi(s.guard[1]*100),"Tenacity":"%d%%" % roundi(s.guard[2]*100),"Speed":"%d%%" % roundi(s.speed/2.2*100)}
+
+## What one costs before any lessons.
+func cost() -> int:
+	return Data.RECRUITS.commoner.cost+Gear.price(c.gear)
 
 ## Puts a saved unit's choices in, or returns false when it cannot be read.
 func open(record: Dictionary) -> bool:
@@ -112,9 +115,12 @@ func open(record: Dictionary) -> bool:
 	if not record.get("id") is String or not record.id.is_valid_identifier() or not record.get("choices") is Dictionary:
 		return false
 	var state = record.choices
-	for key in ["class","race","background","gear"]:
+	for key in ["class","race","background"]:
 		if not state.get(key) is String or items.get(state[key],{}).get("kind")!=key:
 			return false
+	var worn = state.get("gear")
+	if not (worn is String and Gear.BEFORE.has(worn)) and not (worn is Dictionary and worn.values().all(func(id): return id is String)):
+		return false
 	if state.has("specialty") and not (state.specialty is String and Perks.SPECIAL.has(state.specialty)):
 		return false
 	if state.has("focus") and not (state.focus is String and Perks.FOCUS.has(state.focus)):

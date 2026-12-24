@@ -45,11 +45,11 @@ Raids come every 100 seconds and grow. New kinds join along the way:
 | 11 | Lich | Death magic; raises the fallen as skeletons |
 | 13 | Dragon | Flies over anything and breathes fire |
 
-Liches and dragons shake off spells that hold or charm. The warchief's hall is guarded by all of them, with an ancient dragon: bring about twenty people at level 15 or more.
+Nothing holds liches and dragons for more than a moment, and they cannot be charmed. The warchief's hall is guarded by all of them, with an ancient dragon: bring about twenty people at level 15 or more.
 
 ## Making your own units
 
-The unit builder from the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in, cut down to what this game needs. Tap Your units on the faction screen or the Recruit page. New starts a unit, Random makes a finished one. There are five steps: class and specialty, race and background, gear and focus, spells (casters only, filled in with suggestions that you can change by hand), looks and name. The numbers on the left are what the unit has at level 20, which every unit can be trained to. Leaving without saving keeps a new unit among your units; one that is already in the game takes the changes.
+The unit builder from the [Character Creator](https://github.com/cosmerearchives-creator/Character-Creator) is built in, cut down to what this game needs. Tap Your units on the faction screen or the Recruit page. New starts a unit, Random makes a finished one. There are five steps: class and specialty, race, background and focus, gear, spells (casters only, filled in with suggestions that you can change by hand), looks and name. The numbers on the left are what the unit has at level 20, which every unit can be trained to. Leaving without saving keeps a new unit among your units; one that is already in the game takes the changes.
 
 Units exported from the separate app with Save RTS ZIP still work: tap Import ZIP. They show up in the built-in library too.
 
@@ -59,7 +59,18 @@ A match is played with a faction: a name, a banner color and up to eight saved u
 
 Units made in the unit builder also get one of three specialties for their class, a focus (Balanced, Tough, Deadly or Swift), and one bonus each from their race and background. All of them are listed in `scripts/perks.gd`.
 
-Damage never varies: every spell and weapon does its average, and there are no critical hits. Attacks can still miss and foes can still resist.
+## Damage, resistance and gear
+
+Every attack hits and always does the same damage. Three numbers of the target change what happens:
+
+- **Physical resistance** takes a share off weapons and techniques, **magical resistance** off spells. Neither goes above 75%.
+- **Tenacity** shortens everything that holds, slows, scares or weakens. Being stunned, put to sleep, scared or charmed again within a few seconds lasts half as long each time.
+
+Buildings have no resistance, but the kind of damage matters: crushing and force do half again as much, piercing, cold and holy half, poison, death and mind a quarter.
+
+A unit has four gear slots: main hand, off hand, armor and trinket. A two-handed weapon leaves the off hand empty, and each class can only use some kinds of gear.
+Plain gear is free. Each fine piece adds 50 gold to the price of the unit and 5% to its lessons, each masterwork 125 gold and 10%.
+All of it is in `scripts/gear.gd`: add a row to add an item. The icons are simple shapes for now. On the figure, only weapons that have a painting are drawn.
 
 A unit has one main attack, which changes at the levels chosen in the creator. All 98 attacks the creator offers work here; they are rows in `scripts/skills.gd`. Units with no attack chosen use their weapon.
 
@@ -84,6 +95,7 @@ F11 or Alt+Enter full screen.
 
 ## Code
 
+- `scripts/gear.gd`: every weapon, shield, armor and trinket, what they do and cost
 - `scripts/data.gd`: all costs, stats and balance numbers
 - `scripts/skills.gd`: every attack from the Character Creator, one row each
 - `scripts/builds.gd`: reads the creator's ZIP files

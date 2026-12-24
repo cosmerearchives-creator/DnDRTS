@@ -24,38 +24,43 @@ const BUILDINGS := {
 	"barracks": {"name": "Barracks", "size": 2, "hp": 300, "cost": 500, "time": 8.0, "housing": -4, "needs": ["house"], "height": 62.0, "teaches": ["barbarian", "fighter", "monk", "paladin"]},
 	"range": {"name": "Archery Range", "size": 2, "hp": 250, "cost": 600, "time": 9.0, "housing": -5, "needs": ["barracks"], "height": 52.0, "teaches": ["ranger", "rogue"]},
 	"shrine": {"name": "Arcane Circle", "size": 2, "hp": 250, "cost": 800, "time": 12.0, "housing": -8, "needs": ["barracks"], "height": 62.0, "teaches": ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]},
-	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["barracks"], "height": 84.0, "weapon": {"hit": 6, "dice": [2, 8], "mod": 3, "range": 7.5}},
+	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["barracks"], "height": 84.0, "weapon": {"type": "pierce", "dice": [2, 8], "mod": 3, "range": 7.5}},
 	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 0, "height": 104.0},
 	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
 const BUILD_MENU := ["house", "refinery", "barracks", "range", "shrine", "tower"]
 
-# hp: at level 1, then per level. ac: at levels 1, 4 and 8. style: how the attack looks.
+# Which attacks hurt buildings. Anything not named here does its plain damage.
+const WALLS := {"crush": 1.5, "force": 1.5, "pierce": 0.5, "cold": 0.5, "holy": 0.5, "poison": 0.25, "death": 0.25, "mind": 0.25}
+const MOST_RESIST := 0.75
+
+# hp: at level 1, then per level. style: how the attack looks. type: what its damage counts as.
+# guard: the share of physical and magical damage it shrugs off, and its tenacity, in everyday gear. nature: the same without gear, for saved units.
 # attacks: at levels 1 and 5. grows: the damage dice double at level 5, as cantrips do.
 const CLASSES := {
-	"barbarian": {"name": "Barbarian", "hp": [14, 9], "ac": [14, 14, 15], "dice": [1, 12], "bonus": 0, "attacks": [1, 2], "range": 1.3, "speed": 2.6, "style": "melee",
+	"barbarian": {"name": "Barbarian", "hp": [14, 9], "guard": [0.25, 0.0, 0.35], "nature": [0.15, 0.0, 0.35], "type": "slash", "dice": [1, 12], "bonus": 0, "attacks": [1, 2], "range": 1.3, "speed": 2.6, "style": "melee",
 		"weapon": "Greataxe", "about": "Rage: takes half damage and hits harder."},
-	"bard": {"name": "Bard", "hp": [10, 7], "ac": [14, 14, 15], "dice": [1, 6], "grows": true, "attacks": [1, 1], "range": 6.0, "speed": 2.3, "style": "shot",
-		"weapon": "Biting Verse", "about": "Mocked foes miss more. Inspires nearby allies to hit more."},
-	"cleric": {"name": "Cleric", "hp": [10, 7], "ac": [17, 17, 18], "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 5.5, "speed": 2.2, "style": "shot",
+	"bard": {"name": "Bard", "hp": [10, 7], "guard": [0.15, 0.15, 0.1], "nature": [0.05, 0.15, 0.1], "type": "mind", "dice": [1, 6], "grows": true, "attacks": [1, 1], "range": 6.0, "speed": 2.3, "style": "shot",
+		"weapon": "Biting Verse", "about": "Mocked foes strike at half strength. Inspires nearby allies to hit harder."},
+	"cleric": {"name": "Cleric", "hp": [10, 7], "guard": [0.35, 0.15, 0.2], "nature": [0.07, 0.15, 0.2], "type": "holy", "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 5.5, "speed": 2.2, "style": "shot",
 		"weapon": "Holy Fire", "about": "Kind Word: mends the worst hurt ally nearby."},
-	"druid": {"name": "Druid", "hp": [10, 7], "ac": [14, 14, 15], "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 5.5, "speed": 2.2, "style": "shot",
+	"druid": {"name": "Druid", "hp": [10, 7], "guard": [0.2, 0.2, 0.2], "nature": [0.05, 0.2, 0.2], "type": "fire", "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 5.5, "speed": 2.2, "style": "shot",
 		"weapon": "Ember Toss", "about": "Snaring Roots holds groups. Level 5: Skybrand."},
-	"fighter": {"name": "Fighter", "hp": [12, 8], "ac": [18, 18, 18], "dice": [1, 8], "bonus": 2, "attacks": [1, 2], "range": 1.3, "speed": 2.2, "style": "melee",
+	"fighter": {"name": "Fighter", "hp": [12, 8], "guard": [0.45, 0.0, 0.2], "nature": [0.1, 0.0, 0.2], "type": "slash", "dice": [1, 8], "bonus": 2, "attacks": [1, 2], "range": 1.3, "speed": 2.2, "style": "melee",
 		"weapon": "Longsword", "about": "Dig Deep: heals when badly hurt."},
-	"monk": {"name": "Monk", "hp": [10, 7], "ac": [15, 16, 17], "dice": [1, 6], "bonus": 0, "attacks": [2, 3], "range": 1.3, "speed": 3.0, "style": "melee",
+	"monk": {"name": "Monk", "hp": [10, 7], "guard": [0.2, 0.2, 0.35], "nature": [0.2, 0.2, 0.35], "type": "crush", "dice": [1, 6], "bonus": 0, "attacks": [2, 3], "range": 1.3, "speed": 3.0, "style": "melee",
 		"weapon": "Bare hands", "about": "Many blows. Level 5: some of them stun."},
-	"paladin": {"name": "Paladin", "hp": [12, 8], "ac": [18, 18, 19], "dice": [1, 8], "bonus": 0, "attacks": [1, 2], "range": 1.3, "speed": 2.1, "style": "melee",
+	"paladin": {"name": "Paladin", "hp": [12, 8], "guard": [0.42, 0.12, 0.2], "nature": [0.06, 0.12, 0.2], "type": "slash", "dice": [1, 8], "bonus": 0, "attacks": [1, 2], "range": 1.3, "speed": 2.1, "style": "melee",
 		"weapon": "Holy blade", "about": "Holy blows from level 2. Healing Hands saves the dying."},
-	"ranger": {"name": "Ranger", "hp": [12, 8], "ac": [15, 15, 16], "dice": [1, 8], "bonus": 0, "attacks": [1, 2], "range": 7.5, "speed": 2.4, "style": "arrow",
+	"ranger": {"name": "Ranger", "hp": [12, 8], "guard": [0.15, 0.05, 0.1], "nature": [0.05, 0.05, 0.1], "type": "pierce", "dice": [1, 8], "bonus": 0, "attacks": [1, 2], "range": 7.5, "speed": 2.4, "style": "arrow",
 		"weapon": "Longbow", "about": "Longest reach. Marked Prey adds 4 damage from level 2."},
-	"rogue": {"name": "Rogue", "hp": [10, 7], "ac": [14, 15, 16], "dice": [1, 6], "bonus": 0, "attacks": [1, 1], "range": 6.0, "speed": 2.7, "style": "arrow",
+	"rogue": {"name": "Rogue", "hp": [10, 7], "guard": [0.15, 0.05, 0.1], "nature": [0.05, 0.05, 0.1], "type": "pierce", "dice": [1, 6], "bonus": 0, "attacks": [1, 1], "range": 6.0, "speed": 2.7, "style": "arrow",
 		"weapon": "Hand crossbow", "about": "Backstab: far more damage to a foe already fighting an ally."},
-	"sorcerer": {"name": "Sorcerer", "hp": [8, 6], "ac": [13, 13, 14], "dice": [1, 10], "grows": true, "attacks": [1, 1], "range": 6.0, "speed": 2.2, "style": "shot",
+	"sorcerer": {"name": "Sorcerer", "hp": [8, 6], "guard": [0.05, 0.3, 0.1], "nature": [0.0, 0.25, 0.1], "type": "fire", "dice": [1, 10], "grows": true, "attacks": [1, 1], "range": 6.0, "speed": 2.2, "style": "shot",
 		"weapon": "Flame Dart", "about": "Level 3: Ember Volley, a burst of fire rays."},
-	"warlock": {"name": "Warlock", "hp": [10, 7], "ac": [13, 13, 13], "dice": [1, 10], "bonus": 0, "attacks": [1, 2], "range": 6.0, "speed": 2.2, "style": "eldritch",
+	"warlock": {"name": "Warlock", "hp": [10, 7], "guard": [0.1, 0.25, 0.15], "nature": [0.0, 0.25, 0.15], "type": "force", "dice": [1, 10], "bonus": 0, "attacks": [1, 2], "range": 6.0, "speed": 2.2, "style": "eldritch",
 		"weapon": "Void Bolt", "about": "Steady, heavy damage every round."},
-	"wizard": {"name": "Wizard", "hp": [8, 6], "ac": [13, 13, 14], "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 6.5, "speed": 2.1, "style": "shot",
+	"wizard": {"name": "Wizard", "hp": [8, 6], "guard": [0.05, 0.35, 0.1], "nature": [0.0, 0.3, 0.1], "type": "cold", "dice": [1, 8], "grows": true, "attacks": [1, 1], "range": 6.5, "speed": 2.1, "style": "shot",
 		"weapon": "Frost Shard", "about": "Seeking Motes never miss. Level 5: Cinderburst."},
 }
 
@@ -64,22 +69,22 @@ const RECRUITS := {
 	"wagon": {"name": "Gold Wagon", "cost": 700, "time": 10.0, "needs": "refinery"},
 }
 
-# powers: rows of BEASTS in skills.gd, at most two. save: added to its saving throws. boss: shrugs off most conditions.
+# powers: rows of BEASTS in skills.gd, at most two. guard: physical, magical, tenacity. boss: held for a moment at most.
 # wave: the first raid it can join. cost: how much of a raid it uses up. most: how many of them in one raid.
 const MONSTERS := {
-	"goblin": {"hp": 7, "ac": 15, "hit": 4, "dice": [1, 6], "mod": 2, "range": 1.3, "speed": 2.4, "xp": 50, "wave": 1, "cost": 1.0},
-	"orc": {"hp": 15, "ac": 13, "hit": 5, "dice": [1, 12], "mod": 3, "range": 1.3, "speed": 2.2, "xp": 100, "wave": 2, "cost": 2.0},
-	"ogre": {"hp": 59, "ac": 11, "hit": 6, "dice": [2, 8], "mod": 4, "range": 1.5, "speed": 1.8, "xp": 450, "wave": 4, "cost": 5.0},
-	"skeleton": {"hp": 13, "ac": 13, "hit": 4, "dice": [1, 6], "mod": 2, "range": 6.5, "speed": 2.2, "xp": 50, "wave": 3, "cost": 2.0, "style": "arrow"},
-	"shaman": {"hp": 45, "ac": 13, "hit": 6, "dice": [2, 8], "mod": 0, "range": 5.5, "speed": 2.1, "xp": 300, "wave": 5, "cost": 6.0, "most": 3, "style": "shot", "col": "storm",
-		"powers": ["chain_lightning"], "spell_hit": 6, "save": 2},
-	"troll": {"hp": 84, "ac": 15, "hit": 7, "dice": [2, 6], "mod": 4, "attacks": 3, "range": 1.5, "speed": 2.3, "xp": 600, "wave": 6, "cost": 11.0, "save": 3, "regrows": 10},
-	"giant": {"hp": 138, "ac": 15, "hit": 9, "dice": [3, 12], "mod": 6, "attacks": 2, "range": 1.8, "speed": 2.0, "xp": 1500, "wave": 9, "cost": 24.0, "save": 5,
-		"powers": ["stomp"], "spell_hit": 8},
-	"lich": {"hp": 135, "ac": 17, "hit": 12, "dice": [4, 8], "mod": 5, "range": 6.5, "speed": 2.0, "xp": 2000, "wave": 11, "cost": 40.0, "most": 2, "style": "shot", "col": "death",
-		"powers": ["death_wave", "raise_dead"], "spell_hit": 12, "save": 9, "boss": true},
-	"dragon": {"hp": 256, "ac": 19, "hit": 14, "dice": [2, 10], "mod": 8, "attacks": 3, "range": 2.0, "speed": 3.2, "xp": 5000, "wave": 13, "cost": 70.0, "most": 3, "col": "fire",
-		"powers": ["fire_breath"], "spell_hit": 13, "save": 9, "boss": true, "flies": true},
+	"goblin": {"hp": 7, "guard": [0.15, 0.0, 0.0], "type": "slash", "dice": [1, 6], "mod": 2, "range": 1.3, "speed": 2.4, "xp": 50, "wave": 1, "cost": 1.0},
+	"orc": {"hp": 15, "guard": [0.12, 0.0, 0.1], "type": "slash", "dice": [1, 12], "mod": 3, "range": 1.3, "speed": 2.2, "xp": 100, "wave": 2, "cost": 2.0},
+	"ogre": {"hp": 59, "guard": [0.1, 0.0, 0.2], "type": "crush", "dice": [2, 8], "mod": 4, "range": 1.5, "speed": 1.8, "xp": 450, "wave": 4, "cost": 5.0},
+	"skeleton": {"hp": 13, "guard": [0.2, 0.0, 0.1], "type": "pierce", "dice": [1, 6], "mod": 2, "range": 6.5, "speed": 2.2, "xp": 50, "wave": 3, "cost": 2.0, "style": "arrow"},
+	"shaman": {"hp": 45, "guard": [0.1, 0.25, 0.2], "type": "storm", "dice": [2, 8], "mod": 0, "range": 5.5, "speed": 2.1, "xp": 300, "wave": 5, "cost": 6.0, "most": 3, "style": "shot", "col": "storm",
+		"powers": ["chain_lightning"]},
+	"troll": {"hp": 84, "guard": [0.2, 0.0, 0.25], "type": "slash", "dice": [2, 6], "mod": 4, "attacks": 3, "range": 1.5, "speed": 2.3, "xp": 600, "wave": 6, "cost": 11.0, "regrows": 10},
+	"giant": {"hp": 138, "guard": [0.2, 0.1, 0.4], "type": "crush", "dice": [3, 12], "mod": 6, "attacks": 2, "range": 1.8, "speed": 2.0, "xp": 1500, "wave": 9, "cost": 24.0,
+		"powers": ["stomp"]},
+	"lich": {"hp": 135, "guard": [0.2, 0.45, 0.8], "type": "death", "dice": [4, 8], "mod": 5, "range": 6.5, "speed": 2.0, "xp": 2000, "wave": 11, "cost": 40.0, "most": 2, "style": "shot", "col": "death",
+		"powers": ["death_wave", "raise_dead"], "boss": true},
+	"dragon": {"hp": 256, "guard": [0.35, 0.35, 0.8], "type": "slash", "dice": [2, 10], "mod": 8, "attacks": 3, "range": 2.0, "speed": 3.2, "xp": 5000, "wave": 13, "cost": 70.0, "most": 3, "col": "fire",
+		"powers": ["fire_breath"], "boss": true, "flies": true},
 }
 
 
@@ -134,18 +139,17 @@ static func school_of(kind: String) -> String:
 static func stats(kind: String, level: int) -> Dictionary:
 	if CLASSES.has(kind):
 		var c: Dictionary = CLASSES[kind]
-		var step := 2 if level >= 8 else (1 if level >= 4 else 0)
 		var mod: int = 0 if c.has("grows") else ability(level) + c.bonus
 		if kind == "warlock" and level < 2:
 			mod = 0  # Agonizing Blast adds Charisma to every beam from level 2
-		return {"hp": c.hp[0] + c.hp[1] * (level - 1), "ac": c.ac[step], "hit": proficiency(level) + ability(level),
+		return {"hp": c.hp[0] + c.hp[1] * (level - 1), "guard": c.guard, "type": c.type,
 			"dice": [c.dice[0] * growth(level), c.dice[1]] if c.has("grows") else c.dice, "mod": mod,
 			"attacks": attacks(kind, level), "range": c.range, "speed": c.speed, "xp": 50 * level, "technique": Skills.technique(kind, level)}
 	match kind:
 		"commoner":
-			return {"hp": 4, "ac": 10, "hit": 2, "dice": [1, 4], "mod": 0, "attacks": 1, "range": 1.3, "speed": 2.3, "xp": 10}
+			return {"hp": 4, "guard": [0.0, 0.0, 0.0], "type": "crush", "dice": [1, 4], "mod": 0, "attacks": 1, "range": 1.3, "speed": 2.3, "xp": 10}
 		"wagon":
-			return {"hp": 80, "ac": 12, "hit": 0, "dice": [0, 0], "mod": 0, "attacks": 0, "range": 0.0, "speed": 2.0, "xp": 50}
+			return {"hp": 80, "guard": [0.1, 0.1, 0.0], "type": "crush", "dice": [0, 0], "mod": 0, "attacks": 0, "range": 0.0, "speed": 2.0, "xp": 50}
 	var m: Dictionary = MONSTERS[kind].duplicate()
 	if not m.has("attacks"):
 		m["attacks"] = 1

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://53wolgcaxp66"
-path="res://.godot/imported/choices.svg-86b76598346c392ee5b483ecb9f32dbd.ctex"
+uid="uid://b5tojyjyosxq"
+path="res://.godot/imported/gear.svg-a586b4967e83eace2779e53c42e7a1cd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://creator/ui/choices.svg"
-dest_files=["res://.godot/imported/choices.svg-86b76598346c392ee5b483ecb9f32dbd.ctex"]
+source_file="res://creator/ui/gear.svg"
+dest_files=["res://.godot/imported/gear.svg-a586b4967e83eace2779e53c42e7a1cd.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

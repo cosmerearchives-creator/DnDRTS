@@ -2,6 +2,7 @@ extends RefCounted
 
 const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
+const Gear = preload("res://scripts/gear.gd")
 
 const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9}  # radius, in cells
 
@@ -49,13 +50,13 @@ var stunned := 0.0
 var slowed := 0.0
 var sneaked := -9.0
 var asleep := 0.0
-var hexed := 0.0               # rolls twice and takes the worse
+var hexed := 0.0               # deals a quarter less
 var weak := 0.0                # deals half damage
 var feared := 0.0
 var turned := 0.0              # fights for the other side until then
-var marked := false            # the next attack against it rolls twice and takes the better
-var mocked := false            # rolls its next attack twice and takes the worse
-var inspired := false          # adds 1d6 to its next attack roll
+var marked := false            # the next blow against it does more
+var mocked := false            # its next blow does half
+var inspired := false          # its next blow does more
 
 # What specialties do; see perks.gd.
 var burn_left := 0.0           # fire damage still to come
@@ -75,7 +76,8 @@ var size := 0.28
 var flying := false
 var burned := -9.0             # when fire or acid last hurt it; trolls stop healing
 var regrown := 0.0
-var steady := 0.0              # a boss cannot be held again until then
+var grip := 1.0                # how much of its time a hold still lasts; halves when repeated
+var gripped := 0.0             # until then a new hold counts as a repeat
 var pace := INF                # raiders march together at the speed of the slowest
 
 var cargo := 0
@@ -111,8 +113,14 @@ func flies() -> bool:
 	return flying
 
 
-func ac() -> int:
-	return stats.ac
+## The share of this kind of damage it shrugs off. A foe who hones in gets past some of it.
+func resist(type: String, hone: float = 0.0) -> float:
+	return stats.guard[0 if Gear.physical(type) else 1] * (1.0 - minf(hone, 1.0)) if type != "" else 0.0
+
+
+## The share by which everything that holds, slows or weakens it is shortened.
+func tenacity() -> float:
+	return stats.guard[2]
 
 
 ## The highest level this unit can ever reach.

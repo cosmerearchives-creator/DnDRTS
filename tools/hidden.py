@@ -1,7 +1,8 @@
 """Runs a program on a Windows desktop of its own that is never shown, so tests that need a real window
-stay out of sight, take no focus and cannot be disturbed by the mouse:
+stay out of sight, take no focus and cannot be disturbed by the mouse. The game also gets an empty save folder,
+so no test ever touches the units and factions you made yourself:
 python tools/hidden.py <seconds allowed> <program> [arguments]"""
-import ctypes, os, subprocess, sys
+import ctypes, os, shutil, subprocess, sys, tempfile
 from ctypes import wintypes as w
 
 k = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -43,6 +44,8 @@ k.TerminateJobObject.argtypes = [w.HANDLE, w.UINT]
 k.CreateProcessW.argtypes = [w.LPCWSTR, w.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, w.BOOL, w.DWORD, ctypes.c_void_p, w.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p]
 
 seconds, command = float(sys.argv[1]), sys.argv[2:]
+saves = tempfile.mkdtemp(prefix="dndrts_saves_")
+os.environ["APPDATA"] = saves
 name = "dndrts_tests_%d" % os.getpid()
 desktop = check(u.CreateDesktopW(name, None, None, 0, 0x10000000, None))
 # Whatever it starts ends together with it.
@@ -64,7 +67,9 @@ k.ResumeThread(made.thread)
 if k.WaitForSingleObject(made.process, int(seconds * 1000)) != 0:
     k.TerminateJobObject(job, 124)
     print("hidden.py: stopped after %d seconds" % seconds, flush=True)
+    shutil.rmtree(saves, ignore_errors=True)
     sys.exit(124)
 code = w.DWORD()
 k.GetExitCodeProcess(made.process, ctypes.byref(code))
+shutil.rmtree(saves, ignore_errors=True)
 sys.exit(code.value)

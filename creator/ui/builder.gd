@@ -7,8 +7,9 @@ const Style = preload("res://creator/ui/style.gd")
 const Avatar = preload("res://creator/ui/avatar.gd")
 const Skills = preload("res://scripts/skills.gd")
 const Perks = preload("res://scripts/perks.gd")
-const STEPS := {"class":"Class","origin":"Origin","style":"Fighting style","spells":"Spells","looks":"Looks & name"}
-const STAT_ICONS := {"Health":6,"Armor":7,"Damage":8,"Speed":9,"To hit":10}
+const Gear = preload("res://scripts/gear.gd")
+const STEPS := {"class":"Class","origin":"Origin & focus","gear":"Gear","spells":"Spells","looks":"Looks & name"}
+const STAT_ICONS := {"Health":6,"Physical":7,"Damage":8,"Magical":5,"Speed":9,"Tenacity":2}
 const BODIES := {"practical_m":"Practical male","practical_f":"Practical female","fantasy_m":"Fantasy male","fantasy_f":"Fantasy female"}
 
 var host
@@ -25,9 +26,12 @@ var avatar := Avatar.new()
 var caption: Label
 var numbers := {}
 var scroll := ScrollContainer.new()
+var pinned: BoxContainer     # above the page, stays when it scrolls
 var page: BoxContainer
 var lower: BoxContainer      # the specialties, which change with the class
+var slot := "main"            # which kind of gear is shown
 var info: Label
+var price: Label
 var next: Button
 var name_field: LineEdit
 
@@ -46,6 +50,7 @@ func _init(view, unit_rules, unit_id: String, unit_status: String):
 	var bar := Style.row(right,6)
 	for key in STEPS:
 		tabs[key] = Style.button(bar,STEPS[key],go.bind(key),0,50,16)
+	pinned = Style.row(right,8)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.scroll_deadzone = 12
@@ -85,7 +90,8 @@ func _figure():
 		numbers[key].autowrap_mode = TextServer.AUTOWRAP_OFF
 		numbers[key].size_flags_horizontal = SIZE_EXPAND_FILL
 		numbers[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	Style.label(grid,"Fully trained",14,Style.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	price = Style.label(left,"",14,Style.MUTED)
+	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func steps() -> Array:
 	return STEPS.keys().filter(func(key): return key!="spells" or not rules.tiers().is_empty())
@@ -93,6 +99,8 @@ func steps() -> Array:
 func go(to: String):
 	step = to if to in steps() else "looks"
 	Style.clear(page)
+	Style.clear(pinned)
+	pinned.visible = step=="gear"
 	marks.clear()
 	refreshers.clear()
 	scroll.scroll_vertical = 0
@@ -115,6 +123,8 @@ func update():
 	var shown = rules.shown()
 	for key in shown:
 		numbers[key].text = shown[key]
+	var more := roundi(Gear.lessons(c.gear)*100)
+	price.text = "At level 20. Costs %d gold%s" % [rules.cost(),", lessons +%d%%" % more if more else ""]
 	caption.text = "%s %s\n%s" % [rules.items[c.race].name,rules.items[c["class"]].name,Perks.title(c.specialty)]
 	for key in tabs:
 		tabs[key].visible = key in steps()
@@ -126,8 +136,8 @@ func update():
 	match step:
 		"class":
 			info.text = rules.items[c["class"]].about
-		"style":
-			info.text = "Every unit starts at level 1 and can be trained to level 20."
+		"gear":
+			info.text = "%s: %s" % [Gear.SLOTS[slot],_told(c.gear[slot])]
 
 func mark(b: Button, chosen: Callable) -> Button:
 	marks.append([b,chosen])
@@ -138,6 +148,7 @@ func pick(key: String, value: String):
 		return
 	c[key] = value
 	if key=="class":
+		c.gear = Gear.starter(value)
 		rules.settle()
 		if step=="class":
 			_specialties()
@@ -188,29 +199,71 @@ func _origin():
 		var told := heading("")
 		var line := Style.row(page,6)
 		for entry in rules.options(kind):
-			card(line,kind,entry,150 if kind=="race" else 176)
+			card(line,kind,entry,142 if kind=="race" else 156)
 		# The heading tells what the chosen one brings.
 		refreshers.append(func(): told.text = "%s: %s" % [rules.items[c[kind]].name,Perks.bonus(c[kind]).text])
 
-func _style():
-	heading("Gear")
-	var line := Style.row(page,8)
-	for entry in rules.options("gear"):
-		var b := mark(Style.button(line,"",pick.bind("gear",entry.id),0,170),func(): return c.gear==entry.id)
-		_words(b,entry.name,entry.detail,Style.icon(Style.GEAR,int(entry.icon)))
-	heading("Focus")
-	line = Style.row(page,8)
+	var told := heading("")
+	var line := Style.row(page,6)
 	for entry in rules.options("focus"):
-		var b := mark(Style.button(line,"",pick.bind("focus",entry.id),0,140),func(): return c.focus==entry.id)
-		_words(b,entry.name,entry.detail)
+		mark(Style.button(line,entry.name,pick.bind("focus",entry.id),0,50),func(): return c.focus==entry.id)
+	refreshers.append(func(): told.text = "%s: %s" % [Perks.FOCUS[c.focus][0],rules.options("focus").filter(func(e): return e.id==c.focus)[0].detail])
 
-func _words(b: Button, title: String, text: String, icon: Texture2D = null):
-	var column := Style.lined(b,true,10)
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	if icon!=null:
-		Style.picture(column,icon,Vector2(0,56),false)
-	for part in [[title,19,Style.INK],[text,15,Style.GOLD]]:
-		Style.label(column,part[0],part[1],part[2],part[1]==19).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+func _told(item: String) -> String:
+	if item=="":
+		if slot=="off" and Gear.two_handed(c.gear.main):
+			return "%s needs both hands." % Gear.title(c.gear.main)
+		return "nothing."
+	var grade: int = Gear.ITEMS[item][4]
+	return "%s. %s. %s%s" % [Gear.title(item),Gear.about(item,_armed()),Gear.GRADES[grade],": %d gold, lessons +%d%%." % [Gear.PRICE[grade],roundi(Gear.LESSONS[grade]*100)] if grade else ", costs nothing extra."]
+
+func _gear():
+	for key in Gear.SLOTS:
+		var b := mark(Style.button(pinned,"",func():
+			slot = key
+			go("gear"),0,66),func(): return slot==key)
+		var line := Style.lined(b,false)
+		var shape := Style.row(line,0)
+		var words := Style.row(line,0,true)
+		words.size_flags_horizontal = SIZE_EXPAND_FILL
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		Style.label(words,Gear.SLOTS[key],14,Style.GOLD)
+		var title := Style.label(words,"",16)
+		title.autowrap_mode = TextServer.AUTOWRAP_OFF
+		title.clip_text = true
+		refreshers.append(func():
+			title.text = Gear.title(c.gear[key],key) if key!="off" or not Gear.two_handed(c.gear.main) else "Both hands full"
+			Style.clear(shape)
+			Style.gear(shape,c.gear[key],Vector2(44,0)))
+	var grid := GridContainer.new()
+	grid.columns = 4 if get_viewport_rect().size.x>1400 else 3
+	grid.size_flags_horizontal = SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
+	page.add_child(grid)
+	for item in Gear.options(slot,c["class"],c.gear.main):
+		var b := mark(Style.button(grid,"",wield.bind(item),0,110),func(): return c.gear[slot]==item)
+		b.set_meta("item",item)
+		var line := Style.lined(b,false)
+		Style.gear(line,item,Vector2(48,0))
+		var words := Style.row(line,0,true)
+		words.size_flags_horizontal = SIZE_EXPAND_FILL
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		Style.label(words,Gear.title(item,slot),16,Style.INK)
+		if item:
+			var grade: int = Gear.ITEMS[item][4]
+			Style.label(words,Gear.about(item,_armed()),13,Style.GOLD)
+			if grade:
+				Style.label(words,"%s, %d gold" % [Gear.GRADES[grade],Gear.PRICE[grade]],12,[Style.MUTED,Color("8fc4ff"),Color("ffb84d")][grade])
+
+## Whether this class strikes with its weapon at all.
+func _armed() -> bool:
+	return rules.items[c["class"]].get("tiers",[2])[0]>1
+
+func wield(item: String):
+	c.gear[slot] = item
+	rules.settle()   # a two-handed weapon empties the other hand
+	update()
 
 func _spells():
 	page.add_theme_constant_override("separation",5)

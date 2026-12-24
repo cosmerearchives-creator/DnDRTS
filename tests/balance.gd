@@ -5,12 +5,24 @@ extends SceneTree
 const Data = preload("res://scripts/data.gd")
 const Sim = preload("res://scripts/sim.gd")
 
+## What each weapon and off hand does for a class, against its starting gear: ... -s tests/balance.gd -- gear [class...]
+
+const Builds = preload("res://scripts/builds.gd")
+const Gear = preload("res://scripts/gear.gd")
+const Rules = preload("res://creator/core/rules.gd")
+const Storage = preload("res://creator/core/storage.gd")
+
 
 func _initialize() -> void:
 	var waves := OS.get_cmdline_user_args()
 	if waves[0] == "classes":
 		for level in waves.slice(1):
 			_classes(int(level))
+		quit()
+		return
+	if waves[0] == "gear":
+		for kind in waves.slice(1):
+			_gear(kind)
 		quit()
 		return
 	for w in waves:
@@ -78,3 +90,59 @@ func _classes(level: int) -> void:
 					left += float(u.hp) / u.max_hp / 24.0
 			line += "  %5.1f s %3d%% left" % [took, left * 100]
 		print(line)
+
+
+## Damage a second at level 10 and 20 to three middling foes, as a share of what the starting gear does.
+func _gear(kind: String) -> void:
+	var first := Gear.starter(kind)
+	var base := _hurts(kind, first)
+	var rows: Array = []
+	for slot in ["main", "off"]:
+		for id in Gear.options(slot, kind, "shortbow" if Gear.ITEMS.has(first.main) and kind in ["ranger", "rogue"] else first.main):
+			var g := first.duplicate()
+			g[slot] = id
+			if slot == "main":
+				g.off = ""
+			g = Gear.tidy(g, kind)
+			var now := _hurts(kind, g)
+			rows.append([(now[0] / base[0] + now[1] / base[1]) / 2.0, id, slot, Gear.ITEMS[id][4] if id != "" else 0])
+	rows.sort_custom(func(a, b): return a[0] > b[0])
+	print("%s (%d and %d a second)" % [kind, base[0], base[1]])
+	print("   ", ", ".join(rows.map(func(r): return "%s%s %d%%" % [r[1] if r[1] != "" else "free hand", ["", "+", "++"][r[3]], r[0] * 100])))
+
+
+func _hurts(kind: String, gear: Dictionary) -> Array:
+	var out: Array = []
+	var r = Rules.new(Storage.read("res://creator/content/units.json"))
+	r.c.merge({"class": kind, "gear": gear}, true)
+	r.settle()
+	var made: Dictionary = Builds.parse({"format": "character-creator-rts-unit", "schema": 1, "stats": r.stats(), "unit": {"id": "x", "choices": r.c.merged({"level": 20}), "progression": r.progression()}}).build
+	for level in [10, 20]:
+		var s = Sim.new(1)
+		s.add_building("hall", 0, Vector2i(5, 5))
+		s.add_building("stronghold", 1, Vector2i(110, 110))
+		s.next_raid = INF
+		var u = s.add_unit("commoner", 0, 0, Vector2(40, 40))
+		u.build = made
+		u.kind = kind
+		u.level = level
+		u.refresh(true)
+		var foes: Array = []
+		for i in 3:
+			var o = s.add_unit("ogre", 0, 1, Vector2(41, 39.4 + i * 1.1))
+			o.max_hp = 4000
+			o.hp = [4000, 3000, 1500][i]
+			o.rooted = INF
+			o.stats.attacks = 0
+			o.stats.guard = [0.2, 0.15, 0.2]
+			foes.append(o)
+		s.order_attack([u], foes[1])
+		var before: int = 8500
+		for i in 30 * 40:
+			s.tick(1.0 / 30.0)
+			for o in foes:   # never dead, and always as hurt as at the start
+				if o.hp < o.max_hp / 5.0:
+					before += 1000
+					o.hp += 1000
+		out.append((before - foes[0].hp - foes[1].hp - foes[2].hp) / 40.0)
+	return out

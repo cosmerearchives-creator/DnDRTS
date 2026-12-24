@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Gear = preload("res://scripts/gear.gd")
+
 # Each row stores the image, sole, crop boundaries, neck centers and hand locations.
 const ART = {
 	"clothed":[preload("res://creator/ui/clothed.png"),984,[0,380,737,1166,1536],[193,569,960,1344],[30,57,30,57],[42,429,802,1207],442],
@@ -25,6 +27,16 @@ const GRIPS = {
 	"rogue":[642,622,0.92,0.28],"sorcerer":[891,821,1.14,-0.22],
 	"warlock":[1150,700,0.98,0.1],"wizard":[1408,799,2.52,-0.12]
 }
+
+# The painted weapon that goes with a shape from gear.gd. Shapes without one are not drawn on the figure.
+const PAINTED = {"axe":"barbarian","greataxe":"barbarian","sword":"fighter","greatsword":"paladin","mace":"cleric","staff":"monk","gemstaff":"wizard",
+	"wand":"sorcerer","bow":"ranger","knife":"rogue"}
+
+static func painting(c):
+	var main = c.gear.main if c.get("gear") is Dictionary else ""
+	if main=="rapier":
+		return "bard"
+	return PAINTED.get(Gear.ITEMS[main][3],"") if Gear.ITEMS.has(main) else ""
 
 static func arm(sprite,job,anchor,scale_factor):
 	var grip = GRIPS[job]
