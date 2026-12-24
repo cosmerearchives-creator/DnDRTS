@@ -6,6 +6,7 @@ var is_building := true
 var id := 0
 var team := 0
 var kind := ""
+var look := ""           # which picture it is drawn with
 var def := {}
 var cell := Vector2i.ZERO
 var size := 1
@@ -27,6 +28,7 @@ var spawn_timer := 0.0
 
 func setup(new_kind: String, at: Vector2i) -> void:
 	kind = new_kind
+	look = kind
 	def = Data.BUILDINGS[kind]
 	cell = at
 	size = def.size

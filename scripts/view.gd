@@ -8,7 +8,7 @@ const Glow = preload("res://scripts/glow.gd")
 const Fog = preload("res://scripts/fog.gd")
 const HALF := Vector2(32, 16)
 static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
-const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0}
+const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 
 var main
@@ -288,7 +288,7 @@ func _building(b) -> void:
 	if foe:
 		var w := 110.0 + 60.0 * s
 		draw_texture_rect_region(Art.SHEETS[0], Rect2(mid - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), Art.SPRITES.glow[0], Color(TEAM[b.team], 0.6))
-	_draw_art(Art.SPRITES[b.kind + "_snow" if snowy[b.id] else b.kind], mid, Color(1.0, 0.8, 0.76) if foe else Color.WHITE)
+	_draw_art(Art.SPRITES[b.look + "_snow" if snowy[b.id] else b.look], mid, Color(1.0, 0.8, 0.76) if foe else Color.WHITE)
 	var top := mid - Vector2(0, h + 24)
 	var frac: float = float(b.hp) / b.max_hp
 	if b in main.selected or frac < 1.0:
@@ -317,7 +317,7 @@ func _unit(u) -> void:
 	if u.gathers() and u.cargo > 0:
 		var w := 74.0
 		draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w) * 0.5 - Vector2(0, 16), Vector2(w, w)), Art.SPRITES.glow[0], Color(1.0, 0.75, 0.25, 0.5))
-	var art: Array = Art.UNITS[u.kind][i]
+	var art: Array = Art.UNITS[u.look][i]
 	if u.build.get("scale", 1.0) != 1.0:
 		art = [art[0], art[1], art[2] * u.build.scale, art[3]]
 		_ring(u.pos, 0.42, Color(1, 0.82, 0.35, 0.9))
@@ -334,7 +334,8 @@ func _unit(u) -> void:
 
 ## Where a spell or arrow leaves the attacker, from its feet.
 static func tip(e: Dictionary) -> Vector2:
-	return Art.TIPS[e.kind][direction(e.facing) * FRAMES + 9] if Art.TIPS.has(e.kind) else Vector2(0, -24)
+	var look: String = e.get("look", e.kind)
+	return Art.TIPS[look][direction(e.facing) * FRAMES + 9] if Art.TIPS.has(look) else Vector2(0, -24)
 
 
 ## The jagged path of an Eldritch Blast. It flickers, but both layers must agree within a frame.

@@ -173,6 +173,7 @@ const TEACHES := {
 const BEASTS := {
 	"chain_lightning": ["Leaping Arc", 3, "chain", 15, 5, "storm", 6.0, 2.5, "", 0.0, {"count": 3, "every": 7.0}],
 	"stomp": ["Stomp", 5, "burst", 15, 6, "cold", 2.0, 2.2, "push", 1.0, {"every": 9.0}],
+	"fire_stomp": ["Burning Stomp", 5, "burst", 26, 6, "fire", 2.2, 2.8, "", 0.0, {"every": 7.0}],
 	"death_wave": ["Grave Tide", 6, "blast", 30, 4, "death", 7.0, 2.6, "", 0.0, {"every": 8.0}],
 	"raise_dead": ["Call the Fallen", 6, "raise", 0, 0, "death", 9.0, 0.0, "", 0.0, {"every": 12.0}],
 	"fire_breath": ["Fire Breath", 9, "cone", 65, 4, "fire", 5.5, 0.0, "", 0.0, {"every": 12.0}],

@@ -4,12 +4,13 @@ const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Gear = preload("res://scripts/gear.gd")
 
-const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7}  # radius, in cells
+const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6}  # radius, in cells
 
 var is_building := false
 var id := 0
 var team := 0
 var kind := ""
+var look := ""                 # which pictures it is drawn with
 var level := 0
 var xp := 0
 var pos := Vector2.ZERO       # in map cells
@@ -99,12 +100,13 @@ func refresh(full_heal: bool) -> void:
 	var missing := max_hp - hp
 	stats = Builds.stats(build, level) if not build.is_empty() and level > 0 else Data.stats(kind, level)
 	max_hp = stats.hp
+	look = build.get("look", kind) if level > 0 else kind
 	hp = max_hp if full_heal else maxi(1, max_hp - missing)
 
 
 ## How strong one effect from perks.gd is on this unit, 0 without it.
 func perk(key: String) -> float:
-	return build.perks.get(key, 0.0) if not build.is_empty() else 0.0
+	return build.perks.get(key, 0.0) if not build.is_empty() else stats.get("perks", {}).get(key, 0.0)
 
 
 func radius() -> float:
@@ -139,5 +141,5 @@ func title() -> String:
 	if not build.is_empty():
 		return "%s  Lv %d" % [build.name, level]
 	if Data.BEASTS.has(kind):
-		return Data.BEASTS[kind].name
+		return Data.BEASTS[kind].get("one", Data.BEASTS[kind].name)
 	return "%s  Lv %d" % [kind.capitalize(), level] if level > 0 else kind.capitalize()

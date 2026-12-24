@@ -9,7 +9,8 @@ const KINDS := {"fire": FIRE, "eld": ELDRITCH, "mana": MANA, "gloom": Color("9a4
 const SPELLS := {"bard": Color("d65cff"), "cleric": Color("ffcf6a"), "druid": Color("ff8a2a"), "sorcerer": Color("ff6a1c"), "wizard": Color("5ab4ff")}
 # Classes that carry a light: its colour, size and strength.
 const CARRIED := {"warlock": [ELDRITCH, 13, 0.6], "wizard": [MANA, 13, 0.6], "druid": [Color("a8ff3a"), 9, 0.4], "cleric": [Color("ffcf6a"), 11, 0.5], "sorcerer": [FIRE, 15, 0.55],
-	"shaman": [Color("a8c8ff"), 12, 0.6], "lich": [ELDRITCH, 18, 0.7]}
+	"shaman": [Color("a8c8ff"), 12, 0.6], "lich": [ELDRITCH, 18, 0.7],
+	"cultist": [FIRE, 12, 0.55], "demonlock": [ELDRITCH, 15, 0.55], "prophet": [FIRE, 16, 0.65], "imp": [FIRE, 11, 0.5], "soulblade": [ELDRITCH, 13, 0.4]}
 
 var view
 
@@ -32,11 +33,11 @@ func _draw() -> void:
 		var p: Vector2 = view.to_screen(t.pos)
 		if t.is_building:
 			var flicker := 0.9 + 0.1 * sin(time * 7.0 + t.id) * sin(time * 4.3 + t.id * 2.0)
-			for l in Art.LIGHTS.get(t.kind, []):
+			for l in Art.LIGHTS.get(t.look, []):
 				light(p + l[0], l[1], KINDS[l[2]], l[3] * flicker)
-		elif CARRIED.has(t.kind):
-			var c: Array = CARRIED[t.kind]
-			light(p + Art.TIPS[t.kind][view.direction(t.facing) * 11 + view.frame(t)], c[1], c[0], c[2])
+		elif CARRIED.has(t.look):
+			var c: Array = CARRIED[t.look]
+			light(p + Art.TIPS[t.look][view.direction(t.facing) * 11 + view.frame(t)], c[1], c[0], c[2])
 	for z in view.main.sim.zones:
 		var left: float = minf(1.0, (z.until - time) * 2.0)
 		light(view.to_screen(z.pos) - Vector2(0, 8), 30.0 + z.skill.r * 42.0, view.Skills.COLORS[z.skill.col], 0.35 * left)

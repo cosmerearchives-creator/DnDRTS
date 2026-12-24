@@ -21,17 +21,37 @@ const ALL := {
 		"about": "Knights, priests and griffins. A safe start, then a slow and sturdy army.",
 		"twist": "Towers and walls open with the first housing.",
 		"needs": {"tower": ["house"]},
-		"last": "citadel",
+		"last": "citadel", "homes": ["house", "manor"], "hall": ["hall", "Town Hall"],
+		"plan": ["vault", "barracks", "chapel", "tower", "menagerie", "vault", "tower", "roost", "forge", "citadel", "tower", "suntower", "suntower"],
 		"menu": {"operational": ["house", "barracks", "vault", "menagerie", "chapel", "forge", "roost", "citadel", "manor"],
 			"tactical": ["wall", "tower", "suntower"], "intelligent": [], "monstrous": ["aurochs", "hound", "bear", "griffin", "mammoth"]},
 		"start": ["man_at_arms", "man_at_arms", "man_at_arms", "longbowman", "longbowman"],
+		# plan: what the warchief builds, in this order, when he plays the realm. homes: housing, plain and better.
 		# class, what they wear, extra effects. starts: the level they arrive with. most: how many at the same time.
 		"people": {
 			"man_at_arms": {"name": "Man-at-Arms", "class": "fighter", "cost": 80, "needs": ["barracks"], "gear": ["knight_sword", "iron_shield", "scale_coat"], "perks": {}, "about": "Holds the line behind shield and mail."},
 			"longbowman": {"name": "Longbowman", "class": "ranger", "cost": 130, "needs": ["barracks"], "gear": ["longbow", "", "hide_jerkin"], "perks": {}, "about": "Shoots farther than anyone."},
-			"priest": {"name": "Priest", "class": "cleric", "cost": 220, "needs": ["chapel"], "gear": ["mender_staff", "", "healer_vestments"], "perks": {}, "spell": "spell_guiding_bolt", "about": "Mends the worst hurt nearby and burns foes with holy fire."},
+			"priest": {"name": "Priest", "class": "cleric", "cost": 220, "needs": ["chapel"], "gear": ["mender_staff", "", "healer_vestments"], "perks": {}, "spells": [[1, "spell_guiding_bolt"]], "about": "Mends the worst hurt nearby and burns foes with holy fire."},
 			"templar": {"name": "Templar", "class": "paladin", "cost": 500, "needs": ["barracks", "citadel"], "gear": ["morning_mace", "mirror_shield", "silver_mail"], "perks": {"hp": 0.15, "power": 0.1}, "starts": 5, "about": "Elite. Holy blows, and healing hands for the dying."},
 			"marshal": {"name": "High Marshal", "class": "fighter", "cost": 2000, "needs": ["barracks", "citadel"], "gear": ["flamebrand", "tower_shield", "rune_plate"], "perks": {"hp": 1.3, "power": 0.35, "might": 0.12, "ward": 0.08}, "starts": 10, "most": 1, "scale": 1.28, "about": "Hero, one at a time. Everyone nearby hits harder and takes less."},
+		},
+	},
+	"ember": {
+		"name": "The Ember Court", "colour": 3,
+		"about": "Demon spawn, cultists and wyverns. Early magic that hits hard, and falls quickly.",
+		"twist": "The caster school opens with the first housing.",
+		"needs": {"gloom": ["pact"]},
+		"last": "sanctum", "homes": ["quarters", "palace"], "hall": ["obsidian", "Obsidian Hall"],
+		"plan": ["furnace", "brandyard", "pact", "spitter", "pit", "furnace", "spitter", "spire", "brandforge", "sanctum", "spitter", "pyre", "gloom", "pyre"],
+		"menu": {"operational": ["quarters", "brandyard", "furnace", "pit", "pact", "brandforge", "spire", "sanctum", "palace"],
+			"tactical": ["bonewall", "spitter", "gloom", "pyre"], "intelligent": [], "monstrous": ["fiend", "hellhound", "imp", "wyvern", "colossus"]},
+		"start": ["brandguard", "brandguard", "brandguard", "cultist", "cultist"],
+		"people": {
+			"brandguard": {"name": "Brandguard", "class": "barbarian", "look": "brandguard", "cost": 90, "needs": ["brandyard"], "gear": ["war_axe", "", "studded_leather"], "perks": {"hp": 0.1, "drain": 0.06}, "about": "Rages, drinks a little life with every blow, and hits hardest when a foe is nearly down."},
+			"cultist": {"name": "Cultist", "class": "sorcerer", "look": "cultist", "cost": 110, "needs": ["brandyard"], "gear": ["oak_staff", "", "padded_robe"], "perks": {"hp": 0.4, "phys": 0.1}, "spells": [[1, "spell_hellish_rebuke"]], "about": "Cheap fire from a distance."},
+			"demonlock": {"name": "Demon Spawn Warlock", "class": "warlock", "look": "demonlock", "cost": 240, "needs": ["pact"], "gear": ["bone_wand", "skull", "padded_robe"], "perks": {"hp": 0.15, "phys": 0.1}, "spells": [[1, "spell_scorching_ray"], [9, "spell_blight"]], "about": "Volleys of fire, and heals from the pain it causes. Learns to wither from level 9."},
+			"soulblade": {"name": "Soulblade", "class": "fighter", "look": "soulblade", "cost": 520, "needs": ["brandyard", "sanctum"], "gear": ["thirsty_knife", "spiked_shield", "scale_coat"], "perks": {"hp": 0.1, "power": 0.35, "drain": 0.12}, "starts": 5, "about": "Elite. Its blade drinks life with every cut."},
+			"prophet": {"name": "Ember Prophet", "class": "sorcerer", "look": "prophet", "cost": 2000, "needs": ["pact", "sanctum"], "gear": ["ember_staff", "", "ember_robe"], "perks": {"hp": 2.4, "phys": 0.3, "power": 0.1, "might": 0.15}, "spells": [[1, "spell_fireball"], [15, "spell_fire_storm"]], "starts": 10, "most": 1, "scale": 1.25, "about": "Hero, one at a time. Drops fire on whole groups, and everyone nearby hits harder."},
 		},
 	},
 }
@@ -51,8 +71,8 @@ static func people(realm: Dictionary) -> Dictionary:
 		var row: Array = Gear.ITEMS[gear.main]
 		out[id] = {"id": id, "name": p.name, "kind": kind, "special": "", "perks": perks, "max_level": Data.MAX_LEVEL,
 			"die": die, "average": floori(die / 2.0) + 1, "hp_level": 2.0, "guard": Data.CLASSES[kind].nature.duplicate(), "mod": 3, "speed": 30.0,
-			"weapon": [row[0], row[7], row[8], row[6]], "gear": gear, "plan": [{"level": 1, "skill": p.spell}] if p.has("spell") else [], "unknown": [],
-			"portrait": face(kind), "cost": p.cost, "needs": p.needs, "starts": p.get("starts", 0), "most": p.get("most", 0), "scale": p.get("scale", 1.0), "about": p.about}
+			"weapon": [row[0], row[7], row[8], row[6]], "gear": gear, "plan": p.get("spells", []).map(func(s): return {"level": s[0], "skill": s[1]}), "unknown": [],
+			"look": p.get("look", kind), "portrait": face(p.get("look", kind)), "cost": p.cost, "needs": p.needs, "starts": p.get("starts", 0), "most": p.get("most", 0), "scale": p.get("scale", 1.0), "about": p.about}
 	return out
 
 

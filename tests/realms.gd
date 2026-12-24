@@ -1,16 +1,25 @@
 extends SceneTree
-## Plays a match as the Crown with simulated fingers on a phone-shaped screen, and saves screenshots.
-## godot --path . --windowed --resolution 1600x720 -s tests/crown.gd -- <output folder>
+## Plays a match with one of the realms, with simulated fingers on a phone-shaped screen, and saves screenshots.
+## godot --path . --windowed --resolution 1600x720 -s tests/realms.gd -- <output folder> <realm>
 
 const Data = preload("res://scripts/data.gd")
 const Realms = preload("res://scripts/realms.gd")
 const HOME := Vector2(14, 108)
 var main
 var out := ""
+var id := ""
+# What each one calls the same step of the tree.
+const NAMES := {
+	"crown": {"build": ["house", "barracks", "house", "vault", "menagerie", "roost", "house", "chapel", "forge", "citadel", "manor", "tower", "suntower"], "locked": ["menagerie", "Barracks"], "roost": "roost",
+		"wall": "wall", "people": ["man_at_arms", "priest", "templar", "marshal"], "beasts": ["hound", "bear", "griffin", "mammoth"], "ox": "aurochs", "look": ["barracks", "forge", "citadel", "vault"], "foe": "ember"},
+	"ember": {"build": ["quarters", "pact", "quarters", "brandyard", "furnace", "pit", "spire", "quarters", "brandforge", "sanctum", "palace", "spitter", "gloom", "pyre"], "locked": ["pit", "Brand Yard"], "roost": "spire",
+		"wall": "bonewall", "people": ["brandguard", "demonlock", "soulblade", "prophet"], "beasts": ["hellhound", "imp", "wyvern", "colossus"], "ox": "fiend", "look": ["brandyard", "brandforge", "sanctum", "furnace"], "foe": "crown"},
+}
 
 
 func _initialize() -> void:
 	out = OS.get_cmdline_user_args()[0]
+	id = OS.get_cmdline_user_args()[1]
 	create_timer(45.0).timeout.connect(func(): print("FAIL timed out"); quit(1))
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1600, 720)
@@ -87,6 +96,11 @@ func fits(what: String) -> void:
 	expect(need <= root.get_visible_rect().size.y, "%s page fits (%d of %d)" % [what, need, root.get_visible_rect().size.y])
 
 
+func names_fit(when: String) -> void:
+	var cut: Array = main.hud.tiles.keys().filter(func(k): return main.hud._wide(main.hud.tiles[k].caption, main.hud.tiles[k].caption.get_theme_font_size("font_size")) > main.hud.tiles[k].caption.size.x)
+	expect(cut.is_empty(), "every tile shows its whole text %s %s" % [when, cut])
+
+
 ## Buys a building through its tile and puts it on the nearest spot with room around it.
 func build(kind: String) -> void:
 	var hud = main.hud
@@ -110,35 +124,29 @@ func build(kind: String) -> void:
 
 
 func _play() -> void:
+	var n: Dictionary = NAMES[id]
 	await frames(5)
-	await shot("c0_choose.png")
 	expect(main.muster.all.chosen == "crown", "the Crown is chosen at first")
+	await tap(mid(main.muster.cards[id]))
+	await shot("c0_choose.png")
 	await tap(mid(main.muster.start_button))
 	await frames(4)
 	var sim = main.sim
 	var hud = main.hud
 	sim.gold = 60000
 	sim.next_raid = INF
-	expect(sim.realm.name == "The Crown" and main.army().is_empty(), "the match is played as the Crown")
+	expect(sim.realm == Realms.ALL[id] and main.army().is_empty(), "the match is played as " + id)
+	expect(sim.rival.realm == Realms.ALL[n.foe], "against the other one")
 	expect(hud.map_state().begins_with("No map"), "without a map to begin with")
 	fits("operational")
 	await shot("c1_start.png")
-	await tap(tile("menagerie"))
-	expect(sim.build.is_empty() and "Barracks" in sim.messages[-1].text, "a locked tile says what it needs")
-	await build("house")
-	await build("barracks")
-	await build("house")
-	await build("vault")
-	await build("menagerie")
-	await build("roost")
-	expect(hud.map_state() == "", "the roost draws the map")
-	await build("house")
-	await build("chapel")
-	await build("forge")
-	await build("citadel")
-	await build("manor")
-	await build("tower")
-	await build("suntower")
+	await tap(tile(n.locked[0]))
+	expect(sim.build.is_empty() and n.locked[1] in sim.messages[-1].text, "a locked tile says what it needs")
+	names_fit("at the start")
+	for kind in n.build:
+		await build(kind)
+		if kind == n.roost:
+			expect(hud.map_state() == "", "the roost draws the map")
 	await tap(mid(hud.tabs.operational))
 	await shot("c2_operational.png")
 	for t in Realms.TABS:
@@ -146,16 +154,17 @@ func _play() -> void:
 		expect(hud.page == t and hud.pages[t].visible, "tab " + t)
 		fits(t)
 		await shot("c3_%s.png" % t)
+	names_fit("once everything stands")
 	# Walls: one tap for each end.
 	await tap(mid(hud.tabs.tactical))
-	await tap(tile("wall"))
+	await tap(tile(n.wall))
 	skip(3)
-	await tap(tile("wall"))
+	await tap(tile(n.wall))
 	expect(main.placing, "walls are placed like buildings")
 	var row := Vector2i(-1, -1)
 	for y in range(3, 12):
 		for x in range(-6, 12):
-			if row.x < 0 and range(6).all(func(i): return sim.can_place("wall", sim.HOME + Vector2i(x + i, y))):
+			if row.x < 0 and range(6).all(func(i): return sim.can_place(n.wall, sim.HOME + Vector2i(x + i, y))):
 				row = sim.HOME + Vector2i(x, y)
 	main.look_at_cell(Vector2(row) + Vector2(3, 0))
 	await frames(2)
@@ -164,45 +173,45 @@ func _play() -> void:
 		var goal := at(Vector2(row) + Vector2(i + 0.5, 0.5))
 		await swipe(Vector2(300, 400), Vector2(300, 400) + goal - from)
 		await tap(mid(hud.act.place))
-	expect(sim.buildings.filter(func(b): return b.kind == "wall").size() == 6 and main.placing, "two ends make a wall, and placing goes on (%d)" % sim.buildings.filter(func(b): return b.kind == "wall").size())
+	expect(sim.buildings.filter(func(b): return b.kind == n.wall).size() == 6 and main.placing, "two ends make a wall, and placing goes on (%d)" % sim.buildings.filter(func(b): return b.kind == n.wall).size())
 	var g: int = sim.gold
 	await tap(mid(hud.act.cancel))
 	expect(not main.placing and sim.build.is_empty() and sim.gold == g + 50, "Cancel stops it and gives the last piece back")
 	# People and beasts.
 	await tap(mid(hud.tabs.intelligent))
-	for id in ["man_at_arms", "priest", "templar", "marshal"]:
-		hud.pages.intelligent.ensure_control_visible(hud.tiles[id].button)
+	for who in n.people:
+		hud.pages.intelligent.ensure_control_visible(hud.tiles[who].button)
 		await frames(2)
-		await tap(tile(id))
+		await tap(tile(who))
 	expect(sim.recruits.size() == 4, "people are ordered with taps")
 	await tap(mid(hud.tabs.monstrous))
-	for id in ["hound", "bear", "griffin", "mammoth", "aurochs"]:
-		hud.pages.monstrous.ensure_control_visible(hud.tiles[id].button)
+	for who in n.beasts + [n.ox]:
+		hud.pages.monstrous.ensure_control_visible(hud.tiles[who].button)
 		await frames(2)
-		await tap(tile(id))
+		await tap(tile(who))
 	await shot("c4_orders.png")
 	skip(70)
-	for id in ["hound", "bear", "griffin", "mammoth"]:
-		expect(sim.units.any(func(u): return u.team == 0 and u.kind == id), id + " is tamed")
-	expect(sim.units.filter(func(u): return u.team == 0 and u.kind == "aurochs").size() == 2, "and a second aurochs fetches gold")
+	for who in n.beasts:
+		expect(sim.units.any(func(u): return u.team == 0 and u.kind == who), who + " is tamed")
+	expect(sim.units.filter(func(u): return u.team == 0 and u.kind == n.ox).size() == 2, "and a second one fetches gold")
 	await tap(mid(hud.act.army))
-	expect(main.army().any(func(u): return u.kind == "mammoth") and not main.army().any(func(u): return u.kind == "aurochs"), "All army takes beasts along, but not the aurochs")
-	var hero = sim.units.filter(func(u): return u.build.get("id", "") == "marshal")
-	expect(hero.size() == 1, "the High Marshal has come")
-	for pair in [["school", "barracks"], ["forge", "forge"], ["citadel", "citadel"], ["vault", "vault"]]:
+	expect(main.army().any(func(u): return u.kind == n.beasts[3]) and not main.army().any(func(u): return u.kind == n.ox), "All army takes beasts along, but not those who fetch gold")
+	var hero = sim.units.filter(func(u): return u.build.get("id", "") == n.people[3])
+	expect(hero.size() == 1, "the hero has come")
+	for pair in [["school", n.look[0]], ["forge", n.look[1]], ["citadel", n.look[2]], ["vault", n.look[3]]]:
 		main.selected = [sim.buildings.filter(func(b): return b.team == 0 and b.kind == pair[1])[0]]
 		await frames(3)
 		fits(pair[0] + " info")
 		await shot("c5_%s.png" % pair[0])
-	main.selected = [sim.buildings.filter(func(b): return b.kind == "forge")[0]]
+	main.selected = [sim.buildings.filter(func(b): return b.team == 0 and b.kind == n.look[1])[0]]
 	await frames(3)
 	await tap(mid(hud.craft_buttons.blades))
 	expect(main.selected[0].making == "blades", "the forge starts with a tap")
-	for id in ["mammoth", "aurochs"]:
-		main.selected = [sim.units.filter(func(u): return u.kind == id)[0]]
+	for who in [n.beasts[3], n.ox]:
+		main.selected = [sim.units.filter(func(u): return u.kind == who)[0]]
 		await frames(3)
-		fits(id + " info")
-		await shot("c6_%s.png" % id)
+		fits(who + " info")
+		await shot("c6_%s.png" % who)
 	# A parade, close up.
 	main.selected = []
 	var x := 0
@@ -211,7 +220,7 @@ func _play() -> void:
 		t.pos = Vector2(sim.nearest_free(Vector2i(spot + Vector2(x % 6 * 1.7, floori(x / 6.0) * 1.8)))) + Vector2(0.5, 0.5)
 		t.facing = Vector2(1, 1).normalized()
 		sim._clear_orders(t)
-		if t.kind == "aurochs":
+		if t.kind == n.ox:
 			t.cargo = 100
 		x += 1
 	main.paused = true

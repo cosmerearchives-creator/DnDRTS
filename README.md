@@ -6,7 +6,7 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 
 ## How to play
 
-1. Choose **The Crown** (see below) and tap Start. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
+1. Choose **The Crown** or **The Ember Court** (see below) and tap Start. The warchief plays the other one. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
 2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls and towers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
 3. Build housing, then a way to get gold and a barracks, in the order you like. A dim button says what it still needs; tap it to read all of it.
 4. People train on their own when you recruit them. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Select trained people and tap a school to teach them more.
@@ -18,7 +18,7 @@ The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camp
 
 ## The Crown
 
-The first of the fixed factions. All of them will share this tree, each with one branch bent:
+Knights, priests and griffins. All fixed factions share this tree, each with one branch bent:
 
 ```
 Housing
@@ -41,6 +41,27 @@ Griffin Roost + Chapel -> Citadel
 - The High Marshal is a hero: one at a time, level 10 on arrival, and everyone near him fights better.
 - The map goes dark while you are short of housing.
 
+## The Ember Court
+
+Demon spawn, cultists and wyverns: early magic that hits hard, and falls quickly.
+
+```
+Bound Quarters
+|- Brand Yard (Brandguard, Cultist, Bone Wall, Fire Spitter)
+|  `- Hound Pit (Hellhound, Imp Swarm)
+|     `- Wyvern Spire (Wyvern, and the map in the corner)
+|- Soul Furnace (gold)
+|  `- Brand Forge
+`- Pact Circle (Demon Spawn Warlock, Gloom Tower)      <- the Court's bend: others need their gold first
+
+Wyvern Spire + Pact Circle -> Infernal Sanctum
+   (Soulblade, Ember Prophet, Horned Colossus, Obsidian House, Pyre Tower, levels above 10)
+```
+
+- A **Hoard Fiend** eats gold and spits it out in the furnace. It is quicker than an Aurochs, claws back at whoever strikes it, and bursts into flame when it dies.
+- An Imp Swarm is three imps for one order. They fly and throw fire.
+- The Ember Prophet is the hero: fire on whole groups, and everyone nearby hits harder.
+
 Everything about a realm is one row in `scripts/realms.gd`; the numbers of its buildings and beasts are in `scripts/data.gd`.
 
 ## The dark
@@ -53,11 +74,11 @@ The warchief has one too. Its darkness covers even ground you had found, until y
 
 ## The warchief
 
-He plays by your rules, on the other side of the map: he starts with the same gold, his wagons mine more, his buildings need housing, and he trains people of the same twelve classes in the same schools. Lost buildings are built again while his hall stands.
+He plays by your rules, on the other side of the map: the Ember Court, or the Crown when you play the Ember Court yourself. He starts with the same gold, pays the same prices, needs housing and climbs the same tree, so his buildings tell your scouts what is coming. Take one down and what it opened is closed to him until he has built it again.
 
 He has to find you first. From 25 seconds on he sends goblins to look around, two at a time, and only your buildings that his side has seen can be raided. Stop the scouts, or hide in the darkness of a Gloom Tower. What he has seen he remembers.
 
-Half of a raid is monsters, the other half people he has trained. Take his wagons, refineries and schools away and his raids get weaker. How he decides is in `scripts/rival.gd`; `godot --headless --path . -s tests/rival.gd -- 1` shows how he gets on.
+Half of a raid is monsters from the huts, the other half his own people and beasts. Take his gatherers, his source of gold and his schools away and his raids get weaker. How he decides is in `scripts/rival.gd`; `godot --headless --path . -s tests/rival.gd -- ember 1` shows how he gets on.
 
 ## Techniques
 
@@ -150,13 +171,13 @@ F11 or Alt+Enter full screen.
 - `scripts/workshop.gd`: opens the unit builder over the game and hands saved units over
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
-- `art/`: every picture, rendered from 3D models. `tools/models.py` and `tools/crown.py` build the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
+- `art/`: every picture, rendered from 3D models. `tools/models.py`, `tools/crown.py` and `tools/ember.py` build the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
 - `scripts/glow.gd`: torchlight and magic light
 - `scripts/main.gd`: input and camera
 - `scripts/boot.gd`: runs first, looks for a newer version on GitHub and starts it
 - `tests/run.gd`: rule tests (`godot --headless --path . -s tests/run.gd`)
 - `tests/shots.gd`: plays the game with simulated touches on a phone-shaped window and saves screenshots
-- `tests/crown.gd`: plays the Crown with touches: every building, walls, people, beasts and the forge
+- `tests/realms.gd`: plays either faction with touches: every building, walls, people, beasts and the forge
 - `tests/workshop.gd`: makes a unit in the creator, recruits it and deletes it again
 - `tests/factions.gd`: builds a faction, plays with it and deletes it again
 - `tests/update.py`: the updater against a stand-in for GitHub, with everything that can go wrong

@@ -208,6 +208,10 @@ func _text(l: Label, size_: int, color: Color) -> void:
 	l.mouse_filter = MOUSE_FILTER_IGNORE
 
 
+func _wide(l: Label, letters: int) -> float:
+	return l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
+
+
 func _box(color: Color, border: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = color
@@ -565,8 +569,14 @@ func _update_tile(kind: String) -> void:
 	if not lacks.is_empty() and progress == 0.0:
 		second = "Needs " + lacks[0]
 	b.modulate = Color.WHITE if lacks.is_empty() else Color(1, 1, 1, 0.45)
-	t.caption.text = "%s\n%s" % [t.def.name, second]
-	t.caption.add_theme_font_size_override("font_size", 14 if t.caption.size.x < 112 else 11 if second.length() > 17 else 13)
+	var words := "%s\n%s" % [t.def.name, second]
+	if t.caption.text != words:
+		t.caption.text = words
+		# Long lines get smaller letters instead of losing their ends.
+		var letters := 14 if t.caption.size.x < 112 else 13
+		while letters > 8 and _wide(t.caption, letters) > t.caption.size.x:
+			letters -= 1
+		t.caption.add_theme_font_size_override("font_size", letters)
 	t.bar.size = Vector2(b.size.x * progress, b.size.y)
 
 

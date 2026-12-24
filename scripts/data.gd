@@ -42,6 +42,25 @@ const BUILDINGS := {
 		"about": "Set one in line with another and the gap between them fills up. Leave a way out for your own people."},
 	"suntower": {"name": "Sunfire Tower", "size": 1, "hp": 350, "cost": 1200, "time": 12.0, "housing": -6, "needs": ["citadel"], "height": 88.0, "weapon": {"type": "holy", "dice": [4, 8], "mod": 10, "range": 8.5},
 		"about": "Holy fire over a long reach."},
+	# The Ember Court's own.
+	"quarters": {"name": "Bound Quarters", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 60.0},
+	"furnace": {"name": "Soul Furnace", "size": 3, "hp": 350, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["quarters"], "height": 96.0, "gathers": "fiend",
+		"about": "A living oven. A Hoard Fiend eats the gold of fallen hoards and spits it out here."},
+	"brandyard": {"name": "Brand Yard", "size": 2, "hp": 300, "cost": 500, "time": 8.0, "housing": -4, "needs": ["quarters"], "height": 66.0, "teaches": []},
+	"pact": {"name": "Pact Circle", "size": 2, "hp": 260, "cost": 700, "time": 11.0, "housing": -6, "needs": ["quarters"], "height": 66.0, "teaches": []},
+	"brandforge": {"name": "Brand Forge", "size": 2, "hp": 300, "cost": 700, "time": 10.0, "housing": -4, "needs": ["furnace"], "height": 100.0, "crafts": true},
+	"pit": {"name": "Hound Pit", "size": 2, "hp": 300, "cost": 600, "time": 9.0, "housing": -5, "needs": ["brandyard"], "height": 62.0,
+		"about": "Calls beasts out of the fire. They are at full strength at once and learn nothing more."},
+	"spire": {"name": "Wyvern Spire", "size": 2, "hp": 280, "cost": 900, "time": 12.0, "housing": -6, "needs": ["pit"], "height": 112.0, "map": true,
+		"about": "Wyverns nest here. What they see draws the map in the corner, as long as you have enough housing."},
+	"sanctum": {"name": "Infernal Sanctum", "size": 3, "hp": 700, "cost": 2500, "time": 20.0, "housing": -10, "needs": ["spire", "pact"], "height": 124.0,
+		"about": "Opens Soulblades, the Ember Prophet, the Horned Colossus, Obsidian Houses and Pyre Towers, and lets schools teach beyond level 10."},
+	"palace": {"name": "Obsidian House", "size": 2, "hp": 400, "cost": 800, "time": 10.0, "housing": 60, "needs": ["sanctum"], "height": 86.0},
+	"bonewall": {"name": "Bone Wall", "size": 1, "hp": 300, "cost": 50, "time": 1.5, "housing": 0, "needs": ["brandyard"], "height": 40.0, "wall": true,
+		"about": "Set one in line with another and the gap between them fills up. Leave a way out for your own people."},
+	"spitter": {"name": "Fire Spitter", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["brandyard"], "height": 84.0, "weapon": {"type": "fire", "dice": [2, 8], "mod": 5, "range": 6.5}},
+	"pyre": {"name": "Pyre Tower", "size": 1, "hp": 320, "cost": 1200, "time": 12.0, "housing": -6, "needs": ["sanctum"], "height": 104.0, "weapon": {"type": "fire", "dice": [4, 8], "mod": 14, "range": 7.5},
+		"about": "A fire that never goes out, and reaches far."},
 	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 20, "height": 104.0},
 	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
@@ -88,6 +107,7 @@ const RECRUITS := {
 # Those who fetch gold. load: how much at a time.
 const GATHERERS := {
 	"wagon": {"hp": 80, "guard": [0.1, 0.1, 0.0], "speed": 2.0, "load": 400},
+	"fiend": {"hp": 95, "guard": [0.15, 0.25, 0.3], "speed": 2.2, "load": 370, "perks": {"thorns": 0.35}, "bursts": 26},
 	"aurochs": {"hp": 170, "guard": [0.3, 0.2, 0.5], "speed": 1.65, "load": 480},
 }
 
@@ -102,6 +122,15 @@ const BEASTS := {
 		"hp": 105, "guard": [0.3, 0.15, 0.25], "type": "slash", "dice": [2, 8], "mod": 7, "attacks": 2, "range": 1.6, "speed": 3.4, "xp": 450, "flies": true},
 	"mammoth": {"name": "War Mammoth", "cost": 1900, "time": 18.0, "needs": ["menagerie", "citadel"], "about": "Tramples whatever stands close, and breaks walls and buildings.",
 		"hp": 330, "guard": [0.4, 0.15, 0.6], "type": "crush", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.7, "xp": 1200, "powers": ["stomp"]},
+	"fiend": {"name": "Hoard Fiend", "cost": 700, "time": 10.0, "needs": ["furnace"], "about": "Fetches gold. Quick, claws back at whoever strikes it, and bursts into flame when it dies."},
+	"hellhound": {"name": "Hellhound", "cost": 270, "time": 5.0, "needs": ["pit"], "about": "Its bite sets foes on fire. Fast, but it falls quickly.",
+		"hp": 27, "guard": [0.05, 0.1, 0.1], "type": "fire", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 100, "perks": {"burn": 0.35}},
+	"imp": {"name": "Imp Swarm", "one": "Imp", "count": 3, "cost": 480, "time": 9.0, "needs": ["pit"], "about": "Three at once. They fly, and throw fire from a distance.",
+		"hp": 18, "guard": [0.0, 0.2, 0.0], "type": "fire", "dice": [1, 6], "mod": 3, "attacks": 1, "range": 4.5, "speed": 3.0, "xp": 60, "flies": true, "style": "shot", "col": "fire"},
+	"wyvern": {"name": "Wyvern", "cost": 950, "time": 12.0, "needs": ["spire"], "about": "Flies over woods, water and walls, and spits fire from above.",
+		"hp": 98, "guard": [0.2, 0.2, 0.25], "type": "fire", "dice": [3, 8], "mod": 9, "attacks": 1, "range": 4.0, "speed": 3.3, "xp": 450, "flies": true, "style": "shot", "col": "fire"},
+	"colossus": {"name": "Horned Colossus", "cost": 2000, "time": 18.0, "needs": ["pit", "sanctum"], "about": "Burns whole groups when it stamps the ground.",
+		"hp": 235, "guard": [0.35, 0.3, 0.6], "type": "fire", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.8, "xp": 1200, "powers": ["fire_stomp"]},
 }
 
 # What a forge can make, twice each. The second time needs the building that opens the strongest things.

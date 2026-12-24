@@ -788,16 +788,25 @@ func test_gloom_tower() -> void:
 
 
 func test_rival() -> void:
+	for id in ["ember", "crown"]:
+		var r = Sim.new(6)
+		r.new_game()
+		r.rival.play(r, id)
+		r.rival.next_scout = INF
+		run(r, 420.0)
+		var realm: Dictionary = Realms.ALL[id]
+		var his: Array = r.buildings.filter(func(b): return b.team == 1 and not b.kind in ["stronghold", "hut", "gloom"]).map(func(b): return b.kind)
+		check(r.rival.has_all_schools(r) and r.has_building(r.rival.mine, 1), "%s: he builds a way to gold and all his schools (%s)" % [id, his])
+		check(his.all(func(k): return k in realm.menu.operational + realm.menu.tactical), "%s: only what his realm has" % id)
+		check(r.rival.band(r).any(func(u): return u.level > 0) and r.rival.band(r).all(func(u): return realm.people.has(u.build.id)), "%s: he trains his realm's people" % id)
+		check(r.rival.pack(r).size() > 0, "%s: and tames beasts" % id)
+		check(r.units.any(func(u): return u.team == 1 and u.kind == r.rival.fetcher), "%s: his own gatherers bring the gold" % id)
+		check(r.gold == Data.START_GOLD, "%s: not yours" % id)
+		check(r.rival.known.is_empty() and r.wave == 0, "%s: without scouts he never finds you, so no raid comes" % id)
 	var s = Sim.new(6)
 	s.new_game()
 	s.rival.next_scout = INF
-	var before: int = s.purse[1]
 	run(s, 260.0)
-	check(s.rival.has_all_schools(s) and s.has_building("refinery", 1), "he builds a refinery and all three schools")
-	check(s.rival.band(s).any(func(u): return u.level > 0), "and trains people")
-	check(s.units.any(func(u): return u.team == 1 and u.kind == "wagon") and s.purse[1] != before, "with gold from his own wagons")
-	check(s.gold == Data.START_GOLD, "not with yours")
-	check(s.rival.known.is_empty() and s.wave == 0, "without scouts he never finds you, so no raid comes")
 
 	# A gloom tower hides the base from a scout who walks past, until it goes out.
 	for at in [Vector2i(20, 104), Vector2i(20, 100)]:
@@ -815,9 +824,9 @@ func test_rival() -> void:
 	run(s, 10.0)
 	check(s.wave == 1, "and then the raid comes")
 	var raid: Array = s.units.filter(func(u): return u.team == 1 and not u.guard and u.order == "amove")
-	check(raid.any(func(u): return Data.CLASSES.has(u.kind)) and raid.any(func(u): return Data.MONSTERS.has(u.kind)), "trained people and monsters march together")
+	check(raid.any(func(u): return Data.CLASSES.has(u.kind) or Data.BEASTS.has(u.kind)) and raid.any(func(u): return Data.MONSTERS.has(u.kind)), "his own army and the monsters march together")
 
-	# Losing his refineries and wagons leaves him broke.
+	# Losing his furnaces and fiends leaves him broke.
 	s = Sim.new(7)
 	s.new_game()
 	s.rival.next_scout = INF
@@ -826,7 +835,7 @@ func test_rival() -> void:
 	s.rival.build = {}
 	for i in 20:
 		for t in s.units + s.buildings:
-			if t.team == 1 and t.kind in ["wagon", "refinery"]:
+			if t.team == 1 and t.kind in ["fiend", "furnace"]:
 				t.alive = false
 		run(s, 1.0)
 	var levels: int = s.rival.band(s).reduce(func(a, u): return a + u.level, 0)
@@ -834,15 +843,19 @@ func test_rival() -> void:
 	check(s.rival.band(s).reduce(func(a, u): return a + u.level, 0) <= levels, "without gold he trains nobody")
 
 
-## A new match as the Crown, with a purse that never runs dry and no raids.
-func a_crown(seed_value: int = 7):
+## A new match with a realm, a purse that never runs dry and no raids.
+func a_realm(id: String, seed_value: int = 7):
 	var s = Sim.new(seed_value)
 	s.new_game()
 	s.next_raid = INF
 	s.rival = null
-	s.join(Realms.ALL.crown, Realms.people(Realms.ALL.crown))
+	s.join(Realms.ALL[id], Realms.people(Realms.ALL[id]))
 	s.gold = 100000
 	return s
+
+
+func a_crown(seed_value: int = 7):
+	return a_realm("crown", seed_value)
 
 
 ## Puts a building on the nearest spot that will take it.
@@ -985,9 +998,62 @@ func test_forge() -> void:
 	check(not s.start_craft(smith, "blades"), "the second time needs the citadel")
 
 
+func test_ember_tree() -> void:
+	var s = a_realm("ember")
+	check(s.buildings[0].look == "obsidian" and s.buildings[0].title() == "Obsidian Hall", "the court has a hall of its own")
+	var menu: Dictionary = s.realm.menu
+	var all: Array = menu.operational + menu.tactical + menu.monstrous + s.builds.keys()
+	var open := func(): return all.filter(func(k): return s.missing(k).is_empty())
+	check(open.call() == ["quarters"], "only housing at first (%s)" % [open.call()])
+	put(s, "quarters")
+	check(open.call() == ["quarters", "brandyard", "furnace", "pact"], "housing opens both branches and the caster school (%s)" % [open.call()])
+	for kind in ["quarters", "quarters", "pact"]:
+		put(s, kind)
+	check("demonlock" in open.call() and "gloom" in open.call() and not "spitter" in open.call(), "warlocks and darkness come early, towers do not")
+	for kind in ["brandyard", "furnace", "pit", "spire"]:
+		put(s, kind)
+	check("sanctum" in open.call() and not "prophet" in open.call() and "wyvern" in open.call(), "spire and circle together open the sanctum")
+	for kind in ["sanctum", "palace", "brandforge"]:
+		put(s, kind)
+	check(open.call().size() == all.size(), "and that opens everything (%s)" % [all.filter(func(k): return not k in open.call())])
+	for kind in ["imp", "colossus", "soulblade", "prophet", "demonlock", "cultist"]:
+		check(s.queue_recruit(kind), "ordered: " + kind)
+	run(s, 60.0)
+	var mine: Array = s.units.filter(func(u): return u.team == 0)
+	check(mine.filter(func(u): return u.kind == "imp" and u.flies()).size() == 3 and mine.any(func(u): return u.kind == "colossus"), "one order of imps is three of them")
+	for look in ["soulblade", "prophet", "demonlock", "cultist"]:
+		check(mine.any(func(u): return u.look == look and u.level >= 3), look + " is trained and has pictures of their own (%s)" % [mine.map(func(u): return [u.look, u.level])])
+
+
+func test_fiend() -> void:
+	# As much gold as a wagon brings, from the same field.
+	var got := {}
+	for pair in [["furnace", "fiend"], ["refinery", "wagon"]]:
+		var s = a_realm("ember")
+		s.add_building(pair[0], 0, s.HOME + Vector2i(3, -6))
+		s.add_unit(pair[1], 0, 0, Vector2(s.HOME) + Vector2(4.5, -2.5))
+		s.gold = 0
+		run(s, 240.0)
+		got[pair[1]] = s.gold
+	check(absf(got.fiend - got.wagon) < got.wagon * 0.25, "a fiend earns about what a wagon does (%s)" % got)
+	var s = arena()
+	var prey = s.add_unit("fiend", 0, 0, Vector2(30, 30))
+	prey.order = "idle"
+	var hunter = s.add_unit("orc", 0, 1, Vector2(31, 30))
+	hunter.max_hp = 500
+	hunter.hp = 500
+	s.order_attack([hunter], prey)
+	run(s, 6.0, func(): return hunter.hp < 500)
+	check(hunter.hp < 500 and prey.alive, "it claws back")
+	run(s, 60.0, func(): return not prey.alive)
+	var before: int = hunter.hp
+	run(s, 0.1)
+	check(not prey.alive and before <= 500 - 26, "and bursts into flame when it dies (%d)" % before)
+
+
 func test_beasts() -> void:
 	# Each beast against its price in men-at-arms, at level 5.
-	for kind in ["bear", "griffin", "mammoth"]:
+	for kind in ["bear", "griffin", "mammoth", "hellhound", "imp", "wyvern", "colossus"]:
 		var s = arena()
 		s.join({"start": []}, Realms.people(Realms.ALL.crown))
 		var men: Array = []
@@ -996,9 +1062,31 @@ func test_beasts() -> void:
 			u.build = s.builds.man_at_arms
 			u.refresh(true)
 			men.append(u)
-		var beast = s.add_unit(kind, 0, 1, Vector2(34, 30))
-		run(s, 60.0, func(): return not beast.alive or men.all(func(u): return not u.alive))
-		print("   %s against %d men-at-arms: beast %d%%, men %d%%" % [kind, men.size(), 100 * beast.hp / beast.max_hp, 100 * men.reduce(func(a, u): return a + u.hp, 0) / men.reduce(func(a, u): return a + u.max_hp, 0)])
+		var pack: Array = range(Data.BEASTS[kind].get("count", 1)).map(func(i): return s.add_unit(kind, 0, 1, Vector2(34, 30 + i)))
+		var beast = pack[0]
+		run(s, 60.0, func(): return pack.all(func(o): return not o.alive) or men.all(func(u): return not u.alive))
+		print("   %s against %d men-at-arms: beast %d%%, men %d%%" % [kind, men.size(), 100 * pack.reduce(func(a, o): return a + o.hp, 0) / (beast.max_hp * pack.size()), 100 * men.reduce(func(a, u): return a + u.hp, 0) / men.reduce(func(a, u): return a + u.max_hp, 0)])
+	# The two realms against each other, for the same gold, at level 6.
+	for pair in [["man_at_arms", "brandguard"], ["longbowman", "cultist"], ["priest", "demonlock"], ["templar", "soulblade"], ["marshal", "prophet"]]:
+		var won := [0, 0]
+		for sd in 4:
+			var a = arena()
+			a.rng.seed = sd
+			var sides := [[], []]
+			for team in 2:
+				var folk := Realms.people(Realms.ALL[["crown", "ember"][team]])
+				var hero: bool = folk[pair[team]].most == 1
+				for i in 1 if hero else 6:
+					var guide: Array = [[30, 30], [38, 30]][team]
+					var u = a.add_unit("commoner", 0, team, Vector2(guide[0], guide[1] + i))
+					a._enlist(u, folk[pair[team]], 10 if hero else 6)
+					sides[team].append(u)
+			a.order_move(sides[0], Vector2(38, 32), true)
+			a.order_move(sides[1], Vector2(30, 32), true)
+			run(a, 60.0, func(): return sides.any(func(side): return side.all(func(u): return not u.alive)))
+			for team in 2:
+				won[team] += 100 * sides[team].reduce(func(n, u): return n + u.hp, 0) / sides[team].reduce(func(n, u): return n + u.max_hp, 0)
+		print("   6 %s against 6 %s: %d%% and %d%% left" % [pair[0], pair[1], won[0] / 4, won[1] / 4])
 	var s = arena()
 	var bird = s.add_unit("griffin", 0, 0, Vector2(20, 30))
 	for y in s.SIZE:

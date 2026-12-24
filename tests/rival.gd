@@ -1,13 +1,15 @@
 extends SceneTree
-## How the warchief does when you only defend: godot --headless --path . -s tests/rival.gd -- [seed...]
+## How the warchief does when you only defend: godot --headless --path . -s tests/rival.gd -- realm [seed...]
 
 const Sim = preload("res://scripts/sim.gd")
 
 
 func _initialize() -> void:
-	for word in OS.get_cmdline_user_args():
+	var realm := OS.get_cmdline_user_args()[0]
+	for word in OS.get_cmdline_user_args().slice(1):
 		var s = Sim.new(int(word))
 		s.new_game()
+		s.rival.play(s, realm)
 		var hall = s.buildings[0]
 		var start := Time.get_ticks_msec()
 		var brought := 0
@@ -21,7 +23,7 @@ func _initialize() -> void:
 						brought += u.level
 			if i % (30 * 150) == 30 * 150 - 1:
 				var band: Array = s.rival.band(s)
-				print("seed %s %4d s: found %d s, wave %d, %d trained, levels %d, sent %d, gold %d, housing %s, %s" % [word, s.time, s.rival.found_at, s.wave, band.size(), band.reduce(func(a, u): return a + u.level, 0), brought, s.purse[1], s.housing(1),
+				print("seed %s %4d s: found %d s, wave %d, %d trained, %d beasts, levels %d, sent %d, gold %d, housing %s, %s" % [word, s.time, s.rival.found_at, s.wave, band.size(), s.rival.pack(s).size(), band.reduce(func(a, u): return a + u.level, 0), brought, s.purse[1], s.housing(1),
 					s.buildings.filter(func(b): return b.team == 1).map(func(b): return b.kind.left(5) + (str(b.tier) if b.def.has("teaches") else ""))])
 		print("seed %s took %d ms" % [word, Time.get_ticks_msec() - start])
 	quit()
