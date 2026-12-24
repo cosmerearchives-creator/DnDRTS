@@ -724,7 +724,7 @@ func test_sight() -> void:
 	s.new_game()
 	var home := Vector2i(s.HOME)
 	check(s.sight.lit(home + Vector2i(5, 5)) and not s.sight.lit(home + Vector2i(30, 0)), "only the ground around home is known")
-	check(s.units.all(func(u): return u.hidden == (u.team == 1)), "every monster starts in the dark")
+	check(s.units.all(func(u): return u.hidden) and s.buildings.all(func(b): return b.hidden), "neither side can see the other at first")
 	s = arena()
 	var scout = s.add_unit("ranger", 5, 0, Vector2(30, 30))
 	run(s, 0.3)
@@ -752,7 +752,7 @@ func test_gloom_tower() -> void:
 	check(archer.hidden and spire.hidden, "people in your darkness are hidden")
 	check(s._find_target(brute, 7.5) != archer and s._find_target(archer, 7.5) == brute, "you see out of it, foes do not see in")
 	brute.pos = Vector2(31.5, 30.5)
-	s.sight.refresh(s)
+	s.sights[1].refresh(s)
 	check(s._find_target(brute, 7.5) == archer, "right beside them they do")
 	brute.hp = 0
 	s._kill(brute, null)
@@ -783,3 +783,50 @@ func test_gloom_tower() -> void:
 	check(not dark.alive, "people can still walk up to the tower and tear it down (%d)" % dark.hp)
 	run(s, 0.3)
 	check(s.sight.lit(Vector2i(32, 34)) and s.sight.lit(Vector2i(32, 24)), "and then the light returns")
+
+
+func test_rival() -> void:
+	var s = Sim.new(6)
+	s.new_game()
+	s.rival.next_scout = INF
+	var before: int = s.purse[1]
+	run(s, 260.0)
+	check(s.rival.has_all_schools(s) and s.has_building("refinery", 1), "he builds a refinery and all three schools")
+	check(s.rival.band(s).any(func(u): return u.level > 0), "and trains people")
+	check(s.units.any(func(u): return u.team == 1 and u.kind == "wagon") and s.purse[1] != before, "with gold from his own wagons")
+	check(s.gold == Data.START_GOLD, "not with yours")
+	check(s.rival.known.is_empty() and s.wave == 0, "without scouts he never finds you, so no raid comes")
+
+	# A gloom tower hides the base from a scout who walks past, until it goes out.
+	for at in [Vector2i(20, 104), Vector2i(20, 100)]:
+		s.add_building("house", 0, at)
+	var spire = s.add_building("gloom", 0, s.HOME + Vector2i(1, 5))
+	run(s, 0.5)
+	var scout = s.add_unit("goblin", 0, 1, Vector2(s.HOME) + Vector2(-5.5, 1))
+	scout.stats.attacks = 0
+	run(s, 1.5)
+	var hall = s.buildings[0]
+	check(hall.hidden and not s.rival.known.has(hall.id), "your darkness hides the hall from a scout")
+	s.sell(spire)
+	run(s, 1.5)
+	check(not hall.hidden and s.rival.known.has(hall.id), "without it, he sees the hall")
+	run(s, 10.0)
+	check(s.wave == 1, "and then the raid comes")
+	var raid: Array = s.units.filter(func(u): return u.team == 1 and not u.guard and u.order == "amove")
+	check(raid.any(func(u): return Data.CLASSES.has(u.kind)) and raid.any(func(u): return Data.MONSTERS.has(u.kind)), "trained people and monsters march together")
+
+	# Losing his refineries and wagons leaves him broke.
+	s = Sim.new(7)
+	s.new_game()
+	s.rival.next_scout = INF
+	run(s, 60.0)
+	s.purse[1] = 0
+	s.rival.build = {}
+	for i in 20:
+		for t in s.units + s.buildings:
+			if t.team == 1 and t.kind in ["wagon", "refinery"]:
+				t.alive = false
+		run(s, 1.0)
+	var levels: int = s.rival.band(s).reduce(func(a, u): return a + u.level, 0)
+	run(s, 60.0)
+	check(s.rival.band(s).reduce(func(a, u): return a + u.level, 0) <= levels, "without gold he trains nobody")

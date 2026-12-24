@@ -8,8 +8,10 @@ const Perks = preload("res://scripts/perks.gd")
 const Gear = preload("res://scripts/gear.gd")
 const Building = preload("res://scripts/building.gd")
 const Sight = preload("res://scripts/sight.gd")
+const Rival = preload("res://scripts/rival.gd")
 
 const SIZE := 128
+const WITH_BAND := 0.5              # the share of a raid that is monsters when trained people march with them
 const HOME := Vector2i(14, 108)     # your town hall
 const LAIR := Vector2i(110, 14)     # the warchief's hall
 const OUTPOST := Vector2i(44, 36)   # a goblin camp in the snow
@@ -25,9 +27,16 @@ var blocked := {}    # Vector2i -> "tree" / "rock" / "water"
 var borders := FastNoiseLite.new()
 var astar := AStarGrid2D.new()
 var buckets := {}
-var sight := Sight.new(SIZE)
+var sights: Array = [Sight.new(SIZE, Data.PLAYER), Sight.new(SIZE, Data.ENEMY)]
+var sight: Sight = sights[Data.PLAYER]   # yours
+var rival: Rival     # who plays the other side; nobody in most tests
 
-var gold := Data.START_GOLD
+var purse := [Data.START_GOLD, Data.START_GOLD]   # what each side has
+var gold: int:       # yours
+	get:
+		return purse[Data.PLAYER]
+	set(value):
+		purse[Data.PLAYER] = value
 var build := {}      # {kind, progress, spent, ready}
 var builds := {}     # id -> what the Character Creator made; see builds.gd
 var fallen: Array = []  # where people died lately, for a lich to raise
@@ -59,8 +68,9 @@ func _init(seed_value: int = 7) -> void:
 func new_game() -> void:
 	for lake in [[38, 90, 6], [66, 78, 7], [73, 73, 5], [29, 52, 5], [93, 60, 6], [100, 112, 6], [60, 17, 5], [118, 72, 4]]:
 		_blob(Vector2i(lake[0], lake[1]), lake[2], "water")
-	for field in [[24, 102, 4], [13, 94, 3], [52, 108, 4], [40, 70, 4], [84, 92, 4], [64, 56, 4], [50, 28, 4], [22, 28, 4], [104, 44, 4], [84, 20, 4], [114, 100, 4]]:
+	for field in [[24, 102, 4], [13, 94, 3], [52, 108, 4], [40, 70, 4], [84, 92, 4], [64, 56, 4], [50, 28, 4], [22, 28, 4], [104, 44, 4], [84, 20, 4], [114, 100, 4], [98, 7, 4], [119, 27, 3]]:
 		_ore_field(Vector2i(field[0], field[1]), field[2])
+	rival = Rival.new()
 	_grow_scenery()
 	_fill_pockets()
 	add_building("hall", Data.PLAYER, HOME)
@@ -72,11 +82,10 @@ func new_game() -> void:
 	add_building("gloom", Data.ENEMY, LAIR + Vector2i(-5, 4))
 	for p in [Vector2(-6, 4), Vector2(-5, 5), Vector2(-4, 6), Vector2(-3, 7), Vector2(-1, 9)]:
 		_spawn_guard("goblin", Vector2(LAIR) + p)
-	for p in [Vector2(-3, 4), Vector2(-1, 5), Vector2(-2, 6)]:
+	for p in [Vector2(-3, 4), Vector2(-2, 6)]:
 		_spawn_guard("orc", Vector2(LAIR) + p)
 	_spawn_guard("ogre", Vector2(LAIR) + Vector2(-1.5, 3.5))
-	for p in [["skeleton", -5, 2], ["skeleton", -4, 3], ["skeleton", 0, 9], ["skeleton", -6, 1], ["shaman", -1, 4], ["shaman", -4, 1], ["troll", -4, 4], ["troll", 0, 7], ["troll", -6, 3], ["troll", -2, 8],
-			["giant", -2, 5], ["giant", -4, 2], ["giant", 1, 5], ["lich", 0, 4], ["lich", -2, 2], ["dragon", -3, 3]]:
+	for p in [["skeleton", -5, 2], ["skeleton", 0, 9], ["shaman", -1, 4], ["troll", -4, 4], ["troll", 0, 7], ["giant", -2, 5], ["lich", 0, 4], ["dragon", -3, 3]]:
 		_spawn_guard(p[0], Vector2(LAIR) + Vector2(p[1], p[2]))
 	# The one that lives here is ancient.
 	units[-1].max_hp = 546
@@ -86,7 +95,8 @@ func new_game() -> void:
 	for p in [Vector2(-1, 3), Vector2(1, 3), Vector2(3, 2)]:
 		_spawn_guard("goblin", Vector2(OUTPOST) + p)
 	_spawn_guard("orc", Vector2(OUTPOST) + Vector2(3, 0))
-	sight.refresh(self)
+	for s in sights:
+		s.refresh(self)
 
 
 ## How dead (x) and how snowy (y) the land is here, 0 to 1. Neither means forest.
@@ -224,6 +234,8 @@ func add_unit(kind: String, level: int, team: int, at: Vector2):
 	u.think = rng.randf() * 0.4
 	if kind == "wagon":
 		u.order = "harvest"
+	if rival != null:
+		u.hidden = not sights[1 - team].lit(Vector2i(u.pos.floor()))
 	units.append(u)
 	return u
 
@@ -250,8 +262,7 @@ func add_building(kind: String, team: int, at: Vector2i):
 		u.repath = 0.0
 		if u.path.size() > 0:
 			_set_path(u, u.path[-1])
-	if team == Data.PLAYER:
-		sight.refresh(self)
+	sights[team].refresh(self)
 	return b
 
 
@@ -259,19 +270,19 @@ func has_building(kind: String, team: int = Data.PLAYER) -> bool:
 	return buildings.any(func(b): return b.kind == kind and b.team == team and b.alive)
 
 
-func can_place(kind: String, at: Vector2i) -> bool:
+func can_place(kind: String, at: Vector2i, team: int = Data.PLAYER) -> bool:
 	var size: int = Data.BUILDINGS[kind].size
 	for y in size:
 		for x in size:
 			var c := at + Vector2i(x, y)
-			if not is_free(c) or ore.has(c) or not sight.lit(c):
+			if not is_free(c) or ore.has(c) or not sights[team].lit(c):
 				return false
 			for u in units:
-				if u.team == Data.ENEMY and Vector2i(u.pos.floor()) == c:
+				if u.team != team and Vector2i(u.pos.floor()) == c:
 					return false
 	var site := Rect2i(at, Vector2i.ONE * size)
 	for b in buildings:
-		if b.team == Data.PLAYER and Rect2i(b.cell, Vector2i.ONE * b.size).grow(Data.BUILD_RADIUS).intersects(site):
+		if b.team == team and Rect2i(b.cell, Vector2i.ONE * b.size).grow(Data.BUILD_RADIUS).intersects(site):
 			return true
 	return false
 
@@ -340,9 +351,9 @@ func cancel_recruit(kind: String) -> void:
 
 
 func upgrade(b) -> bool:
-	if not b.def.has("teaches") or b.tier >= Data.TIER_CAP.size() - 1 or b.upgrading > 0.0 or gold < Data.UPGRADE_COST[b.tier]:
+	if not b.def.has("teaches") or b.tier >= Data.TIER_CAP.size() - 1 or b.upgrading > 0.0 or purse[b.team] < Data.UPGRADE_COST[b.tier]:
 		return false
-	gold -= Data.UPGRADE_COST[b.tier]
+	purse[b.team] -= Data.UPGRADE_COST[b.tier]
 	b.upgrading = Data.UPGRADE_TIME
 	return true
 
@@ -447,12 +458,12 @@ func _formation(to: Vector2, count: int) -> Array:
 
 # --- simulation ----------------------------------------------------------
 
-## How many workers your buildings can house, and how many they need. Your army does not count.
-func housing() -> Vector2i:
+## How many workers a side's buildings can house, and how many they need. Your army does not count.
+func housing(team: int = Data.PLAYER) -> Vector2i:
 	var made := 0
 	var used := 0
 	for b in buildings:
-		if b.team == Data.PLAYER:
+		if b.team == team:
 			if b.def.housing > 0:
 				made += b.def.housing
 			else:
@@ -461,8 +472,8 @@ func housing() -> Vector2i:
 
 
 ## Everything you build or train runs at half speed without enough housing.
-func work_rate() -> float:
-	var m := housing()
+func work_rate(team: int = Data.PLAYER) -> float:
+	var m := housing(team)
 	return 1.0 if m.x >= m.y else 0.5
 
 
@@ -474,8 +485,10 @@ func tick(dt: float) -> void:
 		return
 	time += dt
 	ticks += 1
-	var rate := work_rate()
-	_tick_production(dt * rate)
+	var rates := [work_rate(Data.PLAYER), work_rate(Data.ENEMY)]
+	_tick_production(dt * rates[Data.PLAYER])
+	if rival != null and ticks % 30 == 0:
+		rival.tick(self)
 	buckets.clear()
 	for u in units:
 		if u.inside == null:
@@ -485,13 +498,13 @@ func tick(dt: float) -> void:
 			buckets[c].append(u)
 	for b in buildings.duplicate():
 		if b.alive:
-			_tick_building(b, dt, rate if b.team == Data.PLAYER else 1.0)
+			_tick_building(b, dt, rates[b.team])
 	for u in units.duplicate():
 		if u.alive and u.inside == null:
 			_tick_unit(u, dt)
 	_tick_zones()
-	if ticks % 6 == 0:
-		sight.refresh(self)
+	if ticks % 3 == 0:
+		sights[floori(ticks / 3.0) % 2].refresh(self)
 	units = units.filter(func(u): return u.alive)
 	buildings = buildings.filter(func(b): return b.alive)
 	_tick_raids()
@@ -502,12 +515,12 @@ func tick(dt: float) -> void:
 
 
 ## Red Alert style: the price drains as the work progresses, and stalls when broke.
-func _advance(progress: float, spent: int, cost: int, step: float) -> Array:
+func _advance(progress: float, spent: int, cost: int, step: float, team: int = Data.PLAYER) -> Array:
 	var wanted := minf(1.0, progress + step)
 	var due := roundi(cost * wanted) - spent
-	if due > gold:
+	if due > purse[team]:
 		return [progress, spent]
-	gold -= due
+	purse[team] -= due
 	return [wanted, spent + due]
 
 
@@ -560,7 +573,8 @@ func _tick_building(b, dt: float, rate: float) -> void:
 			b.tier += 1
 			if was_max:
 				b.target_level = b.cap()
-			say("%s is now tier %d: trains to level %d" % [b.def.name, b.tier, b.cap()])
+			if b.team == Data.PLAYER:
+				say("%s is now tier %d: trains to level %d" % [b.def.name, b.tier, b.cap()])
 	elif not b.trainees.is_empty():
 		for u in b.trainees.duplicate():
 			_tick_trainee(u, b, dt * rate)
@@ -575,8 +589,8 @@ func _tick_building(b, dt: float, rate: float) -> void:
 		b.spawn_timer -= dt
 		if b.spawn_timer <= 0.0:
 			b.spawn_timer = 25.0
-			var guards := units.filter(func(u): return u.guard).size()
-			if guards < 32 + mini(wave, 12):
+			var guards := units.filter(func(u): return u.guard and Data.MONSTERS.has(u.kind)).size()
+			if guards < 20 + mini(wave, 8):
 				var kind := "orc" if rng.randf() < 0.35 else "goblin"
 				var tougher := ["skeleton", "ogre", "shaman", "troll", "giant"].filter(func(k): return wave > Data.MONSTERS[k].wave)
 				if not tougher.is_empty() and rng.randf() < 0.45:
@@ -590,9 +604,9 @@ func _tick_trainee(u, b, dt: float) -> void:
 		return
 	var next: int = u.level + 1
 	if u.train_progress <= 0.0:
-		if gold < _lesson_cost(u):
+		if purse[b.team] < _lesson_cost(u):
 			return
-		gold -= _lesson_cost(u)
+		purse[b.team] -= _lesson_cost(u)
 	u.train_progress += dt * (1.0 + u.perk("study")) / Data.train_time(next)
 	if u.train_progress >= 1.0:
 		u.train_progress = 0.0
@@ -620,7 +634,7 @@ func _enter(u, b) -> void:
 func _leave(u, b) -> void:
 	# Leaving mid-lesson refunds the unfinished level.
 	if u.train_progress > 0.0:
-		gold += _lesson_cost(u)
+		purse[b.team] += _lesson_cost(u)
 		u.train_progress = 0.0
 	b.trainees.erase(u)
 	u.inside = null
@@ -635,6 +649,9 @@ func _tick_raids() -> void:
 	var huts := buildings.filter(func(b): return b.kind == "hut")
 	if huts.is_empty() or units.filter(func(u): return u.team == Data.ENEMY and not u.guard).size() > 50:
 		return
+	if rival != null and rival.known.is_empty():
+		next_raid = time + 5.0  # he does not know where you are
+		return
 	wave += 1
 	var goal := Vector2(HOME)
 	for b in buildings:
@@ -642,9 +659,14 @@ func _tick_raids() -> void:
 			goal = b.pos
 			break
 	var raiders: Array = []
-	var party := raid_party(wave)
+	var party := raid_party(wave, 1.0 if rival == null else WITH_BAND)
+	if rival != null:
+		goal = rival.goal(Vector2(LAIR))
+		raiders = rival.muster(self, Data.raid_strength(wave) * (1.0 - WITH_BAND))
 	var news := ""
 	var pace := INF
+	for u in raiders:
+		pace = minf(pace, u.stats.speed)
 	for kind in party:
 		var hut = huts[raiders.size() % huts.size()]
 		var u = add_unit(kind, 0, Data.ENEMY, hut.pos + Vector2(rng.randf_range(-3, 1), rng.randf_range(2, 4)))
@@ -660,8 +682,8 @@ func _tick_raids() -> void:
 
 
 ## Who joins a raid: a few of the toughest kinds that dare to come, then lesser ones to fill it, weakest first in the list.
-func raid_party(number: int) -> Array:
-	var left := Data.raid_strength(number)
+func raid_party(number: int, scale: float = 1.0) -> Array:
+	var left := Data.raid_strength(number) * scale
 	var party: Array = []
 	var kinds := Data.MONSTERS.keys().filter(func(k): return Data.MONSTERS[k].wave <= number)
 	kinds.sort_custom(func(a, b): return Data.MONSTERS[a].cost > Data.MONSTERS[b].cost)
@@ -1436,7 +1458,7 @@ func _tick_wagon(u, dt: float) -> void:
 		if home == null:
 			return
 		if best < 1.1:
-			gold += u.cargo
+			purse[u.team] += u.cargo
 			effects.append({"type": "gold", "from": home.pos, "to": home.pos, "text": "+%d" % u.cargo, "t": 0.0, "dur": 1.2})
 			u.cargo = 0
 			u.path = PackedVector2Array()
@@ -1478,8 +1500,8 @@ func _pick_ore(u) -> Vector2i:
 		if claimed.has(c) or not is_free(c):
 			continue
 		var d: float = u.pos.distance_squared_to(Vector2(c))
-		if not sight.lit(c):
-			d += 1000000.0  # only once all the gold you have found is gone
+		if not sights[u.team].lit(c):
+			d += 1000000.0  # only once all the gold they have found is gone
 		if d < best_d:
 			best_d = d
 			best = c

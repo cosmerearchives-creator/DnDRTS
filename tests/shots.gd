@@ -159,7 +159,7 @@ func _play() -> void:
 	expect(main.army().size() >= 5, "one finger drag picks up the commoners (%d)" % main.army().size())
 	await swipe(Vector2(100, 200), Vector2(200, 260))
 	expect(main.army().size() >= 5, "an empty swipe keeps the selection")
-	var shrine = sim.buildings.filter(func(b): return b.kind == "shrine")[0]
+	var shrine = sim.buildings.filter(func(b): return b.kind == "shrine" and b.team == 0)[0]
 	await tap(at(shrine.pos) - Vector2(0, 10))
 	expect(main.pupils.size() >= 5 and hud.page == "info", "tapping the circle asks which class")
 	await shot("2_classes.png")
@@ -235,6 +235,16 @@ func _play() -> void:
 	await shot("3_battle.png")
 	main.camera.zoom = Vector2(0.6, 0.6)
 	await shot("12_their_gloom.png")
+	# His base, as if there were no fog.
+	for t in sim.units + sim.buildings:
+		t.hidden = false
+	main.view.get_child(1).visible = false
+	main.paused = true
+	main.camera.zoom = Vector2(0.75, 0.75)
+	main.look_at_cell(LAIR + Vector2(0, 2))
+	await shot("13_rival.png")
+	main.paused = false
+	main.view.get_child(1).visible = true
 	main.camera.zoom = Vector2(2.2, 2.2)
 	main.look_at_cell(army[0].pos + Vector2(3, 0))
 	await shot("4_close.png")

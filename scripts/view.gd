@@ -65,18 +65,17 @@ func ping(cell: Vector2) -> void:
 	pings.append({"cell": cell, "t": 0.0})
 
 
-## Whatever is under this world position: units first, then buildings.
+## Whatever is under this world position: units first, unless they stand behind the building that was tapped.
 func pick(p: Vector2):
-	var best = null
+	var who = null
 	var best_d: float = 34.0 / main.camera.zoom.x if main.touch else 18.0
 	for u in main.sim.units:
 		if u.inside == null and sees(u):
 			var d: float = p.distance_to(to_screen(u.pos) - Vector2(0, maxf(11.0, TALL.get(u.kind, 0.0) * 0.4))) - (u.radius() - 0.28) * 45.0
 			if d < best_d:
 				best_d = d
-				best = u
-	if best != null:
-		return best
+				who = u
+	var best = null
 	var front := -INF
 	for b in main.sim.buildings:
 		var h: float = b.def.height
@@ -88,7 +87,7 @@ func pick(p: Vector2):
 		if hit and sees(b) and b.pos.x + b.pos.y > front:
 			front = b.pos.x + b.pos.y
 			best = b
-	return best
+	return best if who == null or (best != null and not who.flies() and who.pos.x + who.pos.y < front) else who
 
 
 ## Which of the eight pictures faces this way on the map.
@@ -257,8 +256,8 @@ func _sprite(sprite: String, p: Vector2) -> void:
 	_draw_art(Art.SPRITES[sprite], p)
 
 
-func _draw_art(a: Array, p: Vector2) -> void:
-	draw_texture_rect_region(Art.SHEETS[a[3]], Rect2(p - a[1] * a[2], a[0].size * a[2]), a[0])
+func _draw_art(a: Array, p: Vector2, shade: Color = Color.WHITE) -> void:
+	draw_texture_rect_region(Art.SHEETS[a[3]], Rect2(p - a[1] * a[2], a[0].size * a[2]), a[0], shade)
 
 
 ## A little contact shadow plus a faint team colour, so both sides are easy to tell apart in the dark.
@@ -285,11 +284,17 @@ func _building(b) -> void:
 	var mid := to_screen(b.pos)
 	if not snowy.has(b.id):
 		snowy[b.id] = main.sim.land(b.pos).y > 0.5
-	_sprite(b.kind + "_snow" if snowy[b.id] else b.kind, mid)
+	var foe: bool = b.team == Data.ENEMY
+	if foe:
+		var w := 110.0 + 60.0 * s
+		draw_texture_rect_region(Art.SHEETS[0], Rect2(mid - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), Art.SPRITES.glow[0], Color(TEAM[b.team], 0.6))
+	_draw_art(Art.SPRITES[b.kind + "_snow" if snowy[b.id] else b.kind], mid, Color(1.0, 0.8, 0.76) if foe else Color.WHITE)
 	var top := mid - Vector2(0, h + 24)
 	var frac: float = float(b.hp) / b.max_hp
 	if b in main.selected or frac < 1.0:
 		_bar(top, 26 * s, frac, _health_color(frac))
+	if foe:
+		return  # what goes on inside is his business
 	if b.upgrading > 0.0:
 		_bar(top - Vector2(0, 7), 26 * s, 1.0 - b.upgrading / Data.UPGRADE_TIME, Color.DEEP_SKY_BLUE)
 	if not b.trainees.is_empty():
@@ -317,7 +322,7 @@ func _unit(u) -> void:
 	if u in main.selected or frac < 1.0:
 		_bar(top, 20.0 + (u.radius() - 0.28) * 60.0, frac, _health_color(frac))
 	if u.level > 0:
-		levels.append([top + Vector2(-9, -3), str(u.level), Color.GOLD if u.level >= 10 else Color.WHITE])
+		levels.append([top + Vector2(-9, -3), str(u.level), Color("ff8a78") if u.team == Data.ENEMY else Color.GOLD if u.level >= 10 else Color.WHITE])
 
 
 ## Where a spell or arrow leaves the attacker, from its feet.

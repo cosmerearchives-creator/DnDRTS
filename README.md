@@ -10,7 +10,7 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 2. Build schools: a Barracks for melee (Barbarian, Fighter, Monk, Paladin), an Archery Range for archers (Ranger, Rogue) and an Arcane Circle for spellcasters (Bard, Cleric, Druid, Sorcerer, Warlock, Wizard).
 3. Recruit commoners, select them, tap a school and pick a class. Or tap a school and then a class to train one commoner at a time.
 4. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Units can go back for more training.
-5. Destroy the warchief's camp in the dead lands and the goblin outpost in the snow. Raids start after about 3.5 minutes.
+5. Destroy the warchief's base in the dead lands and the goblin outpost in the snow. His raids start after about 3.5 minutes, or later if his scouts take longer to find you.
 
 Gold is the only resource. Buildings need workers, and cottages house them: run short and everything you build or train takes twice as long. Your army needs no housing.
 
@@ -23,6 +23,14 @@ The map starts black. Whatever your people and buildings come near is uncovered 
 A **Gloom Tower** (1000 gold, needs an Arcane Circle) spreads darkness nine cells around it. Foes in there see only what is right beside them, so your archers and casters can shoot from the dark. You see through your own darkness. It goes out while you are short of housing.
 
 The warchief has one too. Its darkness covers even ground you had found, until you tear the tower down. The rules are in `scripts/sight.gd`, the picture in `scripts/fog.gd`.
+
+## The warchief
+
+He plays by your rules, on the other side of the map: he starts with the same gold, his wagons mine more, his buildings need housing, and he trains people of the same twelve classes in the same schools. Lost buildings are built again while his hall stands.
+
+He has to find you first. From 25 seconds on he sends goblins to look around, two at a time, and only your buildings that his side has seen can be raided. Stop the scouts, or hide in the darkness of a Gloom Tower. What he has seen he remembers.
+
+Half of a raid is monsters, the other half people he has trained. Take his wagons, refineries and schools away and his raids get weaker. How he decides is in `scripts/rival.gd`; `godot --headless --path . -s tests/rival.gd -- 1` shows how he gets on.
 
 ## Techniques
 
@@ -40,7 +48,7 @@ They are rows of `MARTIAL` in `scripts/skills.gd`. An imported unit of these cla
 
 ## Monsters
 
-Raids come every 100 seconds and grow. New kinds join along the way:
+Once the warchief has found you, raids come every 100 seconds and grow. New kinds join along the way:
 
 | Wave | Joins | Watch out for |
 | --- | --- | --- |
@@ -53,7 +61,7 @@ Raids come every 100 seconds and grow. New kinds join along the way:
 | 11 | Lich | Death magic; raises the fallen as skeletons |
 | 13 | Dragon | Flies over anything and breathes fire |
 
-Nothing holds liches and dragons for more than a moment, and they cannot be charmed. The warchief's hall is guarded by all of them, with an ancient dragon: bring about twenty people at level 15 or more.
+Nothing holds liches and dragons for more than a moment, and they cannot be charmed. The warchief's hall is guarded by all of them, with an ancient dragon, and by the people he has trained: bring about 25 at level 15 or more.
 
 ## Making your own units
 

@@ -1,28 +1,28 @@
 extends RefCounted
-## What you have found of the map, and the darkness that gloom towers spread.
+## What one side has found of the map, and the darkness that gloom towers spread.
 ## Found ground stays uncovered for good. Inside the darkness of the other side's gloom tower
-## you only see what is right beside your own people, and the other way around.
+## it only sees what is right beside its own people. Both sides have one of these.
 
 const Data = preload("res://scripts/data.gd")
 const FAR := 9.0      # how far people see, in cells
 const BLIND := 2.5    # how far they see inside a foe's darkness
 
-var found: Image      # white and solid where you have been, empty elsewhere, so both can serve as masks
+var found: Image      # white and solid where they have been, empty elsewhere, so both can serve as masks
 var shown: Image      # the same, without what a foe's darkness covers now
 var version := 0      # goes up whenever the pictures change
 var glooms: Array = []  # every working gloom tower: [team, centre, reach]
 var warned := false
 
-var near: Image       # what your foes see inside your own darkness
+var team := 0
 var night: Image
 var looked := {}      # id -> the cell it last looked around from
 var rounds := {}      # reach -> a round mask
 
 
-func _init(size: int) -> void:
+func _init(size: int, side: int) -> void:
+	team = side
 	found = Image.create(size, size, false, Image.FORMAT_LA8)
 	shown = found.duplicate()
-	near = found.duplicate()
 	night = found.duplicate()
 
 
@@ -75,7 +75,7 @@ static func _within(t, area: Array, more: float = 0.0) -> bool:
 func refresh(sim) -> void:
 	var now: Array = []
 	for b in sim.buildings:
-		if b.alive and b.def.has("gloom") and (b.team != Data.PLAYER or sim.work_rate() >= 1.0):
+		if b.alive and b.def.has("gloom") and sim.work_rate(b.team) >= 1.0:
 			now.append([b.team, b.pos, b.def.gloom])
 	if now != glooms:
 		glooms = now
@@ -84,7 +84,7 @@ func refresh(sim) -> void:
 	var foes: Array = []
 	for t in sim.units + sim.buildings:
 		if t.alive and (t.is_building or t.inside == null):
-			(mine if t.team == Data.PLAYER else foes).append(t)
+			(mine if t.team == team else foes).append(t)
 	var moved: Array = []
 	for t in mine:
 		var c := Vector2i(t.pos.floor())
@@ -92,7 +92,7 @@ func refresh(sim) -> void:
 			looked[t.id] = c
 			moved.append(t)
 
-	var theirs := glooms.filter(func(g): return g[0] != Data.PLAYER)
+	var theirs := glooms.filter(func(g): return g[0] != team)
 	if not moved.is_empty() or not theirs.is_empty():
 		version += 1
 		var before: Image = found.duplicate() if not theirs.is_empty() else null
@@ -108,17 +108,8 @@ func refresh(sim) -> void:
 			_copy_round(night, shown, g)
 		for t in groping:
 			_light(shown, t.pos, BLIND + t.radius())
-			if not warned and _within(t, theirs):
+			if team == Data.PLAYER and not warned and _within(t, theirs):
 				warned = true
 				sim.say("A gloom tower swallows the light here. Find it and tear it down!")
 	for t in foes:
 		t.hidden = not _shows(shown, t)
-
-	var ours := glooms.filter(func(g): return g[0] == Data.PLAYER)
-	if not ours.is_empty():
-		near.fill(Color(0, 0, 0, 0))
-		for t in foes:
-			if _within(t, ours, BLIND + t.radius()):
-				_light(near, t.pos, BLIND + t.radius())
-	for t in mine:
-		t.hidden = _within(t, ours) and not _shows(near, t)

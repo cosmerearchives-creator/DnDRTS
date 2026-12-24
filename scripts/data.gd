@@ -27,7 +27,7 @@ const BUILDINGS := {
 	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["barracks"], "height": 84.0, "weapon": {"type": "pierce", "dice": [2, 8], "mod": 3, "range": 7.5}},
 	"gloom": {"name": "Gloom Tower", "size": 1, "hp": 250, "cost": 1000, "time": 12.0, "housing": -8, "needs": ["shrine"], "height": 84.0, "gloom": 9.0,
 		"about": "Darkness lies around it. Foes in there see only what is right beside them. It goes out while you are short of housing."},
-	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 0, "height": 104.0},
+	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 20, "height": 104.0},
 	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
 const BUILD_MENU := ["house", "refinery", "barracks", "range", "shrine", "tower", "gloom"]
