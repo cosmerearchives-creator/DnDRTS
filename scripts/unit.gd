@@ -19,7 +19,12 @@ var hp := 1
 var max_hp := 1
 var stats := {}
 var alive := true
-var hidden := false           # the other side cannot see it; see sight.gd
+var unseen := 0          # which sides cannot see it, one bit for each; see sight.gd
+var hidden: bool:        # you cannot see it; for what is yours: the warchief cannot
+	get:
+		return hidden_from(Data.ENEMY if team == Data.PLAYER else Data.PLAYER)
+	set(v):
+		hide_from(Data.ENEMY if team == Data.PLAYER else Data.PLAYER, v)
 
 var order := "idle"           # idle, move, amove, attack, train, harvest
 var dest := Vector2.ZERO
@@ -57,7 +62,8 @@ var asleep := 0.0
 var hexed := 0.0               # deals a quarter less
 var weak := 0.0                # deals half damage
 var feared := 0.0
-var turned := 0.0              # fights for the other side until then
+var turned := 0.0              # fights for another side until then
+var loyal := 0                 # and this is its own
 var marked := false            # the next blow against it does more
 var mocked := false            # its next blow does half
 var inspired := false          # its next blow does more
@@ -96,6 +102,14 @@ var pace := INF                # raiders march together at the speed of the slow
 var cargo := 0
 var gather := 0.0
 var ore_cell := Vector2i(-1, -1)
+
+
+func hidden_from(side: int) -> bool:
+	return unseen & (1 << side) != 0
+
+
+func hide_from(side: int, yes: bool) -> void:
+	unseen = unseen | (1 << side) if yes else unseen & ~(1 << side)
 
 
 func setup(new_kind: String, new_level: int) -> void:

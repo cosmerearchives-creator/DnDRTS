@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every map is one row. Lakes, gold, lights and camps stay where they are; trees and rocks change every game.
 ##
-## home, lair: your hall and the warchief's. outpost: a goblin camp. starts: the hour of day when the match begins.
+## home, lair: your hall and the warchief's. homes: the halls of rivals. outpost: a goblin camp, on maps that have one. starts: the hour of day when the match begins.
 ## lands: centres of each kind of land: x, y, 0 forest / 1 dead / 2 snow. borders: what the edges between them look like.
 ## lakes, gold: x, y, how wide. lights: x, y, what shines there; see LIGHTS.
 
@@ -17,6 +17,16 @@ const ALL := {
 			[92, 32, "lava"], [114, 42, "lava"], [96, 18, "lava"], [108, 60, "lava"],
 			[34, 20, "crystals"], [58, 38, "crystals"], [16, 46, "crystals"], [22, 68, "crystals"],
 			[56, 70, "torch"], [78, 62, "torch"], [72, 44, "torch"], [82, 80, "torch"]],
+	},
+	# For you and up to two rivals, with the warchief in the middle: one third, turned three times, so that nobody has it better.
+	"ring": {
+		"name": "The Ring", "size": 160, "starts": 8.0,
+		"home": Vector2i(26, 109), "homes": [Vector2i(132, 109), Vector2i(79, 18)], "lair": Vector2i(78, 78),
+		"borders": 11,
+		"lands": [[32, 108, 0], [128, 108, 0], [80, 150, 0], [80, 25, 2], [30, 20, 2], [130, 20, 2], [80, 80, 1]],
+		"lakes": [[53, 108, 5], [47, 61, 5], [25, 48, 4], [118, 89, 5], [80, 118, 5], [80, 144, 4], [69, 43, 5], [113, 61, 5], [135, 48, 4]],
+		"gold": [[80, 95, 3], [67, 72, 3], [93, 72, 3], [18, 101, 4], [35, 122, 3], [40, 86, 4], [59, 68, 3], [35, 54, 4], [129, 123, 4], [139, 98, 3], [105, 112, 4], [80, 104, 3], [80, 132, 4], [93, 16, 4], [66, 20, 3], [95, 42, 4], [101, 68, 3], [125, 54, 4]],
+		"lights": [[36, 101, "fireflies"], [46, 49, "fireflies"], [36, 66, "fireflies"], [57, 93, "lava"], [50, 73, "torch"], [120, 107, "fireflies"], [70, 125, "fireflies"], [90, 125, "fireflies"], [103, 93, "lava"], [89, 110, "torch"], [84, 32, "crystals"], [124, 66, "crystals"], [114, 49, "crystals"], [80, 54, "lava"], [101, 57, "torch"]],
 	},
 }
 

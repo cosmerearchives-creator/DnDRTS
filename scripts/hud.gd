@@ -13,6 +13,7 @@ const HOLD := 0.5          # seconds to hold a tile to cancel it
 var main
 var wide := WIDTH          # sidebar width including any camera cutout
 var panel := PanelContainer.new()
+var map: Control      # the small one in the sidebar
 var gold_label := Label.new()
 var clock := Control.new()   # the time of day, with a sun or a moon
 var house_label := Label.new()
@@ -91,7 +92,7 @@ func _ready() -> void:
 	var even := Control.new()   # as wide as the clock, so the gold stays in the middle
 	even.custom_minimum_size = Vector2(30, 0)
 	top.add_child(even)
-	var map := Minimap.new()
+	map = Minimap.new()
 	map.main = main
 	map.custom_minimum_size = Vector2(0, 128)
 	col.add_child(map)

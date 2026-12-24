@@ -6,15 +6,15 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 
 ## How to play
 
-1. Choose **The Crown**, **The Ember Court** or **The Goblins of Galra** (see below) and tap Start. The warchief plays one of the other two. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
+1. Choose **The Crown**, **The Ember Court** or **The Goblins of Galra** (see below) and tap Start. Above the list you choose how many rivals play against you and how well everyone plays. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
 2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls, towers, abilities and superpowers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
 3. Build housing, then a way to get gold and a barracks, in the order you like. A dim button says what it still needs; tap it to read all of it.
 4. People train on their own when you recruit them. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Select trained people and tap a school to teach them more.
-5. Destroy the warchief's base in the dead lands and the goblin outpost in the snow. He keeps to himself and his army grows. Leave him alone for too long and he comes to wipe you out.
+5. With rivals, the last player standing wins, and everyone plays for themselves. The warchief keeps to himself in the middle: beat him for his hoard, or leave him alone, but not for too long. With no rivals, he is the one you have to destroy, along with his goblin outpost in the snow.
 
 Gold is the only resource. Buildings need workers, and housing makes room for them: run short and everything you build or train takes twice as long. Your army needs no housing.
 
-The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold, lights and camps stay put; trees and rocks change every game. A map is one row in `scripts/maps.gd`.
+Without rivals you play on The Three Lands, 128 by 128 cells of forest, dead lands and snow. With rivals it is The Ring, 160 by 160, with a home for three around the warchief, each with the same gold as near. Lakes, gold, lights and camps stay put; trees and rocks change every game. A map is one row in `scripts/maps.gd`.
 
 ## The Crown
 
@@ -147,9 +147,19 @@ A **Gloom Tower** (1000 gold, needs an Arcane Circle) spreads darkness nine cell
 
 The warchief has one too. Its darkness covers even ground you had found, until you tear the tower down. The rules are in `scripts/sight.gd`, the picture in `scripts/fog.gd`.
 
+## Rivals
+
+One or two of them. A rival is a player like you: a hall, five or more people, 4000 gold, the same prices, and only what their own side has seen. Everybody plays a different faction, and each has a colour of its own.
+
+They scout, attack and hunt gatherers from early on, and they choose whom to go for: whoever looks weakest and is close by, which is not always you. The warchief is tempting because of his hoard, but they only go for him with an army they trust to win. A side that has nothing left but walls and lanterns is out, and its people leave the map.
+
+Whoever takes the warchief's Stronghold gets his hoard: 5000 gold, and whatever he had saved.
+
+`godot --headless --path . -s tests/match.gd -- normal 2 1` plays a whole match with the computer in your place.
+
 ## The warchief
 
-He plays by your rules, on the other side of the map, with one of the factions you did not choose. He starts with the same gold, pays the same prices, needs housing and climbs the same tree, so his buildings tell your scouts what is coming. Take one down and what it opened is closed to him until he has built it again.
+He plays by your rules, with a faction you did not choose. He starts with the same gold, pays the same prices, needs housing and climbs the same tree, so his buildings tell your scouts what is coming. Take one down and what it opened is closed to him until he has built it again.
 
 He keeps to himself. He builds, gathers and trains for as long as the match lasts, and fights whoever comes near his base. There are no raids.
 

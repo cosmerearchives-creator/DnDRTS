@@ -10,7 +10,7 @@ const Maps = preload("res://scripts/maps.gd")
 const DUSK := Color(1.0, 0.8, 0.66)      # what the light looks like on the way to the night, and in it
 const NIGHT := Color(0.5, 0.58, 0.86)
 const HALF := Vector2(32, 16)
-static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
+static var TEAM := [Color("4a86ff"), Color("ff4a3d"), Color("a45cff"), Color("ffc93d")]  # you, the warchief, the rivals
 const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "witch": 48.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0, "avatar": 128.0, "gobhound": 32.0, "gobbat": 62.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 
@@ -321,7 +321,7 @@ func _building(b) -> void:
 	var mid := to_screen(b.pos)
 	if not snowy.has(b.id):
 		snowy[b.id] = main.sim.land(b.pos).y > 0.5
-	var foe: bool = b.team == Data.ENEMY
+	var foe: bool = b.team != Data.PLAYER
 	if foe:
 		var w := 110.0 + 60.0 * s
 		draw_texture_rect_region(Art.SHEETS[0], Rect2(mid - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), Art.SPRITES.glow[0], Color(TEAM[b.team], 0.6))
@@ -390,7 +390,7 @@ func _unit(u) -> void:
 	if u in main.selected or frac < 1.0:
 		_bar(top, 20.0 + (u.radius() - 0.28) * 60.0, frac, _health_color(frac))
 	if u.level > 0:
-		levels.append([top + Vector2(-9, -3), str(u.level), Color("ff8a78") if u.team == Data.ENEMY else Color.GOLD if u.level >= 10 else Color.WHITE])
+		levels.append([top + Vector2(-9, -3), str(u.level), Color("ff8a78") if u.team != Data.PLAYER else Color.GOLD if u.level >= 10 else Color.WHITE])
 
 
 ## Where a spell or arrow leaves the attacker, from its feet.

@@ -4,7 +4,8 @@ extends RefCounted
 const Skills = preload("res://scripts/skills.gd")
 
 const PLAYER := 0
-const ENEMY := 1
+const ENEMY := 1    # the warchief. Rival players come after him: 2 and 3
+const HOARD := 5000 # what whoever takes the Stronghold finds there, besides what he had
 const MAX_LEVEL := 20
 const ROUND := 2.0  # seconds per D&D "round" of attacks
 

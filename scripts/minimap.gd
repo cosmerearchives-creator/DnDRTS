@@ -56,6 +56,13 @@ func _paint() -> void:
 		shown.update(now)
 
 
+## Starts over, for another map.
+func forget() -> void:
+	shown = null
+	version = -1
+	refresh = 0.0
+
+
 func _process(delta: float) -> void:
 	refresh -= delta
 	if refresh <= 0.0 or (refresh < 1.5 and version != main.sim.sight.version):
@@ -87,7 +94,7 @@ func _draw() -> void:
 			continue
 		draw_circle(_to_map(b.pos), 1.5 + b.size, View.TEAM[b.team].lightened(0.2))
 	for u in sim.units:
-		if u.inside == null and not (u.team == main.Data.ENEMY and u.hidden):
+		if u.inside == null and not (u.team != main.Data.PLAYER and u.hidden):
 			draw_circle(_to_map(u.pos), 3.2 if u.stats.has("boss") else 1.7, View.TEAM[u.team].lightened(0.45))
 	for l in sim.lights:
 		if l.seen[main.Data.PLAYER]:

@@ -14,9 +14,14 @@ var pos := Vector2.ZERO  # centre, in map cells
 var hp := 1
 var max_hp := 1
 var alive := true
-var hidden := false      # the other side cannot see it; see sight.gd
-var noticed := false     # the other side has seen it at least once
-var recalled := false    # hidden by the night, but the other side remembers where it stands
+var unseen := 0          # which sides cannot see it, one bit for each; see sight.gd
+var hidden: bool:        # you cannot see it; for what is yours: the warchief cannot
+	get:
+		return hidden_from(Data.ENEMY if team == Data.PLAYER else Data.PLAYER)
+	set(v):
+		hide_from(Data.ENEMY if team == Data.PLAYER else Data.PLAYER, v)
+var noticed := false     # you have seen it at least once
+var recalled := false    # hidden by the night, but you remember where it stands
 
 var tier := 1
 var upgrading := 0.0     # seconds left of an upgrade, or of what a forge is making
@@ -37,6 +42,14 @@ func setup(new_kind: String, at: Vector2i) -> void:
 	pos = Vector2(at) + Vector2.ONE * size * 0.5
 	max_hp = def.hp
 	hp = max_hp
+
+
+func hidden_from(side: int) -> bool:
+	return unseen & (1 << side) != 0
+
+
+func hide_from(side: int, yes: bool) -> void:
+	unseen = unseen | (1 << side) if yes else unseen & ~(1 << side)
 
 
 func radius() -> float:

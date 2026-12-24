@@ -1,5 +1,5 @@
 extends RefCounted
-## What one side has found of the map, and what it sees of it now. Both sides have one of these.
+## What one side has found of the map, and what it sees of it now. Every side has one of these.
 ##
 ## By day, found ground stays uncovered for good. At night only what is near its own people, its buildings or a light
 ## it has found is seen; the rest is remembered as it was. Inside the darkness of the other side's gloom tower
@@ -184,10 +184,11 @@ func refresh(sim) -> void:
 			shown.copy_from(known)
 	watchers = mine.size()
 	for t in foes:
-		t.hidden = not _shows(shown, t)
-		if t.is_building:
-			t.noticed = t.noticed or not t.hidden
-			t.recalled = t.hidden and t.noticed and _shows(known, t)
+		var veiled := not _shows(shown, t)
+		t.hide_from(team, veiled)
+		if t.is_building and team == Data.PLAYER:
+			t.noticed = t.noticed or not veiled
+			t.recalled = veiled and t.noticed and _shows(known, t)
 		# Sonar hears whoever it cannot see, even in a foe's darkness.
-		if t.hidden and bats.any(func(b): return b.pos.distance_to(t.pos) <= SONAR):
+		if veiled and bats.any(func(b): return b.pos.distance_to(t.pos) <= SONAR):
 			echoes.append({"pos": t.pos, "time": sim.time})

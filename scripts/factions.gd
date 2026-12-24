@@ -10,15 +10,17 @@ const COLOURS := [Color("4a86ff"), Color("4fc45a"), Color("ffc93d"), Color("a45c
 static var path := "user://factions.json"
 
 
-## {"factions": [{"id", "name", "colour", "units"}], "chosen": id, "level": how well the warchief plays}. Anything damaged is left out.
+## {"factions": [{"id", "name", "colour", "units"}], "chosen": id, "level": how well the others play, "rivals": how many there are besides the warchief}. Anything damaged is left out.
 static func load_all() -> Dictionary:
-	var out := {"factions": [], "chosen": "", "level": "normal"}
+	var out := {"factions": [], "chosen": "", "level": "normal", "rivals": 1}
 	var parser := JSON.new()
 	if not FileAccess.file_exists(path) or parser.parse(FileAccess.get_file_as_string(path)) != OK or not parser.data is Dictionary:
 		return out
 	out.chosen = str(parser.data.get("chosen", ""))
 	if Rival.LEVELS.has(parser.data.get("level")):
 		out.level = parser.data.level
+	var rivals = parser.data.get("rivals", 1)
+	out.rivals = clampi(int(rivals), 0, 2) if rivals is float or rivals is int else 1
 	var rows = parser.data.get("factions")
 	for row in rows if rows is Array else []:
 		if not row is Dictionary or not row.get("id") is String or not row.get("units") is Array:

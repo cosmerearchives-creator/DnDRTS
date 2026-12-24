@@ -33,7 +33,10 @@ var astar := AStarGrid2D.new()
 var buckets := {}
 var sights: Array    # what each side sees
 var sight: Sight     # yours
-var rival: Rival     # who plays the other side; nobody in most tests
+var rival: Rival     # who plays the warchief; nobody in most tests
+var others: Array = []  # who plays the rivals, sides 2 and 3
+var sides := 2       # you, the warchief and the rivals
+var gone: Array = [] # the sides that have fallen
 var partner: Rival   # who plays yours; only in tests that watch two of them
 
 var purse := [Data.START_GOLD, Data.START_GOLD]   # what each side has
@@ -81,7 +84,7 @@ func _init(seed_value: int = 7, map_id: String = "three_lands") -> void:
 	SIZE = map.size
 	HOME = map.home
 	LAIR = map.lair
-	OUTPOST = map.outpost
+	OUTPOST = map.get("outpost", map.lair)
 	sights = [Sight.new(SIZE, Data.PLAYER), Sight.new(SIZE, Data.ENEMY)]
 	sight = sights[Data.PLAYER]
 	rng.seed = seed_value
@@ -92,7 +95,16 @@ func _init(seed_value: int = 7, map_id: String = "three_lands") -> void:
 	astar.update()
 
 
-func new_game() -> void:
+## rivals: how many others play for themselves, each with a hall like yours. The map needs a home for each of them.
+## They wait until somebody tells them which realm to play; see play() in rival.gd.
+func new_game(rivals: int = 0) -> void:
+	for i in rivals:
+		sides += 1
+		sights.append(Sight.new(SIZE, sides - 1))
+		purse.append(Data.START_GOLD)
+		for row in [peoples, realms, craft, charge]:
+			row.append({})
+		others.append(Rival.new(sides - 1))
 	for lake in map.lakes:
 		_blob(Vector2i(lake[0], lake[1]), lake[2], "water")
 	for field in map.gold:
@@ -102,9 +114,9 @@ func new_game() -> void:
 	rival = Rival.new()
 	_grow_scenery()
 	_fill_pockets()
-	add_building("hall", Data.PLAYER, HOME)
-	for i in 5:
-		add_unit("commoner", 0, Data.PLAYER, Vector2(HOME) + Vector2(4.5 + i % 3, 3.5 + floori(i / 3.0)))
+	_settle(Data.PLAYER, HOME)
+	for i in rivals:
+		_settle(2 + i, map.homes[i])
 	add_building("stronghold", Data.ENEMY, LAIR)
 	add_building("hut", Data.ENEMY, LAIR + Vector2i(-5, 0))
 	add_building("hut", Data.ENEMY, LAIR + Vector2i(1, 6))
@@ -120,13 +132,26 @@ func new_game() -> void:
 	units[-1].max_hp = 546
 	units[-1].hp = 546
 	units[-1].stats.dice = [4, 10]
-	add_building("hut", Data.ENEMY, OUTPOST)
-	for p in [Vector2(-1, 3), Vector2(1, 3), Vector2(3, 2)]:
-		_spawn_guard("goblin", Vector2(OUTPOST) + p)
-	_spawn_guard("orc", Vector2(OUTPOST) + Vector2(3, 0))
+	if map.has("outpost"):
+		add_building("hut", Data.ENEMY, OUTPOST)
+		for p in [Vector2(-1, 3), Vector2(1, 3), Vector2(3, 2)]:
+			_spawn_guard("goblin", Vector2(OUTPOST) + p)
+		_spawn_guard("orc", Vector2(OUTPOST) + Vector2(3, 0))
 	rival.play(self, "ember")
 	for s in sights:
 		s.refresh(self)
+
+
+## A hall with five people, for anyone but the warchief.
+func _settle(team: int, at: Vector2i) -> void:
+	add_building("hall", team, at)
+	for i in 5:
+		add_unit("commoner", 0, team, Vector2(at) + Vector2(4.5 + i % 3, 3.5 + floori(i / 3.0))).guard = team != Data.PLAYER
+
+
+## What the messages call a side.
+func title(team: int) -> String:
+	return "You" if team == Data.PLAYER else "The warchief" if team == Data.ENEMY else str(realms[team].get("name", "A rival"))
 
 
 ## How dead (x) and how snowy (y) the land is here, 0 to 1. Neither means forest.
@@ -141,11 +166,13 @@ func land(p: Vector2) -> Vector2:
 
 ## Groves and boulder fields, thin enough to see through but not to walk straight through.
 func _grow_scenery() -> void:
-	for i in 380:
+	var clearings: Array = [HOME, LAIR, OUTPOST] + map.get("homes", [])
+	var wide := SIZE * SIZE / 16384.0  # as many on every map for its size
+	for i in roundi(380 * wide):
 		var at := Vector2i(rng.randi_range(1, SIZE - 2), rng.randi_range(1, SIZE - 2))
-		var grove := i < 90
+		var grove := i < 90 * wide
 		var clear := 13.0 if grove else 9.0
-		if Vector2(at - HOME).length() < clear or Vector2(at - LAIR).length() < clear or Vector2(at - OUTPOST).length() < clear:
+		if clearings.any(func(c): return Vector2(at - c).length() < clear):
 			continue
 		var r := rng.randi_range(2, 4) if grove else 0
 		var type := "rock" if rng.randf() < 0.25 else "tree"
@@ -179,7 +206,7 @@ func _fill_pockets() -> void:
 ## Something that shines, for everyone who has found it.
 func add_light(kind: String, at: Vector2i) -> void:
 	var def: Dictionary = Maps.LIGHTS[kind]
-	lights.append({"pos": Vector2(at) + Vector2(0.5, 0.5), "kind": kind, "r": def.r, "seen": [false, false]})
+	lights.append({"pos": Vector2(at) + Vector2(0.5, 0.5), "kind": kind, "r": def.r, "seen": range(sides).map(func(_i): return false)})
 	for y in range(-def.wide, def.wide + 1):
 		for x in range(-def.wide, def.wide + 1):
 			if Vector2(x, y).length() < def.wide:
@@ -303,7 +330,8 @@ func add_unit(kind: String, level: int, team: int, at: Vector2):
 	if u.gathers():
 		u.order = "harvest"
 	if rival != null:
-		u.hidden = not sights[1 - team].lit(Vector2i(u.pos.floor()))
+		for side in sides:
+			u.hide_from(side, side != team and not sights[side].lit(Vector2i(u.pos.floor())))
 	units.append(u)
 	return u
 
@@ -365,9 +393,9 @@ func join(with: Dictionary, people: Dictionary, team: int = Data.PLAYER) -> void
 	for b in buildings:
 		if b.team == team and b.kind in ["hall", "stronghold"] and with.has("hall"):
 			b.look = with.hall[0]
-			if team == Data.PLAYER:
+			if team != Data.ENEMY:
 				b.def = b.def.merged({"name": with.hall[1]}, true)
-	var start: Array = with.start.duplicate() if team == Data.PLAYER else []
+	var start: Array = with.start.duplicate() if team != Data.ENEMY else []
 	for u in units:
 		if u.team == team and u.kind == "commoner" and not start.is_empty():
 			_enlist(u, people[start.pop_front()], 1)
@@ -377,7 +405,9 @@ func join(with: Dictionary, people: Dictionary, team: int = Data.PLAYER) -> void
 		if b.team == team and b.kind == "hall":
 			hall = b
 	for i in start.size() if hall != null else 0:
-		_enlist(add_unit("commoner", 0, team, beside(hall, hall.pos + Vector2(4, 1 + i * 0.7))), people[start[i]], 1)
+		var u = add_unit("commoner", 0, team, beside(hall, hall.pos + Vector2(4, 1 + i * 0.7)))
+		u.guard = team != Data.PLAYER
+		_enlist(u, people[start[i]], 1)
 
 
 func _enlist(u, who: Dictionary, level: int) -> void:
@@ -685,10 +715,13 @@ func tick(dt: float) -> void:
 	time += dt
 	ticks += 1
 	_tick_clock(dt)
-	var rates := [work_rate(Data.PLAYER), work_rate(Data.ENEMY)]
+	var rates := range(sides).map(func(side): return work_rate(side))
 	_tick_production(dt * rates[Data.PLAYER])
 	if rival != null and ticks % 30 == 0:
 		rival.tick(self)
+	for o in others:
+		if ticks % 30 == (o.me - 1) * 10 and not o.me in gone:
+			o.tick(self)
 	if partner != null and ticks % 30 == 15:
 		partner.tick(self)
 	buckets.clear()
@@ -707,14 +740,46 @@ func tick(dt: float) -> void:
 	_tick_zones()
 	_tick_powers(dt, rates)
 	if ticks % 3 == 0:
-		sights[floori(ticks / 3.0) % 2].refresh(self)
+		# You look around every other time, whatever the number of sides; the rest take turns.
+		var turn := floori(ticks / 3.0)
+		sights[0 if turn % 2 == 0 else 1 + floori(turn / 2.0) % (sides - 1)].refresh(self)
 	units = units.filter(func(u): return u.alive)
 	buildings = buildings.filter(func(b): return b.alive)
 	_tick_raids()
-	if not buildings.any(func(b): return b.team == Data.ENEMY and not b.def.has("roams")):
+	_judge()
+
+
+## A side is out when all it has left are walls and lanterns. The last player standing wins. Against rivals the warchief
+## may stay where he is; without any it is he who has to fall.
+func _judge() -> void:
+	for side in range(1, sides):
+		if not side in gone and not _stands(side):
+			_fall(side)
+	if range(2, sides).all(func(side): return side in gone) if sides > 2 else Data.ENEMY in gone:
 		result = "victory"
-	elif not buildings.any(func(b): return b.team == Data.PLAYER and not b.def.has("wall") and not b.def.has("roams")):
+	elif not _stands(Data.PLAYER):
 		result = "defeat"
+
+
+func _stands(side: int) -> bool:
+	return buildings.any(func(b): return b.team == side and not b.def.has("roams") and not b.def.has("wall"))
+
+
+## Whoever is left of a side that has lost its base goes away.
+func _fall(side: int) -> void:
+	gone.append(side)
+	if sides == 2:
+		return
+	say("Out of the match: %s!" % title(side))
+	for b in buildings.duplicate():
+		if b.team == side:
+			_kill(b, null)
+	for u in units:
+		if (u.loyal if u.turned > 0.0 else u.team) == side:
+			u.alive = false
+			effects.append({"type": "death", "from": u.pos, "to": u.pos, "t": 0.0, "dur": 0.7})
+	units = units.filter(func(u): return u.alive)
+	buildings = buildings.filter(func(b): return b.alive)
 
 
 ## Red Alert style: the price drains as the work progresses, and stalls when broke.
@@ -767,7 +832,7 @@ func _arrive(kind: String, source, team: int) -> void:
 	var who: Dictionary = peoples[team].get(kind, {})
 	for i in who.get("count", 1) if not who.is_empty() else Data.BEASTS.get(kind, {}).get("count", 1):
 		var u = add_unit("commoner" if not who.is_empty() else kind, 0, team, out)
-		u.guard = team == Data.ENEMY or partner != null
+		u.guard = team != Data.PLAYER or partner != null
 		if not who.is_empty():
 			u.build = who
 			if who.get("starts", 0) > 0:
@@ -936,7 +1001,7 @@ func raid_party(number: int, scale: float = 1.0) -> Array:
 
 func _tick_unit(u, dt: float) -> void:
 	if u.turned > 0.0 and time >= u.turned:
-		_turn(u, 0.0)
+		_turn(u, 0.0, u.loyal)
 	if time >= u.expires:
 		_kill(u, null)
 		return
@@ -992,7 +1057,7 @@ func _tick_unit(u, dt: float) -> void:
 		elif u.order == "amove":
 			_set_path(u, u.dest)
 	# Nobody can follow someone into the dark. Buildings stay put, so those can still be walked up to.
-	if u.target != null and u.target.hidden and not u.target.is_building:
+	if u.target != null and u.target.hidden_from(u.team) and not u.target.is_building:
 		var last_seen: Vector2 = u.target.pos
 		u.target = null
 		if u.order == "attack":
@@ -1057,7 +1122,7 @@ func _tick_perks(u, dt: float) -> void:
 
 
 func _fight(u, dt: float) -> void:
-	if gap(u, u.target) <= (minf(_reach(u), Sight.BLIND) if u.target.hidden else _reach(u)):
+	if gap(u, u.target) <= (minf(_reach(u), Sight.BLIND) if u.target.hidden_from(u.team) else _reach(u)):
 		u.path = PackedVector2Array()
 		u.path_i = 0
 		u.facing = (u.target.pos - u.pos).normalized()
@@ -1066,7 +1131,7 @@ func _fight(u, dt: float) -> void:
 			_attack(u)
 		_separate(u, dt)
 		return
-	if u.build.get("blink", 0.0) > 0.0 and u.blink_ready <= time and u.rooted <= time and not u.target.hidden and gap(u, u.target) <= u.build.blink:
+	if u.build.get("blink", 0.0) > 0.0 and u.blink_ready <= time and u.rooted <= time and not u.target.hidden_from(u.team) and gap(u, u.target) <= u.build.blink:
 		_blink(u, u.target)
 		return
 	if u.repath <= 0.0:
@@ -1352,7 +1417,7 @@ func _use(u, s: Dictionary) -> void:
 			var picked: Array = [t]
 			if s.damage == 0 or s.count > 1:
 				# Prefer foes who are not already held, and spread out.
-				picked = _foes(u, u.pos, u.stats.range + 0.5).filter(func(o): return not o.hidden and not _afflicted(o, s.does))
+				picked = _foes(u, u.pos, u.stats.range + 0.5).filter(func(o): return not o.hidden_from(u.team) and not _afflicted(o, s.does))
 				picked.sort_custom(func(a, b): return a.pos.distance_squared_to(t.pos) < b.pos.distance_squared_to(t.pos))
 				picked = picked.slice(0, s.count)
 			for o in picked:
@@ -1456,13 +1521,14 @@ func _afflict(u, o, what: String, secs: float, sure: bool = false) -> void:
 			_set_path(o, (o.pos + (o.pos - u.pos).normalized() * 7.0).clamp(Vector2.ONE, Vector2.ONE * (SIZE - 2)))
 		"turn":
 			if o.turned <= time:
-				_turn(o, time + secs)
+				o.loyal = o.team
+				_turn(o, time + secs, u.team)
 
 
 ## Changes sides until the given time, or back again.
-func _turn(o, until: float) -> void:
+func _turn(o, until: float, side: int) -> void:
 	o.turned = until
-	o.team = Data.ENEMY if o.team == Data.PLAYER else Data.PLAYER
+	o.team = side
 	o.target = null
 	o.think = 0.0
 	effects.append({"type": "flash", "col": "mind", "from": o.pos, "to": o.pos, "r": 0.8, "t": 0.0, "dur": 0.5})
@@ -1676,7 +1742,7 @@ func damage(t, amount: int, attacker, type: String = "") -> void:
 		t.second_wind = 60.0
 		t.hp = mini(t.max_hp, t.hp + Skills.average([1, 10]) + t.level)
 	if t.target == null and t.order == "idle" and attacker != null and attacker.alive and t.stats.attacks > 0:
-		if attacker.hidden and not attacker.is_building:
+		if attacker.hidden_from(t.team) and not attacker.is_building:
 			order_move([t], attacker.pos, true)  # go and see who is there
 		elif can_hit(t, attacker):
 			t.target = attacker
@@ -1700,6 +1766,11 @@ func _kill(t, attacker) -> void:
 			u.hp = maxi(1, floori(u.hp / 2.0))
 		if t.team == Data.PLAYER:
 			say("%s lost" % t.def.name)
+		elif t.kind == "stronghold" and attacker != null and attacker.team != Data.ENEMY:
+			var hoard: int = Data.HOARD + purse[Data.ENEMY]
+			purse[Data.ENEMY] = 0
+			purse[attacker.team] += hoard
+			say("You take the warchief's hoard: %d gold!" % hoard if attacker.team == Data.PLAYER else "The warchief's hoard goes to %s" % title(attacker.team))
 		return
 	if t.stats.has("bursts"):
 		effects.append({"type": "fireball", "kind": t.kind, "look": t.look, "from": t.pos, "to": t.pos, "facing": t.facing, "r": 1.8, "t": 0.0, "dur": 0.7})
@@ -1736,7 +1807,9 @@ func can_hit(who, t) -> bool:
 # --- abilities and superpowers ---------------------------------------------
 
 func _tick_powers(dt: float, rates: Array) -> void:
-	for team in 2:
+	for team in sides:
+		if team in gone:
+			continue
 		for id in realms[team].get("powers", []):
 			var p: Dictionary = Data.POWERS[id]
 			if not missing(id, team).is_empty():
@@ -1746,7 +1819,7 @@ func _tick_powers(dt: float, rates: Array) -> void:
 			if not charge[team].has(id):
 				charge[team][id] = 0.0 if p.has("super") else 1.0
 				if p.has("super"):
-					say("%s: %s in %d minutes" % ["Your " + Data.BUILDINGS[p.needs[0]].name if team == Data.PLAYER else "The warchief has raised a " + Data.BUILDINGS[p.needs[0]].name, p.name, roundi(p.every / 60.0)])
+					say("%s: %s in %d minutes" % ["Your " + Data.BUILDINGS[p.needs[0]].name if team == Data.PLAYER else "%s, new: %s" % [title(team), Data.BUILDINGS[p.needs[0]].name], p.name, roundi(p.every / 60.0)])
 				elif team == Data.PLAYER:
 					say("%s is ready to use" % p.name)
 			var before: float = charge[team][id]
@@ -1754,8 +1827,8 @@ func _tick_powers(dt: float, rates: Array) -> void:
 			var soon: float = 1.0 - 30.0 / p.every
 			if before < 1.0 and charge[team][id] >= 1.0 and team == Data.PLAYER:
 				say("%s is ready" % p.name)
-			elif p.has("super") and team == Data.ENEMY and before < soon and charge[team][id] >= soon:
-				say("The warchief calls on %s in 30 seconds!" % p.name)
+			elif p.has("super") and team != Data.PLAYER and before < soon and charge[team][id] >= soon:
+				say("%s, in 30 seconds: %s!" % [title(team), p.name])
 
 
 func power_ready(id: String, team: int = Data.PLAYER) -> bool:
@@ -1818,8 +1891,8 @@ func use_power(id: String, at: Vector2, team: int = Data.PLAYER) -> String:
 						_set_path(u, u.dest if u.order in ["move", "amove"] else u.path[-1])
 		effects.append({"type": "dawn" if id == "mercy" else "burst", "col": "fire" if id in ["wings", "frenzy"] else "holy", "kind": "", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 1.6 if id == "mercy" else 0.9})
 	charge[team][id] = 0.0
-	if team == Data.ENEMY and (p.has("super") or sights[Data.PLAYER].lit(Vector2i(at.floor()))):
-		say("The warchief uses %s!" % p.name)
+	if team != Data.PLAYER and (p.has("super") or sights[Data.PLAYER].lit(Vector2i(at.floor()))):
+		say("%s: %s!" % [title(team), p.name])
 	return ""
 
 
@@ -1839,7 +1912,7 @@ func _find_target(who, reach: float):
 	var best = null
 	var best_d := reach
 	for o in units:
-		if o.team != who.team and o.alive and o.inside == null and not o.hidden and can_hit(who, o):
+		if o.team != who.team and o.alive and o.inside == null and not o.hidden_from(who.team) and can_hit(who, o):
 			var d: float = who.pos.distance_to(o.pos)
 			if d <= best_d:
 				best_d = d
@@ -1849,7 +1922,7 @@ func _find_target(who, reach: float):
 	var wall = null
 	var wall_d := reach
 	for b in buildings:
-		if b.team != who.team and b.alive and not b.hidden:
+		if b.team != who.team and b.alive and not b.hidden_from(who.team):
 			var d: float = b.distance_to(who.pos)
 			if b.def.has("wall"):
 				if d <= wall_d:

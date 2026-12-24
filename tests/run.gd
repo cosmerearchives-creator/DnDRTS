@@ -1370,6 +1370,101 @@ func test_keeps_to_himself() -> void:
 	check(not guest.alive, "he defends his base")
 
 
+func test_rivals() -> void:
+	var s = Sim.new(3, "ring")
+	s.new_game(2)
+	for i in 2:
+		s.others[i].play(s, ["ember", "horde"][i], "normal")
+	s.join(Realms.ALL.crown, Realms.people(Realms.ALL.crown))
+	var halls: Array = [0, 2, 3].map(func(side): return s.buildings.filter(func(b): return b.team == side and b.kind == "hall")[0])
+	check(halls.size() == 3 and s.purse == [s.gold, s.gold, s.gold, s.gold], "everyone begins with a hall and the same gold")
+	check([2, 3].all(func(side): return s.units.filter(func(u): return u.team == side).size() == [5, 8][side - 2]), "and the people of their realm")
+	var lair := Vector2(s.LAIR) + Vector2(2, 2)
+	for h in halls:
+		check(absf(h.pos.distance_to(lair) - halls[0].pos.distance_to(lair)) < 3.0, "as far from the warchief (%.0f)" % h.pos.distance_to(lair))
+		var near: Array = s.ore.keys().map(func(c): return h.pos.distance_to(Vector2(c)))
+		near.sort()
+		check(near[0] < 14.0 and near.filter(func(d): return d < 20.0).size() > 40, "with gold close by (%.0f, %d)" % [near[0], near.filter(func(d): return d < 20.0).size()])
+		var way: PackedVector2Array = s.astar.get_point_path(s.nearest_free(Vector2i(h.pos) + Vector2i(4, 4)), s.nearest_free(s.LAIR + Vector2i(-3, 5)))
+		check(way.size() > 0 and way.size() < 95, "and a way to him (%d steps)" % way.size())
+
+	# Three of them see and fight each other, each with its own eyes.
+	var a = s.add_unit("fighter", 5, 2, Vector2(60, 30))
+	var b = s.add_unit("fighter", 5, 3, Vector2(62, 30))
+	run(s, 0.7)
+	check(not a.hidden_from(3) and not b.hidden_from(2) and a.hidden_from(0) and a.hidden_from(1), "two rivals who meet see each other, you see neither")
+	run(s, 3.0)
+	check(a.hp < a.max_hp or b.hp < b.max_hp, "and they fight")
+	# Someone whose mind is taken fights for whoever took it, and comes back.
+	b.loyal = 3
+	s._turn(b, s.time + 1.0, 0)
+	check(b.team == 0, "a mind can be taken")
+	run(s, 1.2)
+	check(b.team == 3 or not b.alive, "and goes back to its own side")
+
+	# Whom to go for: the weaker of two, and the warchief only with an army to match.
+	var r = s.others[0]
+	for i in 12:
+		_enlisted(s, "brandguard", 10, 2, halls[1].pos + Vector2(5 + i % 4, 5 + floori(i / 4.0)))
+	r.next_attack = 0.0
+	r.met = {900: {"time": s.time, "flies": false, "shoots": false, "worth": 400.0, "team": 0}, 901: {"time": s.time, "flies": false, "shoots": false, "worth": 20.0, "team": 3}}
+	r.known = {halls[0].id: halls[0], halls[2].id: halls[2]}
+	r._attack(s)
+	check(r.aim == 3 and r.attacks == 1, "a rival goes for the weaker of two")
+	r.next_attack = 0.0
+	var keep = s.buildings.filter(func(o): return o.kind == "stronghold")[0]
+	r.known = {keep.id: keep}
+	for u in s.units:
+		if u.team == 2:
+			u.guard = true
+			u.order = "idle"
+			u.target = null
+	r.met[902] = {"time": s.time, "flies": false, "shoots": false, "worth": 300.0, "team": 1}
+	r._attack(s)
+	check(r.attacks == 1, "but leaves a warchief alone who is stronger")
+	r.met.erase(902)
+	r._attack(s)
+	check(r.attacks == 2 and r.aim == 1, "and goes for his hoard when he looks weak")
+
+	# The hoard, and who is out.
+	var before: int = s.purse[3]
+	var his: int = s.purse[1]
+	s._kill(keep, b)
+	check(s.purse[3] == before + his + Data.HOARD and s.purse[1] == 0, "whoever takes the stronghold gets the hoard")
+	for o in s.buildings:
+		if o.team == 1:
+			o.alive = false
+	s.tick(0.03)
+	check(1 in s.gone and s.result == "", "the match goes on without the warchief")
+	for side in [2, 3]:
+		check(s.result == "", "and as long as a rival stands")
+		for o in s.buildings:
+			if o.team == side:
+				o.alive = false
+		s.tick(0.03)
+		s.tick(0.03)
+		check(side in s.gone and not s.units.any(func(u): return u.team == side), "without a base a rival is out, with everyone")
+	check(s.result == "victory", "the last one standing wins")
+
+	# With the warchief still there, too.
+	s = Sim.new(4, "ring")
+	s.new_game(1)
+	for o in s.buildings:
+		if o.team == 2:
+			o.alive = false
+	s.tick(0.03)
+	s.tick(0.03)
+	check(s.result == "victory" and not 1 in s.gone, "you need not beat the warchief")
+
+
+## A person of a realm for a rival's side.
+func _enlisted(s, id: String, level: int, team: int, at: Vector2):
+	var u = s.add_unit("commoner", 0, team, at)
+	s._enlist(u, s.peoples[team][id], level)
+	u.guard = true
+	return u
+
+
 func test_goes_to_war() -> void:
 	var s = a_warchief("easy")
 	s.rival.hostile = false
