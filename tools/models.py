@@ -229,6 +229,25 @@ def barracks():
     for i in range(5):  # weapon rack
         x = a + .24; y = -.45 + i * .2; cyl(M, (x, y, 0), (x - .12, y, .85), .014, .014, "wood", 6); cyl(M, (x - .12, y, .85), (x - .14, y, 1.02), .035, .002, "iron", 4)
     torch(M, (-.36, -b - .15, .5)); banner(M, (.62, -b - .1, 1.15), 0, .2, .5); return M
+def gloom():
+    """A black spire that holds a ball of darkness between four claws."""
+    M = Model(); MAT["basalt"] = material("basalt", "2b2833", .7, 0, 7, .9, .6); MAT["void"] = material("void", "0a0510", .25, 0, 5, .3, .4, moss=False); MAT["gloom"] = glow("gloom", "8a3cff", 9)
+    for i in range(16):
+        a = i * 2 * math.pi / 16; box(M, (math.cos(a) * .56, math.sin(a) * .56, .1), (.24, .2, .2 + R.uniform(0, .12)), "basalt", rz(a), .02)
+    z, r = 0, .46
+    while z < 1.75:
+        for i in range(6):
+            a = i * math.pi / 3 + z * .35; box(M, (math.cos(a) * r * .72, math.sin(a) * r * .72, z + .11), (r * .62, r * .98, .21), "basalt", rz(a), .012)
+        z += .22; r = .46 - .2 * z / 1.75
+    for i in range(3):   # glowing cracks
+        a = -math.pi / 2 + (i - 1) * .95 + .35; box(M, (math.cos(a) * (.43 - i * .03), math.sin(a) * (.43 - i * .03), .62 + i * .4), (.05, .045, .3), "gloom", rz(a), tone=1)
+    for i in range(4):
+        a = i * math.pi / 2; way = Vector((math.cos(a), math.sin(a), 0))
+        pts = [way * .2 + Vector((0, 0, 1.7)), way * .42 + Vector((0, 0, 1.95)), way * .46 + Vector((0, 0, 2.25)), way * .3 + Vector((0, 0, 2.58)), way * .12 + Vector((0, 0, 2.72))]
+        for p, q, k in zip(pts, pts[1:], (.085, .07, .052, .034)): cyl(M, p, q, k, k * .74, "basalt", 6)
+        foot = way * .6; cyl(M, foot, foot * 1.05 + Vector((0, 0, .75)), .1, .01, "basalt", 5)
+    ball(M, (0, 0, 2.2), .24, "void"); ball(M, (0, 0, 2.2), .1, "gloom", sx=2.55, sy=2.55, sz=.16)
+    M.lights.append(((0, 0, 2.2), "gloom", 16)); M.lights.append(((.3, -.45, .5), "gloom", 5)); return M
 def pillar_shrine():
     M = Model()
     for i, r in enumerate((1.0, .86, .72)):

@@ -512,6 +512,7 @@ func _update_selection() -> void:
 		if not s.is_building:
 			info.text += "\nResists %d%% / %d%% magic\nTenacity %d%%" % [roundi(s.stats.guard[0] * 100), roundi(s.stats.guard[1] * 100), roundi(s.stats.guard[2] * 100)]
 		if s.is_building:
+			info.text += "\n\n" + s.def.about if s.def.has("about") else ""
 			if school.visible:
 				level_label.text = "Train to\nLv %d" % s.target_level
 				for kind in class_buttons:

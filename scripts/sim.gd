@@ -7,6 +7,7 @@ const Skills = preload("res://scripts/skills.gd")
 const Perks = preload("res://scripts/perks.gd")
 const Gear = preload("res://scripts/gear.gd")
 const Building = preload("res://scripts/building.gd")
+const Sight = preload("res://scripts/sight.gd")
 
 const SIZE := 128
 const HOME := Vector2i(14, 108)     # your town hall
@@ -14,7 +15,7 @@ const LAIR := Vector2i(110, 14)     # the warchief's hall
 const OUTPOST := Vector2i(44, 36)   # a goblin camp in the snow
 # Centres of each kind of land: x, y, 0 forest / 1 dead / 2 snow.
 const LANDS := [[18, 104, 0], [58, 100, 0], [92, 96, 0], [116, 118, 0], [108, 18, 1], [94, 48, 1], [120, 60, 1], [24, 30, 2], [54, 28, 2], [26, 58, 2]]
-const SIGHT := 7.5
+const SIGHT := 7.5                  # how close a foe must be for people to attack by themselves
 
 var rng := RandomNumberGenerator.new()
 var units: Array = []
@@ -24,6 +25,7 @@ var blocked := {}    # Vector2i -> "tree" / "rock" / "water"
 var borders := FastNoiseLite.new()
 var astar := AStarGrid2D.new()
 var buckets := {}
+var sight := Sight.new(SIZE)
 
 var gold := Data.START_GOLD
 var build := {}      # {kind, progress, spent, ready}
@@ -67,6 +69,7 @@ func new_game() -> void:
 	add_building("stronghold", Data.ENEMY, LAIR)
 	add_building("hut", Data.ENEMY, LAIR + Vector2i(-5, 0))
 	add_building("hut", Data.ENEMY, LAIR + Vector2i(1, 6))
+	add_building("gloom", Data.ENEMY, LAIR + Vector2i(-5, 4))
 	for p in [Vector2(-6, 4), Vector2(-5, 5), Vector2(-4, 6), Vector2(-3, 7), Vector2(-1, 9)]:
 		_spawn_guard("goblin", Vector2(LAIR) + p)
 	for p in [Vector2(-3, 4), Vector2(-1, 5), Vector2(-2, 6)]:
@@ -83,6 +86,7 @@ func new_game() -> void:
 	for p in [Vector2(-1, 3), Vector2(1, 3), Vector2(3, 2)]:
 		_spawn_guard("goblin", Vector2(OUTPOST) + p)
 	_spawn_guard("orc", Vector2(OUTPOST) + Vector2(3, 0))
+	sight.refresh(self)
 
 
 ## How dead (x) and how snowy (y) the land is here, 0 to 1. Neither means forest.
@@ -246,6 +250,8 @@ func add_building(kind: String, team: int, at: Vector2i):
 		u.repath = 0.0
 		if u.path.size() > 0:
 			_set_path(u, u.path[-1])
+	if team == Data.PLAYER:
+		sight.refresh(self)
 	return b
 
 
@@ -258,7 +264,7 @@ func can_place(kind: String, at: Vector2i) -> bool:
 	for y in size:
 		for x in size:
 			var c := at + Vector2i(x, y)
-			if not is_free(c) or ore.has(c):
+			if not is_free(c) or ore.has(c) or not sight.lit(c):
 				return false
 			for u in units:
 				if u.team == Data.ENEMY and Vector2i(u.pos.floor()) == c:
@@ -484,6 +490,8 @@ func tick(dt: float) -> void:
 		if u.alive and u.inside == null:
 			_tick_unit(u, dt)
 	_tick_zones()
+	if ticks % 6 == 0:
+		sight.refresh(self)
 	units = units.filter(func(u): return u.alive)
 	buildings = buildings.filter(func(b): return b.alive)
 	_tick_raids()
@@ -716,6 +724,14 @@ func _tick_unit(u, dt: float) -> void:
 			u.order = "idle"
 		elif u.order == "amove":
 			_set_path(u, u.dest)
+	# Nobody can follow someone into the dark. Buildings stay put, so those can still be walked up to.
+	if u.target != null and u.target.hidden and not u.target.is_building:
+		var last_seen: Vector2 = u.target.pos
+		u.target = null
+		if u.order == "attack":
+			order_move([u], last_seen, true)
+		elif u.order == "amove":
+			_set_path(u, u.dest)
 
 	if (u.kind in ["paladin", "shaman"] or (u.kind == "cleric" and u.build.is_empty()) or u.perk("mend") > 0.0) and u.mend_ready <= time and (u.id + ticks) % 8 == 0:
 		_mend(u)
@@ -774,7 +790,7 @@ func _tick_perks(u, dt: float) -> void:
 
 
 func _fight(u, dt: float) -> void:
-	if gap(u, u.target) <= _reach(u):
+	if gap(u, u.target) <= (minf(_reach(u), Sight.BLIND) if u.target.hidden else _reach(u)):
 		u.path = PackedVector2Array()
 		u.path_i = 0
 		u.facing = (u.target.pos - u.pos).normalized()
@@ -1026,7 +1042,7 @@ func _use(u, s: Dictionary) -> void:
 			var picked: Array = [t]
 			if s.damage == 0 or s.count > 1:
 				# Prefer foes who are not already held, and spread out.
-				picked = _foes(u, u.pos, u.stats.range + 0.5).filter(func(o): return not _afflicted(o, s.does))
+				picked = _foes(u, u.pos, u.stats.range + 0.5).filter(func(o): return not o.hidden and not _afflicted(o, s.does))
 				picked.sort_custom(func(a, b): return a.pos.distance_squared_to(t.pos) < b.pos.distance_squared_to(t.pos))
 				picked = picked.slice(0, s.count)
 			for o in picked:
@@ -1348,7 +1364,10 @@ func damage(t, amount: int, attacker, type: String = "") -> void:
 		t.second_wind = 60.0
 		t.hp = mini(t.max_hp, t.hp + Skills.average([1, 10]) + t.level)
 	if t.target == null and t.order == "idle" and attacker != null and attacker.alive and t.stats.attacks > 0:
-		t.target = attacker
+		if attacker.hidden and not attacker.is_building:
+			order_move([t], attacker.pos, true)  # go and see who is there
+		else:
+			t.target = attacker
 
 
 func _kill(t, attacker) -> void:
@@ -1390,7 +1409,7 @@ func _find_target(who, reach: float):
 	var best = null
 	var best_d := reach
 	for o in units:
-		if o.team != who.team and o.alive and o.inside == null:
+		if o.team != who.team and o.alive and o.inside == null and not o.hidden:
 			var d: float = who.pos.distance_to(o.pos)
 			if d <= best_d:
 				best_d = d
@@ -1398,7 +1417,7 @@ func _find_target(who, reach: float):
 	if best != null:
 		return best
 	for b in buildings:
-		if b.team != who.team and b.alive:
+		if b.team != who.team and b.alive and not b.hidden:
 			var d: float = b.distance_to(who.pos)
 			if d <= best_d:
 				best_d = d
@@ -1459,6 +1478,8 @@ func _pick_ore(u) -> Vector2i:
 		if claimed.has(c) or not is_free(c):
 			continue
 		var d: float = u.pos.distance_squared_to(Vector2(c))
+		if not sight.lit(c):
+			d += 1000000.0  # only once all the gold you have found is gone
 		if d < best_d:
 			best_d = d
 			best = c

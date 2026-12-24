@@ -6,6 +6,7 @@ var main
 var land := Image.create(128, 128, false, Image.FORMAT_RGB8)
 var shown: ImageTexture
 var refresh := 0.0
+var version := -1
 
 
 func _to_map(cell: Vector2) -> Vector2:
@@ -33,9 +34,16 @@ func _paint() -> void:
 					"tree": col = col.darkened(0.35)
 					"rock": col = Color("77777c")
 				land.set_pixel(x, y, col)
-	var now: Image = land.duplicate()
+	var full: Image = land.duplicate()
 	for c in sim.ore:
-		now.set_pixelv(c, Color("e6b32e"))
+		full.set_pixelv(c, Color("e6b32e"))
+	# Black where you have not been, violet where a gloom tower hides it.
+	var all := Rect2i(0, 0, sim.SIZE, sim.SIZE)
+	var now := Image.create(sim.SIZE, sim.SIZE, false, Image.FORMAT_RGB8)
+	var dark: Image = now.duplicate()
+	dark.fill(Color("2a1840"))
+	now.blit_rect_mask(dark, sim.sight.found, all, Vector2i.ZERO)
+	now.blit_rect_mask(full, sim.sight.shown, all, Vector2i.ZERO)
 	if shown == null:
 		shown = ImageTexture.create_from_image(now)
 	else:
@@ -44,8 +52,9 @@ func _paint() -> void:
 
 func _process(delta: float) -> void:
 	refresh -= delta
-	if refresh <= 0.0:
+	if refresh <= 0.0 or (refresh < 1.5 and version != main.sim.sight.version):
 		refresh = 2.0
+		version = main.sim.sight.version
 		_paint()
 	queue_redraw()
 
@@ -63,9 +72,11 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([_to_map(Vector2.ZERO), _to_map(Vector2(n, 0)), _to_map(Vector2(n, n)), _to_map(Vector2(0, n))]),
 			Color.WHITE, PackedVector2Array([Vector2.ZERO, Vector2(1, 0), Vector2.ONE, Vector2(0, 1)]), shown)
 	for b in sim.buildings:
+		if b.team == main.Data.ENEMY and b.hidden:
+			continue
 		draw_circle(_to_map(b.pos), 1.5 + b.size, View.TEAM[b.team].lightened(0.2))
 	for u in sim.units:
-		if u.inside == null:
+		if u.inside == null and not (u.team == main.Data.ENEMY and u.hidden):
 			draw_circle(_to_map(u.pos), 3.2 if u.stats.has("boss") else 1.7, View.TEAM[u.team].lightened(0.45))
 	var inv := get_viewport().get_canvas_transform().affine_inverse()
 	var area := get_viewport_rect().size - Vector2(main.hud.wide, 0)

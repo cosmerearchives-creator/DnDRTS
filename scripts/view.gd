@@ -5,6 +5,7 @@ const Data = preload("res://scripts/data.gd")
 const Art = preload("res://scripts/art.gd")
 const Skills = preload("res://scripts/skills.gd")
 const Glow = preload("res://scripts/glow.gd")
+const Fog = preload("res://scripts/fog.gd")
 const HALF := Vector2(32, 16)
 static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
 const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0}
@@ -17,6 +18,7 @@ var near_decor: Array = []  # the ones around the camera, back to front
 var near_area := Rect2i()
 var snowy := {}        # building id -> true if its roof is white
 var glow
+var over := Node2D.new()  # orders and selections, drawn on top of the dark
 var bars: Array = []
 var levels: Array = []
 var shown: Array = []  # what is on screen this frame, for the glow layer
@@ -39,6 +41,11 @@ func _ready() -> void:
 	glow = Glow.new()
 	glow.view = self
 	add_child(glow)
+	var fog := Fog.new()
+	fog.setup(main.sim, to_screen)
+	add_child(fog)
+	add_child(over)
+	over.draw.connect(_draw_over)
 
 
 static func to_screen(cell: Vector2) -> Vector2:
@@ -47,6 +54,11 @@ static func to_screen(cell: Vector2) -> Vector2:
 
 static func to_cell(p: Vector2) -> Vector2:
 	return Vector2(p.x / HALF.x + p.y / HALF.y, p.y / HALF.y - p.x / HALF.x) * 0.5
+
+
+## Your own side, and whatever of the other is not in the dark.
+func sees(t) -> bool:
+	return t.team == Data.PLAYER or not t.hidden
 
 
 func ping(cell: Vector2) -> void:
@@ -58,7 +70,7 @@ func pick(p: Vector2):
 	var best = null
 	var best_d: float = 34.0 / main.camera.zoom.x if main.touch else 18.0
 	for u in main.sim.units:
-		if u.inside == null:
+		if u.inside == null and sees(u):
 			var d: float = p.distance_to(to_screen(u.pos) - Vector2(0, maxf(11.0, TALL.get(u.kind, 0.0) * 0.4))) - (u.radius() - 0.28) * 45.0
 			if d < best_d:
 				best_d = d
@@ -73,7 +85,7 @@ func pick(p: Vector2):
 			var c := to_cell(p + Vector2(0, lift))
 			if Rect2(Vector2(b.cell), Vector2.ONE * b.size).has_point(c):
 				hit = true
-		if hit and b.pos.x + b.pos.y > front:
+		if hit and sees(b) and b.pos.x + b.pos.y > front:
 			front = b.pos.x + b.pos.y
 			best = b
 	return best
@@ -127,8 +139,11 @@ func _draw() -> void:
 	var screen := (inv * Rect2(Vector2.ZERO, get_viewport_rect().size)).grow(150)
 	for c in sim.ore:
 		_ore(c, sim.ore[c], screen)
+	for g in sim.sight.glooms:
+		if g[0] == Data.PLAYER:
+			_gloom(g[1], g[2])
 	for u in sim.units:
-		if u.inside == null and screen.has_point(to_screen(u.pos)):
+		if u.inside == null and sees(u) and screen.has_point(to_screen(u.pos)):
 			_shadow(u)
 	for z in sim.zones:
 		if z.skill.shape == "zone" and screen.has_point(to_screen(z.pos)):
@@ -136,21 +151,17 @@ func _draw() -> void:
 	for u in main.selected:
 		if not u.is_building:
 			_ring(u.pos, u.radius() + 0.12, Color.LIME_GREEN)
-	for p in pings:
-		_ring(p.cell, 0.5 * (1.0 - p.t * 2.0) + 0.1, Color.LIME_GREEN)
 	for s in main.selected:
 		if s.is_building:
-			_footprint(s.cell, s.size, Color(1, 1, 1, 0.22))
-	if main.placing and not sim.build.is_empty():
-		var at: Vector2i = main.placing_cell()
-		var ok: bool = sim.can_place(sim.build.kind, at)
-		_footprint(at, Data.BUILDINGS[sim.build.kind].size, Color(0.2, 1, 0.3, 0.5) if ok else Color(1, 0.2, 0.2, 0.5))
+			_footprint(self, s.cell, s.size, Color(1, 1, 1, 0.22))
+			if s.def.has("gloom"):
+				_ring(s.pos, s.def.gloom, Color("b58cff"))
 	var things: Array = []
 	for b in sim.buildings:
-		if screen.has_point(to_screen(b.pos)):
+		if sees(b) and screen.has_point(to_screen(b.pos)):
 			things.append(b)
 	for u in sim.units:
-		if u.inside == null and screen.has_point(to_screen(u.pos)):
+		if u.inside == null and sees(u) and screen.has_point(to_screen(u.pos)):
 			things.append(u)
 	things.sort_custom(func(a, b): return a.pos.x + a.pos.y < b.pos.x + b.pos.y)
 	shown = things
@@ -183,27 +194,48 @@ func _draw() -> void:
 		if e.t >= 0.0:
 			_effect(e)
 	glow.queue_redraw()
+	over.queue_redraw()
+
+
+func _draw_over() -> void:
+	for p in pings:
+		_ring(p.cell, 0.5 * (1.0 - p.t * 2.0) + 0.1, Color.LIME_GREEN, over)
+	var sim = main.sim
+	if main.placing and not sim.build.is_empty():
+		var at: Vector2i = main.placing_cell()
+		var def: Dictionary = Data.BUILDINGS[sim.build.kind]
+		var ok: bool = sim.can_place(sim.build.kind, at)
+		_footprint(over, at, def.size, Color(0.2, 1, 0.3, 0.5) if ok else Color(1, 0.2, 0.2, 0.5))
+		if def.has("gloom"):
+			_ring(Vector2(at) + Vector2.ONE * def.size * 0.5, def.gloom, Color("b58cff"), over)
 	if main.dragging and not main.placing:
-		var a: Vector2 = inv * main.drag_from
+		var a: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * main.drag_from
 		var box := Rect2(a, main.mouse_world() - a).abs()
-		draw_rect(box, Color(0.4, 1, 0.4, 0.12))
-		draw_rect(box, Color.LIME_GREEN, false, 1.5)
+		over.draw_rect(box, Color(0.4, 1, 0.4, 0.12))
+		over.draw_rect(box, Color.LIME_GREEN, false, 1.5)
+
+
+## Your own darkness: you can see through it, so it is only a shade on the ground.
+func _gloom(at: Vector2, r: float) -> void:
+	var half := Vector2(HALF.x, HALF.y) * r * sqrt(2.0) * 1.25
+	draw_texture_rect_region(Art.SHEETS[0], Rect2(to_screen(at) - half, half * 2.0), Art.SPRITES.glow[0], Color(0.07, 0.02, 0.14, 0.8))
 
 
 func _poly(points: Array, col: Color) -> void:
 	draw_colored_polygon(PackedVector2Array(points), col)
 
 
-func _ring(cell: Vector2, r: float, col: Color) -> void:
+func _ring(cell: Vector2, r: float, col: Color, on: Node2D = self) -> void:
 	var pts := PackedVector2Array()
-	for i in 17:
-		pts.append(to_screen(cell + Vector2.from_angle(TAU * i / 16.0) * r))
-	draw_polyline(pts, col, 1.5)
+	var n := 16 if r < 3.0 else 48
+	for i in n + 1:
+		pts.append(to_screen(cell + Vector2.from_angle(TAU * i / n) * r))
+	on.draw_polyline(pts, col, 1.5)
 
 
-func _footprint(cell: Vector2i, size: int, col: Color) -> void:
+func _footprint(on: Node2D, cell: Vector2i, size: int, col: Color) -> void:
 	var c := Vector2(cell)
-	_poly([to_screen(c), to_screen(c + Vector2(size, 0)), to_screen(c + Vector2(size, size)), to_screen(c + Vector2(0, size))], col)
+	on.draw_colored_polygon(PackedVector2Array([to_screen(c), to_screen(c + Vector2(size, 0)), to_screen(c + Vector2(size, size)), to_screen(c + Vector2(0, size))]), col)
 
 
 func _ore(c: Vector2i, amount: int, screen: Rect2) -> void:

@@ -18,6 +18,7 @@ var hp := 1
 var max_hp := 1
 var stats := {}
 var alive := true
+var hidden := false           # the other side cannot see it; see sight.gd
 
 var order := "idle"           # idle, move, amove, attack, train, harvest
 var dest := Vector2.ZERO

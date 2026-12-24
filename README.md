@@ -16,6 +16,14 @@ Gold is the only resource. Buildings need workers, and cottages house them: run 
 
 The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
 
+## The dark
+
+The map starts black. Whatever your people and buildings come near is uncovered for good, and from then on you see everything that moves there.
+
+A **Gloom Tower** (1000 gold, needs an Arcane Circle) spreads darkness nine cells around it. Foes in there see only what is right beside them, so your archers and casters can shoot from the dark. You see through your own darkness. It goes out while you are short of housing.
+
+The warchief has one too. Its darkness covers even ground you had found, until you tear the tower down. The rules are in `scripts/sight.gd`, the picture in `scripts/fog.gd`.
+
 ## Techniques
 
 Barbarians, Fighters, Monks and Rogues learn a new technique each time their school can teach a higher level. They use the newest one by themselves whenever it is ready, with normal attacks in between.

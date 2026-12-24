@@ -13,6 +13,7 @@ var pos := Vector2.ZERO  # centre, in map cells
 var hp := 1
 var max_hp := 1
 var alive := true
+var hidden := false      # the other side cannot see it; see sight.gd
 
 var tier := 1
 var upgrading := 0.0

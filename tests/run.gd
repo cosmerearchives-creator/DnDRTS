@@ -717,3 +717,69 @@ func test_gear() -> void:
 	var u = s.add_unit("commoner", 0, 0, Vector2(20, 20))
 	u.build = rich
 	check(s._lesson_cost(u) == roundi(Data.train_cost(1) * 1.4), "and in every lesson")
+
+
+func test_sight() -> void:
+	var s = Sim.new(4)
+	s.new_game()
+	var home := Vector2i(s.HOME)
+	check(s.sight.lit(home + Vector2i(5, 5)) and not s.sight.lit(home + Vector2i(30, 0)), "only the ground around home is known")
+	check(s.units.all(func(u): return u.hidden == (u.team == 1)), "every monster starts in the dark")
+	s = arena()
+	var scout = s.add_unit("ranger", 5, 0, Vector2(30, 30))
+	run(s, 0.3)
+	check(s.sight.lit(Vector2i(37, 30)) and not s.sight.lit(Vector2i(41, 30)), "people see about nine cells far")
+	check(not s.can_place("house", Vector2i(60, 5)), "nothing can be built in the dark")
+	s.order_move([scout], Vector2(50, 30))
+	run(s, 12.0)
+	check(s.sight.lit(Vector2i(26, 30)) and s.sight.lit(Vector2i(55, 30)), "what was found stays uncovered")
+	var foe = s.add_unit("orc", 0, 1, Vector2(28, 30))
+	run(s, 0.3)
+	check(not foe.hidden, "and a foe who walks there is seen")
+
+
+func test_gloom_tower() -> void:
+	# Yours: a raider inside sees nothing until it stands next to it.
+	var s = arena()
+	s.add_building("house", 0, Vector2i(5, 12))
+	var spire = s.add_building("gloom", 0, Vector2i(30, 30))
+	var archer = s.add_unit("ranger", 5, 0, Vector2(32, 30))
+	archer.max_hp = 5000
+	archer.hp = 5000
+	var brute = s.add_unit("ogre", 0, 1, Vector2(25, 30))
+	brute.guard = true
+	run(s, 0.3)
+	check(archer.hidden and spire.hidden, "people in your darkness are hidden")
+	check(s._find_target(brute, 7.5) != archer and s._find_target(archer, 7.5) == brute, "you see out of it, foes do not see in")
+	brute.pos = Vector2(31.5, 30.5)
+	s.sight.refresh(s)
+	check(s._find_target(brute, 7.5) == archer, "right beside them they do")
+	brute.hp = 0
+	s._kill(brute, null)
+	s.sell(s.buildings.filter(func(b): return b.kind == "house")[0])
+	for i in 4:
+		s.add_building("tower", 0, Vector2i(34 + i * 2, 40))
+	run(s, 0.3)
+	check(s.work_rate() < 1.0 and not archer.hidden, "the darkness goes out when housing runs short")
+
+	# Theirs: it covers ground you had already found, and hides who is there.
+	s = arena()
+	var party: Array = []
+	for i in 4:
+		party.append(s.add_unit("fighter", 12, 0, Vector2(20, 30 + i)))
+	s.add_unit("ranger", 5, 0, Vector2(32, 30))
+	run(s, 0.3)
+	check(s.sight.lit(Vector2i(32, 34)), "found first")
+	s.units[-1].alive = false
+	var dark = s.add_building("gloom", 1, Vector2i(32, 30))
+	var guard = s.add_unit("orc", 0, 1, Vector2(30, 32))
+	guard.guard = true
+	run(s, 0.3)
+	check(not s.sight.lit(Vector2i(32, 34)) and s.sight.lit(Vector2i(20, 30)), "then it goes dark again")
+	check(dark.hidden and guard.hidden and s._find_target(party[0], 20.0) == null, "with everything in it")
+	check(s.sight.found.get_pixel(32, 34).a > 0.5, "but it is not forgotten")
+	s.order_attack(party, dark)
+	run(s, 60.0, func(): return not dark.alive)
+	check(not dark.alive, "people can still walk up to the tower and tear it down (%d)" % dark.hp)
+	run(s, 0.3)
+	check(s.sight.lit(Vector2i(32, 34)) and s.sight.lit(Vector2i(32, 24)), "and then the light returns")

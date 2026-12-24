@@ -25,10 +25,12 @@ const BUILDINGS := {
 	"range": {"name": "Archery Range", "size": 2, "hp": 250, "cost": 600, "time": 9.0, "housing": -5, "needs": ["barracks"], "height": 52.0, "teaches": ["ranger", "rogue"]},
 	"shrine": {"name": "Arcane Circle", "size": 2, "hp": 250, "cost": 800, "time": 12.0, "housing": -8, "needs": ["barracks"], "height": 62.0, "teaches": ["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"]},
 	"tower": {"name": "Ballista Tower", "size": 1, "hp": 200, "cost": 500, "time": 8.0, "housing": -3, "needs": ["barracks"], "height": 84.0, "weapon": {"type": "pierce", "dice": [2, 8], "mod": 3, "range": 7.5}},
+	"gloom": {"name": "Gloom Tower", "size": 1, "hp": 250, "cost": 1000, "time": 12.0, "housing": -8, "needs": ["shrine"], "height": 84.0, "gloom": 9.0,
+		"about": "Darkness lies around it. Foes in there see only what is right beside them. It goes out while you are short of housing."},
 	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 0, "height": 104.0},
 	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
-const BUILD_MENU := ["house", "refinery", "barracks", "range", "shrine", "tower"]
+const BUILD_MENU := ["house", "refinery", "barracks", "range", "shrine", "tower", "gloom"]
 
 # Which attacks hurt buildings. Anything not named here does its plain damage.
 const WALLS := {"crush": 1.5, "force": 1.5, "pierce": 0.5, "cold": 0.5, "holy": 0.5, "poison": 0.25, "death": 0.25, "mind": 0.25}

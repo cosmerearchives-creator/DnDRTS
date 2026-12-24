@@ -5,7 +5,7 @@ const Art = preload("res://scripts/art.gd")
 const FIRE := Color("ff9238")
 const ELDRITCH := Color("6dff3a")
 const MANA := Color("3aa8ff")
-const KINDS := {"fire": FIRE, "eld": ELDRITCH, "mana": MANA}
+const KINDS := {"fire": FIRE, "eld": ELDRITCH, "mana": MANA, "gloom": Color("9a4cff")}
 const SPELLS := {"bard": Color("d65cff"), "cleric": Color("ffcf6a"), "druid": Color("ff8a2a"), "sorcerer": Color("ff6a1c"), "wizard": Color("5ab4ff")}
 # Classes that carry a light: its colour, size and strength.
 const CARRIED := {"warlock": [ELDRITCH, 13, 0.6], "wizard": [MANA, 13, 0.6], "druid": [Color("a8ff3a"), 9, 0.4], "cleric": [Color("ffcf6a"), 11, 0.5], "sorcerer": [FIRE, 15, 0.55],

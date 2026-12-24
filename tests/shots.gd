@@ -117,7 +117,7 @@ func _play() -> void:
 	await shot("1_placing.png")
 	await tap(mid(hud.act.place))
 	expect(sim.has_building("house") and not main.placing, "drag, then Place here, builds it")
-	for step in [["refinery", Vector2i(4, -6)], ["barracks", Vector2i(7, -1)], ["shrine", Vector2i(7, 3)], ["range", Vector2i(10, 2)], ["tower", Vector2i(10, 0)], ["house", Vector2i(1, -4)]]:
+	for step in [["refinery", Vector2i(4, -6)], ["barracks", Vector2i(7, -1)], ["shrine", Vector2i(7, 3)], ["range", Vector2i(10, 2)], ["tower", Vector2i(10, 0)], ["gloom", Vector2i(5, 7)], ["house", Vector2i(1, -4)]]:
 		sim.start_build(step[0])
 		skip(13)
 		expect(sim.place_build(sim.HOME + step[1]), "place " + step[0])
@@ -199,6 +199,19 @@ func _play() -> void:
 	await frames(3)
 	expect(sim.builds.size() == 1 and hud.tiles.has(id), "importing the same build again replaces it")
 
+	# The dark: what nobody has found is not drawn and cannot be tapped.
+	var foe = sim.units.filter(func(u): return u.team == 1)[0]
+	expect(foe.hidden and main.view.pick(main.View.to_screen(foe.pos) - Vector2(0, 11)) == null, "a foe in the dark cannot be tapped")
+	main.camera.zoom = Vector2(0.5, 0.5)
+	main.look_at_cell(HOME + Vector2(10, -6))
+	await shot("10_dark.png")
+	main.camera.zoom = Vector2(1.0, 1.0)
+	main.look_at_cell(HOME + Vector2(5, 7))
+	main.selected = [sim.buildings.filter(func(b): return b.kind == "gloom" and b.team == 0)[0]]
+	await shot("11_gloom.png")
+	fits("gloom tower")
+	main.selected = []
+
 	var army: Array = []
 	for i in 10:
 		army.append(sim.add_unit("warlock", 20, 0, LAIR + Vector2(-11 + i % 2, 4 + i * 0.5)))
@@ -220,6 +233,8 @@ func _play() -> void:
 		if sim.effects.any(func(e): return e.type == "eldritch" and e.t >= 0.0 and e.t < 0.1):
 			break
 	await shot("3_battle.png")
+	main.camera.zoom = Vector2(0.6, 0.6)
+	await shot("12_their_gloom.png")
 	main.camera.zoom = Vector2(2.2, 2.2)
 	main.look_at_cell(army[0].pos + Vector2(3, 0))
 	await shot("4_close.png")

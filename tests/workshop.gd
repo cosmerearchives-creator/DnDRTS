@@ -119,7 +119,7 @@ func _play() -> void:
 	await shot("w7_saved.png")
 	await tap(named(app, "Back to the game"))
 	expect(main.workshop == null and main.visible and main.hud_layer.visible, "Back to the game returns")
-	expect(main.hud.tiles.has(id) and main.hud.tiles.size() == had.size() + 1 + 8, "the new tile is there (%d)" % main.hud.tiles.size())
+	expect(main.hud.tiles.has(id) and main.hud.tiles.size() == had.size() + 1 + main.Data.BUILD_MENU.size() + main.Data.RECRUITS.size(), "the new tile is there (%d)" % main.hud.tiles.size())
 	await shot("w8_recruit.png")
 	if main.sim.builds.has(id):
 		var b: Dictionary = main.sim.builds[id]

@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 		while backlog >= STEP:
 			backlog -= STEP
 			sim.tick(STEP)
-	selected = selected.filter(func(s): return s.alive and (s.is_building or s.inside == null))
+	selected = selected.filter(func(s): return s.alive and (s.is_building or s.inside == null) and view.sees(s))
 	if not pupils.is_empty() and not (selected.size() == 1 and selected[0].is_building):
 		pupils = []
 	if placing and (sim.build.is_empty() or not sim.build.ready):
@@ -254,7 +254,7 @@ func confirm_place() -> void:
 	if sim.place_build(placing_cell()):
 		placing = false
 	else:
-		sim.say("Cannot build there: needs clear ground near your base")
+		sim.say("Cannot build there: needs clear ground that you can see, near your base")
 
 
 func clear_selection() -> void:
@@ -441,7 +441,7 @@ func _click(twice: bool, add: bool) -> void:
 		return
 	if not troops.is_empty():
 		var cell := Vector2i(mouse_cell().floor())
-		if sim.ore.has(cell) and troops.all(func(u): return u.kind == "wagon"):
+		if sim.ore.has(cell) and sim.sight.lit(cell) and troops.all(func(u): return u.kind == "wagon"):
 			sim.order_harvest(troops)
 		else:
 			sim.order_move(troops, mouse_cell())
