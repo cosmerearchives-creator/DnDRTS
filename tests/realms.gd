@@ -10,11 +10,11 @@ var out := ""
 var id := ""
 # What each one calls the same step of the tree.
 const NAMES := {
-	"crown": {"build": ["house", "barracks", "house", "vault", "menagerie", "roost", "house", "chapel", "forge", "citadel", "manor", "tower", "suntower", "altar"], "powers": ["rally", "mercy"], "locked": ["menagerie", "Barracks"], "roost": "roost",
+	"crown": {"build": ["house", "barracks", "house", "vault", "menagerie", "roost", "house", "chapel", "forge", "citadel", "manor", "tower", "beacon", "suntower", "altar"], "powers": ["rally", "mercy"], "locked": ["menagerie", "Barracks"], "roost": "roost",
 		"wall": "wall", "people": ["man_at_arms", "priest", "templar", "marshal", "leira"], "beasts": ["hound", "bear", "griffin", "mammoth"], "ox": "aurochs", "look": ["barracks", "forge", "citadel", "vault"]},
-	"ember": {"build": ["quarters", "pact", "quarters", "brandyard", "furnace", "pit", "spire", "quarters", "brandforge", "sanctum", "palace", "spitter", "gloom", "pyre", "idol"], "powers": ["wings", "avatar"], "locked": ["pit", "Brand Yard"], "roost": "spire",
+	"ember": {"build": ["quarters", "pact", "quarters", "brandyard", "furnace", "pit", "spire", "quarters", "brandforge", "sanctum", "palace", "spitter", "brazier", "gloom", "pyre", "idol"], "powers": ["wings", "avatar"], "locked": ["pit", "Brand Yard"], "roost": "spire",
 		"wall": "bonewall", "people": ["brandguard", "demonlock", "soulblade", "prophet", "raven"], "beasts": ["hellhound", "imp", "wyvern", "colossus"], "ox": "fiend", "more": ["witch"], "look": ["brandyard", "brandforge", "sanctum", "furnace"]},
-	"horde": {"build": ["warren", "kennel", "warren", "warcamp", "loot", "batroost", "warren", "bombshop", "throne", "greatwarren", "bombtower", "bombtower", "tunnel"], "powers": ["frenzy", "swarm"], "locked": ["batroost", "Kennels"], "roost": "batroost",
+	"horde": {"build": ["warren", "kennel", "warren", "warcamp", "loot", "batroost", "warren", "bombshop", "throne", "greatwarren", "lantern", "bombtower", "bombtower", "tunnel"], "powers": ["frenzy", "swarm"], "locked": ["batroost", "Kennels"], "roost": "batroost",
 		"wall": "palisade", "people": ["skirmisher", "berserker", "bombardier", "terazora"], "beasts": ["gobhound", "gobbat"], "ox": "witch", "look": ["warcamp", "bombshop", "throne", "loot"]},
 }
 

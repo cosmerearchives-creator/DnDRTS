@@ -1,6 +1,7 @@
 extends RefCounted
 ## Factions: a name, a banner colour and up to eight saved units. Kept in one file, with the one chosen last.
 
+const Rival = preload("res://scripts/rival.gd")
 const MOST := 8
 const NAME_LENGTH := 24
 # Red belongs to the enemy.
@@ -9,13 +10,15 @@ const COLOURS := [Color("4a86ff"), Color("4fc45a"), Color("ffc93d"), Color("a45c
 static var path := "user://factions.json"
 
 
-## {"factions": [{"id", "name", "colour", "units"}], "chosen": id}. Anything damaged is left out.
+## {"factions": [{"id", "name", "colour", "units"}], "chosen": id, "level": how well the warchief plays}. Anything damaged is left out.
 static func load_all() -> Dictionary:
-	var out := {"factions": [], "chosen": ""}
+	var out := {"factions": [], "chosen": "", "level": "normal"}
 	var parser := JSON.new()
 	if not FileAccess.file_exists(path) or parser.parse(FileAccess.get_file_as_string(path)) != OK or not parser.data is Dictionary:
 		return out
 	out.chosen = str(parser.data.get("chosen", ""))
+	if Rival.LEVELS.has(parser.data.get("level")):
+		out.level = parser.data.level
 	var rows = parser.data.get("factions")
 	for row in rows if rows is Array else []:
 		if not row is Dictionary or not row.get("id") is String or not row.get("units") is Array:

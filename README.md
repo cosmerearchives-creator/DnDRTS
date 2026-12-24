@@ -27,6 +27,7 @@ Housing
 |     `- Griffin Roost (Griffin, and the map in the corner)
 |- Sunlit Vault (gold)
 |  |- Forge (better weapons and armor for everyone)
+|  |- Dawn Beacon (light)
 |  `- Chapel (Priest)
 `- Stone Wall, Ballista Tower      <- the Crown's bend: others need a barracks for these
 
@@ -52,6 +53,7 @@ Bound Quarters
 |  `- Hound Pit (Hellhound, Imp Swarm)
 |     `- Wyvern Spire (Wyvern, and the map in the corner)
 |- Soul Furnace (gold)
+|  |- Hellfire Brazier (light)
 |  `- Brand Forge
 `- Pact Circle (Demon Spawn Warlock, Gloom Tower)      <- the Court's bend: others need their gold first
 
@@ -77,6 +79,7 @@ Warrens
 |  `- Bat Roost (Giant Bats, and the map in the corner)
 |- Loot Pile (gold)
 |  `- Bomb Workshop (Bombardiers, better weapons and armor)
+|- Firefly Lantern (light)
 `- Spiked Palisade
 
 Bat Roost + Bomb Workshop -> Galra's Throne
@@ -126,7 +129,17 @@ A day takes 12 minutes and begins at 8:00; the clock is next to your gold. From 
 | Griffin, Hellhound, Raven | 15 |
 | Giant Bats | 5, but every three seconds their call marks every foe within 15, even in a gloom tower's darkness, day and night |
 
-Archers shoot farther than they see at night, so send someone ahead. **Firefly groves**, **lava pits**, **ice crystals** and old **torches** light the ground around them. Once you have found one, you always see who passes there. A Gloom Tower smothers them.
+Archers shoot farther than they see at night, so send someone ahead. **Firefly groves**, **lava pits**, **ice crystals** and old **torches** light the ground around them. Once you have found one, you always see who passes there. A Gloom Tower smothers them. Buildings light the ground around them too.
+
+### Light towers
+
+Each faction has a light of its own. It shines day and night.
+
+| | Cost | Shines, in cells | And |
+| --- | --- | --- | --- |
+| Dawn Beacon (the Crown, needs a Sunlit Vault) | 700 | 15 | Shows everything within 9 even inside a gloom tower's darkness |
+| Hellfire Brazier (the Ember Court, needs a Soul Furnace) | 700 | 10 | Foes within 6 catch fire, unless you are short of housing |
+| Firefly Lantern (the goblins, needs Warrens) | 150 | 8 | Can stand anywhere near your troops, but breaks easily |
 
 ### Gloom Towers
 
@@ -140,7 +153,18 @@ He plays by your rules, on the other side of the map, with one of the factions y
 
 He has to find you first. From 25 seconds on he sends goblins to look around, two at a time, and only your buildings that his side has seen can be raided. Stop the scouts, or hide in the darkness of a Gloom Tower. What he has seen he remembers.
 
-Half of a raid is monsters from the huts, the other half his own people and beasts. Take his gatherers, his source of gold and his schools away and his raids get weaker. How he decides is in `scripts/rival.gd`; `godot --headless --path . -s tests/rival.gd -- ember 1` shows how he gets on.
+Half of a raid is monsters from the huts, the other half his own people and beasts. Before a match you choose how well he plays. No level gives him gold, sight or prices that you do not have.
+
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Marches with | A few people | Half his army | Most of his army |
+| Army | Small | Larger, and sooner | Largest |
+| Gatherers | Few | Two for each mine | The same, much sooner |
+| Trains | Whatever comes to mind | Partly what beats your army | What beats the army his side has seen |
+| Badly hurt | Fight on | Heroes go home | Everyone goes home, and raids that meet too much turn back |
+| Your gatherers | Left alone | Left alone | Hunted by quick beasts |
+
+Take his gatherers, his source of gold and his schools away and his raids get weaker. How he decides is in `scripts/rival.gd`; `godot --headless --path . -s tests/rival.gd -- ember 1` shows how he gets on, and `tests/duel.gd -- hard ember crown` how long a defender of the same skill lasts against a level.
 
 ## Techniques
 

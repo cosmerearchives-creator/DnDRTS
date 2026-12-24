@@ -4,17 +4,32 @@ extends RefCounted
 
 const Data = preload("res://scripts/data.gd")
 const Realms = preload("res://scripts/realms.gd")
-const ME := Data.ENEMY
-const MOST := 14          # trained people at the same time, a few at first and one more every so many seconds
-const GROWS := 80.0
-const MOST_BEASTS := 8    # the same for beasts
-const BEASTS_GROW := 150.0
+# How well he plays. Nobody gets gold, sight or prices that you do not have; he only makes more or less of them.
+# people, beasts: how many at most, a few at first and one more every so many seconds.
+# fetchers: how many gather gold for each of his mines, and from when on. sooner: how early he improves his schools.
+# sends: the share of his army that marches with a raid; 0 for only a few. first: fighters he wants before he spends a lot on one building.
+# picks: how much he goes by what he has seen of your army when he trains, 0 to 1.
+# saves: raiders with less of their health than this turn back. yields: a raid turns back when what it meets is this many times as strong, 0 for never.
+# hunts: seconds between hunts for your gatherers, 0 for none.
+const LEVELS := {
+	"easy": {"name": "Easy", "about": "Sends a few of his people at a time and keeps the rest at home.",
+		"people": [12, 90.0], "beasts": [6, 170.0], "fetchers": [1, INF], "sooner": 1.0, "sends": 0.0, "first": 0, "picks": 0.0, "saves": 0.0, "yields": 0.0, "hunts": 0.0},
+	"normal": {"name": "Normal", "about": "Marches with half his army, and pulls his heroes out in time.",
+		"people": [18, 45.0], "beasts": [9, 100.0], "fetchers": [2, 240.0], "sooner": 0.85, "sends": 0.5, "first": 6, "picks": 0.5, "saves": 0.25, "yields": 0.0, "hunts": 0.0},
+	"hard": {"name": "Hard", "about": "Marches with most of his army, answers what you train, hunts your gatherers and knows when to retreat.",
+		"people": [28, 25.0], "beasts": [14, 60.0], "fetchers": [2, 100.0], "sooner": 0.7, "sends": 0.8, "first": 9, "picks": 1.0, "saves": 0.35, "yields": 1.8, "hunts": 110.0},
+}
+const COSTLY := 2400      # what counts as a lot for one building
+const FAST := 3.2         # how quick a beast has to be to hunt gatherers
+const REMEMBERS := 150.0  # seconds for which he goes by an army he has seen
 const TIER_FROM := [0, 0, 330, 660, 1050, 1500]   # the game time from which he improves a school to each tier
 const LEVEL_WORTH := 1.6  # what a level counts for in a raid, on the scale of the monsters
 const BEAST_WORTH := 75.0 # and how much gold of beast counts as one point
 const FIRST_SCOUT := 25.0
 const SCOUT_PAUSE := 30.0
 
+var me := Data.ENEMY      # the side he plays; yours only in tests
+var level: Dictionary = LEVELS.normal
 var realm := {}
 var mine := ""            # his building for gold, and who fetches it
 var schools: Array = []   # the kinds of buildings his people learn in
@@ -24,12 +39,21 @@ var known := {}           # your buildings his side has seen: id -> building
 var scouts: Array = []
 var next_scout := FIRST_SCOUT
 var found_at := -1.0      # when he first saw your base
+var met := {}             # your fighters his side has seen lately: id -> {time, flies, shoots}
+var prey := {}            # your gatherers: id -> where and when he last saw them
+var hunters: Array = []
+var next_hunt := 240.0
+
+
+func _init(side: int = Data.ENEMY) -> void:
+	me = side
 
 
 ## Takes up a realm, before the match begins.
-func play(sim, id: String) -> void:
+func play(sim, id: String, how: String = "normal") -> void:
+	level = LEVELS[how]
 	realm = Realms.ALL[id]
-	sim.join(realm, Realms.people(realm), ME)
+	sim.join(realm, Realms.people(realm), me)
 	schools = []
 	for who in realm.people.values():
 		if not who.needs[0] in schools:
@@ -45,33 +69,69 @@ func tick(sim) -> void:
 		if not known[id].alive:
 			known.erase(id)
 	for b in sim.buildings:
-		if b.team != ME and b.alive and not b.hidden and not b.def.has("wall"):
+		if b.team != me and b.alive and not b.hidden and not b.def.has("wall") and not b.def.has("roams"):
 			if known.is_empty() and found_at < 0.0:
 				found_at = sim.time
-				sim.say("The warchief's scouts have found you!")
+				if me == Data.ENEMY:
+					sim.say("The warchief's scouts have found you!")
 			known[b.id] = b
+	_watch(sim)
 	_scout(sim)
+	_withdraw(sim)
+	_hunt(sim)
 	_command(sim)
-	if sim.has_building("stronghold", ME):
-		_build(sim, sim.work_rate(ME))
-		_recruit(sim, sim.work_rate(ME))
+	if hall(sim) != null:
+		_build(sim, sim.work_rate(me))
+		_recruit(sim, sim.work_rate(me))
 		_forge(sim)
 		_call(sim)
 		_teach(sim)
 
 
+## His hall, or nothing once it has fallen.
+func hall(sim):
+	for b in sim.buildings:
+		if b.team == me and b.alive and b.kind in ["stronghold", "hall"]:
+			return b
+	return null
+
+
+## Remembers what his side sees of your army and your gatherers.
+func _watch(sim) -> void:
+	for u in sim.units:
+		if u.team == me or not u.alive or u.hidden or u.inside != null:
+			continue
+		if u.gathers():
+			prey[u.id] = {"pos": u.pos, "time": sim.time}
+		elif u.stats.attacks > 0:
+			met[u.id] = {"time": sim.time, "flies": u.flies(), "shoots": u.stats.range > 2.0}
+	for book in [met, prey]:
+		for id in book.keys():
+			if sim.time - book[id].time > REMEMBERS:
+				book.erase(id)
+
+
+## What a fighter counts for in a raid.
+func worth(u) -> float:
+	if u.level > 0:
+		return u.level * LEVEL_WORTH * realm.get("worth", 1.0)
+	if Data.BEASTS.has(u.kind):
+		return Data.BEASTS[u.kind].cost / BEAST_WORTH / Data.BEASTS[u.kind].get("count", 1)
+	return Data.MONSTERS[u.kind].cost if Data.MONSTERS.has(u.kind) else 0.0
+
+
 func has_all_schools(sim) -> bool:
-	return schools.all(func(k): return sim.has_building(k, ME))
+	return schools.all(func(k): return sim.has_building(k, me))
 
 
 ## His trained people, wherever they are.
 func band(sim) -> Array:
-	return sim.units.filter(func(u): return u.team == ME and u.alive and (u.kind == "commoner" or Data.CLASSES.has(u.kind)))
+	return sim.units.filter(func(u): return u.team == me and u.alive and (u.kind == "commoner" or Data.CLASSES.has(u.kind)))
 
 
 ## The beasts he has bought. The monsters of the huts are not among them.
 func pack(sim) -> Array:
-	return sim.units.filter(func(u): return u.team == ME and u.alive and Data.BEASTS.has(u.kind) and not u.gathers())
+	return sim.units.filter(func(u): return u.team == me and u.alive and Data.BEASTS.has(u.kind) and not u.gathers())
 
 
 # --- base ----------------------------------------------------------------
@@ -83,48 +143,50 @@ func _build(sim, rate: float) -> void:
 			return
 		build = {"kind": kind, "progress": 0.0, "spent": 0}
 	var def: Dictionary = Data.BUILDINGS[build.kind]
-	var r: Array = sim._advance(build.progress, build.spent, def.cost, rate / def.time, ME)
+	var r: Array = sim._advance(build.progress, build.spent, def.cost, rate / def.time, me)
 	build.progress = r[0]
 	build.spent = r[1]
 	if build.progress < 1.0:
 		return
 	var at := _site(sim, build.kind)
 	if at.x < 0:
-		sim.purse[ME] += build.spent
+		sim.purse[me] += build.spent
 		build = {}
 		return
-	var b = sim.add_building(build.kind, ME, at)
+	var b = sim.add_building(build.kind, me, at)
 	if b.def.has("gathers"):
-		sim.add_unit(b.def.gathers, 0, ME, sim.beside(b, b.pos + Vector2(0, 3)))
+		sim.add_unit(b.def.gathers, 0, me, sim.beside(b, b.pos + Vector2(0, 3)))
 	build = {}
 
 
 func _wanted(sim) -> String:
 	var have := {}
 	for b in sim.buildings:
-		if b.team == ME:
+		if b.team == me:
 			have[b.kind] = have.get(b.kind, 0) + 1
-	var home: String = realm.homes[1] if sim.missing(realm.homes[1], ME).is_empty() else realm.homes[0]
+	var home: String = realm.homes[1] if sim.missing(realm.homes[1], me).is_empty() else realm.homes[0]
 	if not have.has(home) and not realm.homes.any(func(h): return have.has(h)):
 		return home
-	var rooms: Vector2i = sim.housing(ME)
+	var rooms: Vector2i = sim.housing(me)
 	for kind in realm.plan:
 		if have.get(kind, 0) > 0:
 			have[kind] -= 1
-		elif sim.missing(kind, ME).is_empty():
+		elif sim.missing(kind, me).is_empty():
+			if Data.BUILDINGS[kind].cost >= COSTLY and band(sim).size() + pack(sim).size() < level.first and sim.purse[me] < Data.BUILDINGS[kind].cost * 2:
+				return ""  # an army first
 			return kind if rooms.y - Data.BUILDINGS[kind].housing <= rooms.x else home
 	return home if rooms.y > rooms.x else ""
 
 
 ## A spot near his hall with a way around it on every side. Towers go toward the middle of the map.
 func _site(sim, kind: String) -> Vector2i:
-	var hall = sim.buildings.filter(func(b): return b.kind == "stronghold" and b.team == ME)[0]
+	var home = hall(sim)
 	var size: int = Data.BUILDINGS[kind].size
 	var best := Vector2i(-1, -1)
 	var least := INF
 	for i in 120:
-		var at: Vector2i = hall.cell + Vector2i(sim.rng.randi_range(-13, 13), sim.rng.randi_range(-13, 13))
-		if not sim.can_place(kind, at, ME):
+		var at: Vector2i = home.cell + Vector2i(sim.rng.randi_range(-13, 13), sim.rng.randi_range(-13, 13))
+		if not sim.can_place(kind, at, me):
 			continue
 		var room := true
 		for y in range(-1, size + 1):
@@ -132,7 +194,7 @@ func _site(sim, kind: String) -> Vector2i:
 				room = room and sim.is_free(at + Vector2i(x, y))
 		if not room:
 			continue
-		var d: float = Vector2(at).distance_to(Vector2(sim.SIZE, sim.SIZE) * 0.5 if Data.BUILDINGS[kind].has("weapon") else hall.pos)
+		var d: float = Vector2(at).distance_to(Vector2(sim.SIZE, sim.SIZE) * 0.5 if Data.BUILDINGS[kind].has("weapon") else home.pos)
 		if d < least:
 			least = d
 			best = at
@@ -147,90 +209,116 @@ func _recruit(sim, rate: float) -> void:
 				continue
 			orders[i] = {"kind": kind, "progress": 0.0, "spent": 0}
 		var o: Dictionary = orders[i]
-		var def: Dictionary = sim.recruit_def(o.kind, ME)
-		var from: Array = sim.buildings.filter(func(b): return b.team == ME and b.alive and b.kind == def.needs[0])
+		var def: Dictionary = sim.recruit_def(o.kind, me)
+		var from: Array = sim.buildings.filter(func(b): return b.team == me and b.alive and b.kind == def.needs[0])
 		if from.is_empty():
-			sim.purse[ME] += o.spent
+			sim.purse[me] += o.spent
 			orders[i] = {}
 			continue
-		var r: Array = sim._advance(o.progress, o.spent, def.cost, rate / def.time, ME)
+		var r: Array = sim._advance(o.progress, o.spent, def.cost, rate / def.time, me)
 		o.progress = r[0]
 		o.spent = r[1]
 		if o.progress >= 1.0:
-			sim._arrive(o.kind, from[sim.rng.randi() % from.size()], ME)
+			sim._arrive(o.kind, from[sim.rng.randi() % from.size()], me)
 			orders[i] = {}
 
 
 ## Schools first; while there is one, everyone but the first few waits for the others.
 func _next_person(sim) -> String:
 	var have := band(sim).size()
-	if have >= mini(MOST, 4 + floori(sim.time / GROWS)) * realm.get("crowd", 1.0) or (not has_all_schools(sim) and have >= 4):
+	if have >= mini(level.people[0], 4 + floori(sim.time / level.people[1])) * realm.get("crowd", 1.0) or (not has_all_schools(sim) and have >= 4):
 		return ""
-	var open: Array = realm.people.keys().filter(func(k): return sim.can_recruit(k, ME) and realm.people[k].cost <= maxi(300, sim.purse[ME]) \
-		and sim.buildings.any(func(b): return b.team == ME and b.kind == realm.people[k].needs[0] and b.trainees.size() < Data.TRAIN_SLOTS))
-	return open[sim.rng.randi() % open.size()] if not open.is_empty() else ""
+	var open: Array = realm.people.keys().filter(func(k): return sim.can_recruit(k, me) and realm.people[k].cost <= maxi(300, sim.purse[me]) \
+		and sim.buildings.any(func(b): return b.team == me and b.kind == realm.people[k].needs[0] and b.trainees.size() < Data.TRAIN_SLOTS))
+	return _pick(sim, open)
+
+
+## One of these kinds. The more he has seen of your army, the rather one that is good against it.
+func _pick(sim, open: Array) -> String:
+	var best := ""
+	var most := -INF
+	var flyers := 0.0
+	var shooters := 0.0
+	for m in met.values():
+		flyers += 1.0 / met.size() if m.flies else 0.0
+		shooters += 1.0 / met.size() if m.shoots else 0.0
+	for kind in open:
+		var beast: bool = Data.BEASTS.has(kind)
+		var stats: Dictionary = Data.BEASTS[kind] if beast else Data.CLASSES[realm.people[kind].class]
+		var flies: bool = stats.get("flies", false)
+		var shoots: bool = stats.range > 2.0
+		var likes := 0.0
+		if not met.is_empty():
+			likes += (2.0 if shoots or flies else -1.0) * flyers       # someone has to reach them
+			likes += (1.0 if stats.speed >= 3.0 else 0.0) * shooters   # be upon the archers before they have shot twice
+			likes += (0.6 if flies else 0.0) * (1.0 - shooters)        # swords cannot reach the sky
+		likes = likes * level.picks + sim.rng.randf()
+		if likes > most:
+			most = likes
+			best = kind
+	return best
 
 
 func _next_beast(sim) -> String:
-	var fetchers: int = sim.units.filter(func(u): return u.team == ME and u.gathers()).size()
-	var mines: int = sim.buildings.filter(func(b): return b.team == ME and b.kind == mine).size()
-	if mines > 0 and fetchers < mines + (1 if sim.time > 240.0 else 0):
+	var fetchers: int = sim.units.filter(func(u): return u.team == me and u.gathers()).size()
+	var mines: int = sim.buildings.filter(func(b): return b.team == me and b.kind == mine).size()
+	if mines > 0 and fetchers < maxi(mines + (1 if sim.time > 240.0 else 0), mines * level.fetchers[0] if sim.time > level.fetchers[1] else 0):
 		var kinds: Array = realm.menu.monstrous.filter(func(k): return Data.GATHERERS.has(k))
 		return kinds[sim.rng.randi() % kinds.size()]
-	if not has_all_schools(sim) or pack(sim).size() >= mini(MOST_BEASTS, 1 + floori(sim.time / BEASTS_GROW)):
+	if not has_all_schools(sim) or pack(sim).size() >= mini(level.beasts[0], 1 + floori(sim.time / level.beasts[1])):
 		return ""
-	var open: Array = realm.menu.monstrous.filter(func(k): return not Data.GATHERERS.has(k) and sim.can_recruit(k, ME) and Data.BEASTS[k].cost <= sim.purse[ME])
-	return open[sim.rng.randi() % open.size()] if not open.is_empty() else ""
+	var open: Array = realm.menu.monstrous.filter(func(k): return not Data.GATHERERS.has(k) and sim.can_recruit(k, me) and Data.BEASTS[k].cost <= sim.purse[me])
+	return _pick(sim, open)
 
 
 ## Sends everyone who can still learn something to school, and improves the schools with what is left.
 func _teach(sim) -> void:
 	for b in sim.buildings:
-		if b.team != ME or not b.kind in schools:
+		if b.team != me or not b.kind in schools:
 			continue
 		b.target_level = b.cap()
 		var room: int = Data.TRAIN_SLOTS - b.trainees.size() - sim.units.filter(func(u): return u.goal_building == b).size()
 		for u in band(sim):
-			if room <= 0 or sim.purse[ME] < 200:
+			if room <= 0 or sim.purse[me] < 200:
 				break
 			if u.guard and u.inside == null and u.order == "idle" and u.target == null and sim.can_train(u, b):
 				sim.order_train([u], b)
 				room -= 1
-		if has_all_schools(sim) and b.tier < Data.TIER_CAP.size() - 1 and sim.time > TIER_FROM[b.tier + 1] and sim.purse[ME] > Data.UPGRADE_COST[b.tier] + 400:
+		if has_all_schools(sim) and b.tier < Data.TIER_CAP.size() - 1 and sim.time > TIER_FROM[b.tier + 1] * level.sooner and sim.purse[me] > Data.UPGRADE_COST[b.tier] + 400:
 			sim.upgrade(b)
 
 
 func _forge(sim) -> void:
 	for b in sim.buildings:
-		if b.team == ME and b.def.has("crafts"):
+		if b.team == me and b.def.has("crafts"):
 			for id in Data.CRAFTS:
-				if sim.purse[ME] > 1200:
+				if sim.purse[me] > 1200:
 					sim.start_craft(b, id)
 
 
 ## Abilities where they do the most: in the thick of a fight, or over your walls.
 func _call(sim) -> void:
 	for id in realm.powers:
-		if not sim.power_ready(id, ME):
+		if not sim.power_ready(id, me):
 			continue
 		var best = null
 		var most := 0
 		for u in sim.units:
-			if u.team != ME or not u.alive or u.inside != null or u.gathers():
+			if u.team != me or not u.alive or u.inside != null or u.gathers():
 				continue
 			var fights: bool = u.target != null and sim.time - u.struck < 3.0
 			var near: Array = []
 			match id:
 				"rally", "frenzy":
 					if fights:
-						near = sim.power_catch(id, u.pos, ME)
+						near = sim.power_catch(id, u.pos, me)
 				"mercy":
 					if fights and u.hp * 4 < u.max_hp * 3:
-						near = sim.power_catch(id, u.pos, ME).filter(func(o): return o.hp * 5 < o.max_hp * 4)
+						near = sim.power_catch(id, u.pos, me).filter(func(o): return o.hp * 5 < o.max_hp * 4)
 				"wings":
 					var to := goal(u.pos)
 					if not u.guard and to.x >= 0.0 and to.distance_to(u.pos) < 22.0 and to.distance_to(u.pos) > 3.0:
-						near = sim.power_catch(id, u.pos, ME)
+						near = sim.power_catch(id, u.pos, me)
 				"avatar", "swarm":
 					# With a raid that has arrived, or when his own base is under attack.
 					if fights and (u.guard or goal(u.pos).distance_to(u.pos) < 12.0):
@@ -239,7 +327,7 @@ func _call(sim) -> void:
 				most = near.size()
 				best = u
 		if most >= (2 if id == "wings" else 3):
-			sim.use_power(id, best.pos, ME)
+			sim.use_power(id, best.pos, me)
 
 
 # --- scouting and war ----------------------------------------------------
@@ -247,7 +335,7 @@ func _call(sim) -> void:
 func _scout(sim) -> void:
 	scouts = scouts.filter(func(u): return u.alive)
 	if scouts.size() < (2 if known.is_empty() else 1) and sim.time >= next_scout:
-		var free: Array = sim.units.filter(func(u): return u.team == ME and u.kind == "goblin" and u.guard and u.target == null)
+		var free: Array = sim.units.filter(func(u): return u.team == me and u.kind == "goblin" and u.guard and u.target == null)
 		if not free.is_empty():
 			var u = free[sim.rng.randi() % free.size()]
 			u.guard = false
@@ -266,7 +354,7 @@ func _unseen(sim, from: Vector2) -> Vector2:
 	var least := INF
 	for y in range(6, sim.SIZE, 9):
 		for x in range(6, sim.SIZE, 9):
-			if not sim.sights[ME].knows(Vector2i(x, y)):
+			if not sim.sights[me].knows(Vector2i(x, y)):
 				var d: float = from.distance_to(Vector2(x, y)) + sim.rng.randf() * 40.0
 				if d < least:
 					least = d
@@ -283,23 +371,75 @@ func goal(from: Vector2) -> Vector2:
 	return best
 
 
-## The trained people and beasts who march with a raid, for up to this much of its strength.
+## The trained people and beasts who march with a raid, for up to this much of its strength, or for his usual share of them all.
 func muster(sim, strength: float) -> Array:
-	var free := (band(sim).filter(func(u): return u.level >= 2) + pack(sim)).filter(func(u): return u.guard and u.inside == null and u.order in ["idle", "amove"] and u.target == null)
+	var free := (band(sim).filter(func(u): return u.level >= 2) + pack(sim)).filter(func(u): return u.guard and u.inside == null and u.order in ["idle", "amove"] and u.target == null and u.hp >= u.max_hp * level.saves * 1.5)
 	var out: Array = []
+	if level.sends > 0.0:
+		strength = maxf(strength, free.reduce(func(a, u): return a + worth(u), 0.0) * level.sends + 0.01)
 	for u in free:
-		var worth: float = u.level * LEVEL_WORTH * realm.get("worth", 1.0) if u.level > 0 else Data.BEASTS[u.kind].cost / BEAST_WORTH / Data.BEASTS[u.kind].get("count", 1)
-		if out.is_empty() or strength >= worth:
-			strength -= worth
+		if out.is_empty() or strength >= worth(u):
+			strength -= worth(u)
 			u.guard = false
 			out.append(u)
 	return out
 
 
+## Sends one of them home, to stay there as a guard.
+func _recall(sim, u) -> void:
+	u.guard = true
+	u.pace = INF
+	u.target = null
+	sim.order_move([u], u.home)
+
+
+## Turns back whoever is badly hurt, heroes above all, and a whole raid that has met too much.
+func _withdraw(sim) -> void:
+	if level.saves <= 0.0:
+		return
+	var out := (band(sim) + pack(sim)).filter(func(u): return not u.guard and u.inside == null and u.turned <= 0.0 and u.expires == INF)
+	var foes: Array = sim.units.filter(func(u): return u.team != me and u.alive and not u.hidden and u.inside == null and u.stats.attacks > 0) if level.yields > 0.0 and not out.is_empty() else []
+	for u in out:
+		var hero: bool = u.build.get("most", 0) == 1
+		if (hero or level.yields > 0.0) and u.hp < u.max_hp * level.saves * (1.3 if hero else 1.0):
+			_recall(sim, u)
+		elif level.yields > 0.0 and u.target != null:
+			var with: float = 0.0
+			for o in sim.units:
+				if o.team == me and o.alive and o.inside == null and o.pos.distance_to(u.pos) < 10.0:
+					with += worth(o) * o.hp / o.max_hp
+			var against := 0.0
+			for o in foes:
+				if o.pos.distance_to(u.pos) < 10.0:
+					against += worth(o) * o.hp / o.max_hp
+			if against > with * level.yields:
+				_recall(sim, u)
+
+
+## A few quick beasts go for your gatherers where he saw them last.
+func _hunt(sim) -> void:
+	hunters = hunters.filter(func(u): return u.alive and not u.guard)
+	if level.hunts <= 0.0 or sim.time < next_hunt or prey.is_empty() or not hunters.is_empty():
+		return
+	var quick := pack(sim).filter(func(u): return u.guard and u.order == "idle" and u.target == null and u.stats.speed >= FAST and u.hp >= u.max_hp * 0.7)
+	if quick.size() < 2:
+		return
+	next_hunt = sim.time + level.hunts
+	hunters = quick.slice(0, 4)
+	var last: Dictionary = prey.values().reduce(func(a, b): return a if a.time >= b.time else b)
+	for u in hunters:
+		u.guard = false
+	sim.order_move(hunters, last.pos, true)
+
+
 func _command(sim) -> void:
+	# Hunters who find nobody there come home again.
+	for u in hunters:
+		if u.order == "idle" and u.target == null:
+			_recall(sim, u)
 	# Raiders who are done go for the next thing they know of, or look for one.
 	for u in sim.units:
-		if u.team == ME and not u.guard and u.alive and u.order == "idle" and u.target == null and u.turned <= 0.0 and u.stats.attacks > 0 and u.inside == null and not u in scouts:
+		if u.team == me and not u.guard and u.alive and u.order == "idle" and u.target == null and u.turned <= 0.0 and u.stats.attacks > 0 and u.inside == null and not u in scouts:
 			var to := goal(u.pos)
 			if to.x >= 0.0 and to.distance_to(u.pos) < 3.0:
 				continue
@@ -309,7 +449,7 @@ func _command(sim) -> void:
 				sim.order_move([u], to, true)
 	# Whoever comes near his base meets the whole band.
 	for foe in sim.units:
-		if foe.team != ME and not foe.hidden and foe.inside == null and sim.buildings.any(func(b): return b.team == ME and b.pos.distance_to(foe.pos) < 11.0):
+		if foe.team != me and not foe.hidden and foe.inside == null and sim.buildings.any(func(b): return b.team == me and b.pos.distance_to(foe.pos) < 11.0):
 			var ready := (band(sim).filter(func(u): return u.level > 0) + pack(sim)).filter(func(u): return u.guard and u.inside == null and u.order == "idle" and u.target == null and u.pos.distance_to(foe.pos) < 40.0 and u.home.distance_to(foe.pos) < 40.0)
 			if not ready.is_empty():
 				sim.order_move(ready, foe.pos, true)

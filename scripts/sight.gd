@@ -93,8 +93,13 @@ static func _within(t, area: Array, more: float = 0.0) -> bool:
 ## How far a unit or building sees.
 func _reach(t) -> float:
 	if t.is_building:
-		return (6.0 if night else 10.0) + t.size
+		return maxf((6.0 if night else 10.0) + t.size, t.def.light[0] if t.def.has("light") else 0.0)
 	return NIGHT[t.sense()] if night else maxf(FAR, t.stats.range + 1.0)
+
+
+## How far it sees inside a foe's darkness.
+static func _gropes(t) -> float:
+	return t.def.pierces if t.is_building and t.def.has("pierces") else BLIND + t.radius()
 
 
 ## Sonar calls every few seconds. At night it also learns the lie of the land; who is out there, see refresh(). Returns who called.
@@ -150,9 +155,9 @@ func refresh(sim) -> void:
 			_light(found, t.pos, _reach(t))
 		for g in theirs:
 			_copy_round(before, found, g)
-		var groping := mine.filter(func(t): return _within(t, theirs, BLIND + t.radius()))
+		var groping := mine.filter(func(t): return _within(t, theirs, _gropes(t)))
 		for t in groping:
-			_light(found, t.pos, BLIND + t.radius())
+			_light(found, t.pos, _gropes(t))
 		for l in sim.lights:
 			if not l.seen[team] and _has(found, Vector2i(l.pos.floor())):
 				l.seen[team] = true
@@ -169,8 +174,8 @@ func refresh(sim) -> void:
 			_copy_round(nothing, known, g)
 			_copy_round(nothing, shown, g)
 		for t in groping:
-			_light(known, t.pos, BLIND + t.radius())
-			_light(shown, t.pos, BLIND + t.radius())
+			_light(known, t.pos, _gropes(t))
+			_light(shown, t.pos, _gropes(t))
 			if team == Data.PLAYER and not warned and _within(t, theirs):
 				warned = true
 				var tower: bool = theirs.any(func(g): return g[3].is_building and _within(t, [g]))

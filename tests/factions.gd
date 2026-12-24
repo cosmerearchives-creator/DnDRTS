@@ -78,6 +78,10 @@ func _play() -> void:
 	m.refresh()
 	await frames(3)
 	expect(m.cards.size() == 4 and m.all.chosen == "crown" and not m.start_button.disabled, "the three realms and free play are always there, the Crown first")
+	expect(m.all.level == "normal" and m.levels.size() == 3, "the warchief plays on normal at first")
+	await tap(m.levels.hard)
+	expect(m.all.level == "hard" and m.level_about.text != "", "tapping Hard chooses it")
+	await shot("f0_levels.png")
 	await shot("f1_empty.png")
 	await tap(named(m, "New faction"))
 	expect(m.start_button.disabled, "an empty faction cannot be saved")
@@ -111,6 +115,7 @@ func _play() -> void:
 	await tap(m.start_button)
 	await frames(10)
 	expect(main.muster == null and main.hud.visible and main.sim.time > time, "Start begins the match")
+	expect(main.sim.rival.level.name == "Hard" and Factions.load_all().level == "hard", "on the level chosen, which is kept for the next one")
 	expect(main.sim.builds.keys() == ["unit_0", "unit_1"], "with only the faction's units")
 	expect(View.TEAM[0] == Factions.COLOURS[1] and View.TEAM[1] != Factions.COLOURS[1], "under its own colour")
 	var sim = main.sim

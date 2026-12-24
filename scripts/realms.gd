@@ -22,10 +22,10 @@ const ALL := {
 		"twist": "Towers and walls open with the first housing.",
 		"needs": {"tower": ["house"]},
 		"last": "citadel", "homes": ["house", "manor"], "hall": ["hall", "Town Hall"],
-		"plan": ["vault", "barracks", "chapel", "tower", "menagerie", "vault", "tower", "roost", "forge", "citadel", "tower", "suntower", "altar", "suntower"],
+		"plan": ["vault", "barracks", "chapel", "tower", "menagerie", "vault", "tower", "beacon", "roost", "forge", "citadel", "tower", "suntower", "altar", "suntower"],
 		"powers": ["rally", "mercy"],
 		"menu": {"operational": ["house", "barracks", "vault", "menagerie", "chapel", "forge", "roost", "citadel", "manor"],
-			"tactical": ["wall", "tower", "suntower", "altar"], "intelligent": [], "monstrous": ["aurochs", "hound", "bear", "griffin", "mammoth"]},
+			"tactical": ["wall", "tower", "beacon", "suntower", "altar"], "intelligent": [], "monstrous": ["aurochs", "hound", "bear", "griffin", "mammoth"]},
 		"start": ["man_at_arms", "man_at_arms", "man_at_arms", "longbowman", "longbowman"],
 		# plan: what the warchief builds, in this order, when he plays the realm. homes: housing, plain and better.
 		# class, what they wear, extra effects. starts: the level they arrive with. most: how many at the same time. gloom: how far darkness reaches around them. sense: how they find their way at night.
@@ -44,10 +44,10 @@ const ALL := {
 		"twist": "The caster school opens with the first housing.",
 		"needs": {"gloom": ["pact"]},
 		"last": "sanctum", "homes": ["quarters", "palace"], "hall": ["obsidian", "Obsidian Hall"],
-		"plan": ["furnace", "brandyard", "pact", "spitter", "pit", "furnace", "spitter", "spire", "brandforge", "sanctum", "spitter", "pyre", "gloom", "idol", "pyre"],
+		"plan": ["furnace", "brandyard", "pact", "spitter", "pit", "furnace", "spitter", "brazier", "spire", "brandforge", "sanctum", "spitter", "pyre", "gloom", "idol", "pyre"],
 		"powers": ["wings", "avatar"],
 		"menu": {"operational": ["quarters", "brandyard", "furnace", "pit", "pact", "brandforge", "spire", "sanctum", "palace"],
-			"tactical": ["bonewall", "spitter", "gloom", "pyre", "idol"], "intelligent": [], "monstrous": ["fiend", "witch", "hellhound", "imp", "wyvern", "colossus"]},
+			"tactical": ["bonewall", "spitter", "brazier", "gloom", "pyre", "idol"], "intelligent": [], "monstrous": ["fiend", "witch", "hellhound", "imp", "wyvern", "colossus"]},
 		"start": ["brandguard", "brandguard", "brandguard", "cultist", "cultist"],
 		"people": {
 			"brandguard": {"name": "Brandguard", "class": "barbarian", "look": "brandguard", "cost": 90, "needs": ["brandyard"], "gear": ["war_axe", "", "studded_leather"], "perks": {"hp": 0.1, "drain": 0.06}, "about": "Rages, drinks a little life with every blow, and hits hardest when a foe is nearly down."},
@@ -68,10 +68,10 @@ const ALL := {
 		"last": "throne", "homes": ["warren", "greatwarren"], "hall": ["goblinhall", "Chieftain's Hall"],
 		# crowd: how many more the warchief keeps than with other realms. worth: what one of them counts for in a raid.
 		"crowd": 1.7, "worth": 0.55,
-		"plan": ["loot", "warcamp", "kennel", "bombtower", "bombshop", "loot", "bombtower", "batroost", "throne", "bombtower", "tunnel", "bombtower", "bombtower"],
+		"plan": ["loot", "warcamp", "kennel", "bombtower", "lantern", "bombshop", "loot", "bombtower", "lantern", "batroost", "throne", "bombtower", "tunnel", "bombtower", "bombtower"],
 		"powers": ["frenzy", "swarm"],
 		"menu": {"operational": ["warren", "warcamp", "kennel", "loot", "bombshop", "batroost", "throne", "greatwarren"],
-			"tactical": ["palisade", "bombtower", "tunnel"], "intelligent": [], "monstrous": ["witch", "gobhound", "gobbat"]},
+			"tactical": ["palisade", "lantern", "bombtower", "tunnel"], "intelligent": [], "monstrous": ["witch", "gobhound", "gobbat"]},
 		"start": ["skirmisher", "skirmisher", "skirmisher", "skirmisher", "skirmisher", "skirmisher", "berserker", "berserker"],
 		# count: how many come for the price. throws: what flies when they attack. kicks: how many attacks they take turns with.
 		# blink: from how far away they teleport to whoever they attack. 6 is the reach of most casters.

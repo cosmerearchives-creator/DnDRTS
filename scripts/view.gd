@@ -174,6 +174,8 @@ func _draw() -> void:
 			_footprint(self, s.cell, s.size, Color(1, 1, 1, 0.22))
 			if s.def.has("gloom"):
 				_ring(s.pos, s.def.gloom, Color("b58cff"))
+			if s.def.has("light"):
+				_ring(s.pos, s.def.get("burns", s.def.light[0]), s.def.light[1])
 	for e in sim.effects:
 		if e.type == "tunnels":
 			_tunnels(e)
@@ -238,6 +240,8 @@ func _draw_over() -> void:
 		_footprint(over, at, def.size, Color(0.2, 1, 0.3, 0.5) if ok else Color(1, 0.2, 0.2, 0.5))
 		if def.has("gloom"):
 			_ring(Vector2(at) + Vector2.ONE * def.size * 0.5, def.gloom, Color("b58cff"), over)
+		if def.has("light"):
+			_ring(Vector2(at) + Vector2.ONE * def.size * 0.5, def.get("burns", def.light[0]), def.light[1], over)
 	if main.aiming != "" and (not main.touch or not main.touches.is_empty()):
 		_ring(main.mouse_cell(), Data.POWERS[main.aiming].r, Color.GOLD, over)
 	if main.dragging and not main.placing and main.aiming == "":
@@ -281,7 +285,7 @@ func _ore(c: Vector2i, amount: int, screen: Rect2) -> void:
 	var flip := -1.0 if h % 2 == 0 else 1.0
 	p += Vector2(floori(h / 8.0) % 15 - 7, floori(h / 128.0) % 9 - 4)
 	var grow: float = a[2] * (0.8 + (floori(h / 2048.0) % 5) * 0.08)
-	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
+	draw_texture_rect_region(Art.SHEETS[a[3]], Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
 
 
 ## Draws an atlas sprite with its anchor at p, in the current transform.

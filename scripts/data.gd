@@ -13,6 +13,7 @@ const TIER_CAP := [0, 3, 6, 10, 15, 20]        # highest level each building tie
 const UPGRADE_COST := [0, 800, 1600, 3000, 5000]   # cost to leave tier 1, tier 2...
 const UPGRADE_TIME := 15.0
 const TRAIN_SLOTS := 5
+const SCORCH := 5.0                   # the fire that a brazier keeps on foes: 2 damage each second
 const BUILD_RADIUS := 4                # new buildings must be this close to your base
 
 # Positive housing is room for workers, negative is the workers a building needs.
@@ -44,7 +45,13 @@ const BUILDINGS := {
 		"about": "Holy fire over a long reach."},
 	"altar": {"name": "Dawn Altar", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["citadel"], "height": 96.0,
 		"about": "Gathers light for Dawn's Mercy. If it falls, the light is lost. It gathers at half speed while you are short of housing."},
+	# Light towers. light: how far it shines, day and night, and its colour. pierces: how far even inside a foe's darkness.
+	# burns: foes this close catch fire. roams: it may stand this close to any of your troops, and is no part of the base.
+	"beacon": {"name": "Dawn Beacon", "size": 1, "hp": 300, "cost": 700, "time": 10.0, "housing": -3, "needs": ["vault"], "height": 106.0, "light": [15.0, Color("ffcf6a")], "pierces": 9.0,
+		"about": "Shines 15 cells far, day and night. Even in a gloom tower's darkness it shows everything within 9."},
 	# The Ember Court's own.
+	"brazier": {"name": "Hellfire Brazier", "size": 1, "hp": 320, "cost": 700, "time": 10.0, "housing": -3, "needs": ["furnace"], "height": 84.0, "light": [10.0, Color("ff4a22")], "burns": 6.0,
+		"about": "Shines 10 cells far, day and night. Foes within 6 catch fire and burn until they leave. The fire is out while you are short of housing."},
 	"quarters": {"name": "Bound Quarters", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 60.0},
 	"furnace": {"name": "Soul Furnace", "size": 3, "hp": 350, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["quarters"], "height": 96.0, "gathers": "fiend",
 		"about": "A living oven. A Hoard Fiend eats the gold of fallen hoards and spits it out here."},
@@ -66,6 +73,8 @@ const BUILDINGS := {
 	"idol": {"name": "Burning Idol", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["sanctum"], "height": 98.0,
 		"about": "Gathers fire until the Burning God can send his Avatar. If it falls, the fire is lost. It gathers at half speed while you are short of housing."},
 	# The goblins' own.
+	"lantern": {"name": "Firefly Lantern", "size": 1, "hp": 90, "cost": 150, "time": 4.0, "housing": 0, "needs": ["warren"], "height": 66.0, "light": [8.0, Color("b8ff3a")], "roams": 6.0,
+		"about": "Shines 8 cells far, day and night. Plant it anywhere your troops are. It breaks easily."},
 	"warren": {"name": "Warrens", "size": 2, "hp": 180, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 52.0},
 	"warcamp": {"name": "War Camp", "size": 2, "hp": 260, "cost": 450, "time": 7.0, "housing": -4, "needs": ["warren"], "height": 62.0, "teaches": []},
 	"kennel": {"name": "Kennels", "size": 2, "hp": 260, "cost": 550, "time": 8.0, "housing": -5, "needs": ["warren"], "height": 48.0,

@@ -74,7 +74,8 @@ func _ready() -> void:
 
 
 ## Starts the match with a realm, with a faction of your own, or with everything when it is empty.
-func begin(with: Dictionary = {}) -> void:
+## how: how well the warchief plays, a row of LEVELS in rival.gd.
+func begin(with: Dictionary = {}, how: String = "normal") -> void:
 	faction = with
 	if faction.has("realm"):
 		var realm: Dictionary = Realms.ALL[faction.realm]
@@ -83,7 +84,7 @@ func begin(with: Dictionary = {}) -> void:
 		sim.builds = Factions.roster(faction, library)
 	# The warchief leads one of the other realms.
 	var others := Realms.ALL.keys().filter(func(id): return id != faction.get("realm", ""))
-	sim.rival.play(sim, others[randi() % others.size()])
+	sim.rival.play(sim, others[randi() % others.size()], how)
 	View.TEAM[Data.PLAYER] = Factions.COLOURS[faction.get("colour", 0)]
 	muster.queue_free()
 	muster = null

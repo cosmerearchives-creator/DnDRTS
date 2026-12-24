@@ -35,6 +35,7 @@ var buckets := {}
 var sights: Array    # what each side sees
 var sight: Sight     # yours
 var rival: Rival     # who plays the other side; nobody in most tests
+var partner: Rival   # who plays yours; only in tests that watch two of them
 
 var purse := [Data.START_GOLD, Data.START_GOLD]   # what each side has
 var gold: int:       # yours
@@ -350,9 +351,10 @@ func can_place(kind: String, at: Vector2i, team: int = Data.PLAYER) -> bool:
 					return false
 	var site := Rect2i(at, Vector2i.ONE * size)
 	for b in buildings:
-		if b.team == team and not b.def.has("wall") and Rect2i(b.cell, Vector2i.ONE * b.size).grow(Data.BUILD_RADIUS).intersects(site):
+		if b.team == team and not b.def.has("wall") and not b.def.has("roams") and Rect2i(b.cell, Vector2i.ONE * b.size).grow(Data.BUILD_RADIUS).intersects(site):
 			return true
-	return false
+	var roams: float = Data.BUILDINGS[kind].get("roams", 0.0)
+	return roams > 0.0 and units.any(func(u): return u.team == team and u.alive and u.inside == null and not u.gathers() and u.pos.distance_to(site.get_center()) <= roams)
 
 
 # --- player commands -----------------------------------------------------
@@ -688,6 +690,8 @@ func tick(dt: float) -> void:
 	_tick_production(dt * rates[Data.PLAYER])
 	if rival != null and ticks % 30 == 0:
 		rival.tick(self)
+	if partner != null and ticks % 30 == 15:
+		partner.tick(self)
 	buckets.clear()
 	for u in units:
 		if u.inside == null:
@@ -708,9 +712,9 @@ func tick(dt: float) -> void:
 	units = units.filter(func(u): return u.alive)
 	buildings = buildings.filter(func(b): return b.alive)
 	_tick_raids()
-	if not buildings.any(func(b): return b.team == Data.ENEMY):
+	if not buildings.any(func(b): return b.team == Data.ENEMY and not b.def.has("roams")):
 		result = "victory"
-	elif not buildings.any(func(b): return b.team == Data.PLAYER and not b.def.has("wall")):
+	elif not buildings.any(func(b): return b.team == Data.PLAYER and not b.def.has("wall") and not b.def.has("roams")):
 		result = "defeat"
 
 
@@ -764,7 +768,7 @@ func _arrive(kind: String, source, team: int) -> void:
 	var who: Dictionary = peoples[team].get(kind, {})
 	for i in who.get("count", 1) if not who.is_empty() else Data.BEASTS.get(kind, {}).get("count", 1):
 		var u = add_unit("commoner" if not who.is_empty() else kind, 0, team, out)
-		u.guard = team == Data.ENEMY
+		u.guard = team == Data.ENEMY or partner != null
 		if not who.is_empty():
 			u.build = who
 			if who.get("starts", 0) > 0:
@@ -808,6 +812,13 @@ func _tick_building(b, dt: float, rate: float) -> void:
 			if t != null:
 				b.cooldown = Data.ROUND
 				_strike(b, t, b.def.weapon, b.def.weapon.get("throws", "bolt"))
+	if b.def.has("burns") and rate >= 1.0 and ticks % 15 == b.id % 15:
+		for u in units:
+			if u.team != b.team and u.alive and u.inside == null and u.pos.distance_to(b.pos) <= b.def.burns + u.radius():
+				if u.burn_left <= 0.0:
+					u.burn_tick = time + 1.0
+					u.burn_by = b
+				u.burn_left = maxf(u.burn_left, Data.SCORCH)
 	if b.kind == "hut":
 		b.spawn_timer -= dt
 		if b.spawn_timer <= 0.0:
