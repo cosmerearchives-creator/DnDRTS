@@ -13,7 +13,9 @@ const HOLD := 0.5          # seconds to hold a tile to cancel it
 var main
 var wide := WIDTH          # sidebar width including any camera cutout
 var panel := PanelContainer.new()
+var map: Control      # the small one in the sidebar
 var gold_label := Label.new()
+var clock := Control.new()   # the time of day, with a sun or a moon
 var house_label := Label.new()
 var pages := {}
 var tabs := {}
@@ -42,6 +44,10 @@ var sell_button: Button
 var tiles := {}
 var held := ""
 var held_for := 0.0
+var teams := HBoxContainer.new()   # number groups for fingers: tap to select one, hold to make one
+var team_buttons := {}
+var joining := 0
+var joining_for := 0.0
 
 var powers := VBoxContainer.new()   # quick buttons for what is unlocked, on the left
 var quick := {}
@@ -79,8 +85,18 @@ func _ready() -> void:
 	panel.add_child(col)
 	_text(gold_label, 26, Color.GOLD)
 	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(gold_label)
-	var map := Minimap.new()
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	clock.custom_minimum_size = Vector2(66, 30)
+	clock.mouse_filter = MOUSE_FILTER_IGNORE
+	clock.draw.connect(_draw_clock)
+	top.add_child(clock)
+	gold_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(gold_label)
+	var even := Control.new()   # as wide as the clock, so the gold stays in the middle
+	even.custom_minimum_size = Vector2(30, 0)
+	top.add_child(even)
+	map = Minimap.new()
 	map.main = main
 	map.custom_minimum_size = Vector2(0, 128)
 	col.add_child(map)
@@ -147,6 +163,14 @@ func _ready() -> void:
 	actions.grow_vertical = GROW_DIRECTION_BEGIN
 	actions.offset_left = 12 + inset.x
 	actions.offset_bottom = -14
+	add_child(teams)
+	teams.add_theme_constant_override("separation", 6)
+	teams.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
+	teams.grow_vertical = GROW_DIRECTION_BEGIN
+	teams.offset_left = 12 + inset.x
+	teams.offset_bottom = -102
+	for i in 5:
+		_team_button(KEY_1 + i)
 	_action("place", "Place here", func(): main.confirm_place())
 	_action("cancel", "Cancel", func(): main.stop_placing(); main.aiming = "")
 	_action("army", "All\narmy", func(): main.select_army())
@@ -190,6 +214,8 @@ func covers(p: Vector2) -> bool:
 	for id in quick:
 		if quick[id].visible and quick[id].get_global_rect().has_point(p):
 			return true
+	if teams.visible and teams.get_global_rect().has_point(p):
+		return true
 	for k in act:
 		if act[k].visible and act[k].get_global_rect().has_point(p):
 			return true
@@ -242,6 +268,46 @@ func _button(text: String, action: Callable, min_size: Vector2) -> Button:
 	if action.is_valid():
 		b.pressed.connect(action)
 	return b
+
+
+func _team_button(key: int) -> void:
+	var b := _button("", Callable(), Vector2(66, 50))
+	b.button_down.connect(func(): joining = key; joining_for = 0.0)
+	b.pressed.connect(func():
+		if joining == key:  # otherwise the hold has done its work
+			if _team(key).is_empty():
+				main.sim.say("Hold %d to make the selected troops group %d" % [key - KEY_0, key - KEY_0])
+			else:
+				main.recall_group(key)
+		joining = 0)
+	teams.add_child(b)
+	team_buttons[key] = b
+
+
+func _team(key: int) -> Array:
+	return main.groups.get(key, []).filter(func(u): return u.alive)
+
+
+func _update_teams(delta: float) -> void:
+	if joining != 0 and not team_buttons[joining].is_pressed():
+		joining = 0
+	if joining != 0:
+		joining_for += delta
+		if joining_for >= HOLD:
+			if main.army().is_empty():
+				main.sim.say("Select the troops for group %d first" % (joining - KEY_0))
+			else:
+				main.set_group(joining, main.army())
+				main.sim.say("Group %d: %d" % [joining - KEY_0, main.army().size()])
+			joining = 0
+	teams.visible = main.touch and act.army.visible and (not main.army().is_empty() or team_buttons.keys().any(func(k): return not _team(k).is_empty()))
+	for key in team_buttons:
+		var who := _team(key)
+		var b: Button = team_buttons[key]
+		b.text = "%d" % (key - KEY_0) if who.is_empty() else "%d: %d" % [key - KEY_0, who.size()]
+		_lit(b, not who.is_empty() and main.selected.size() == who.size() and who.all(func(u): return u in main.selected))
+		if who.is_empty():
+			b.modulate = Color(1, 1, 1, 0.55)
 
 
 func _action(key: String, text: String, action: Callable) -> void:
@@ -557,6 +623,21 @@ func _building():
 	return null
 
 
+func _draw_clock() -> void:
+	var h: float = main.sim.hour()
+	var night: bool = main.sim.is_night()
+	var at := Vector2(9, 16)
+	if night:
+		clock.draw_circle(at, 8, Color("c9d6ff"))
+		clock.draw_circle(at + Vector2(4, -3), 7, Color("23262d"))
+	else:
+		clock.draw_circle(at, 5.5, Color("ffcf5a"))
+		for i in 8:
+			var way := Vector2.from_angle(TAU * i / 8.0)
+			clock.draw_line(at + way * 7.0, at + way * 9.5, Color("ffcf5a"), 1.5)
+	clock.draw_string(ThemeDB.fallback_font, Vector2(22, 22), "%02d:%02d" % [floori(h), floori(fmod(h, 1.0) * 6.0) * 10], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("c9d6ff") if night else Color("ffb070") if main.sim.darkness() > 0.0 else Color("e8d3a2"))
+
+
 func _change_target(by: int) -> void:
 	var b = _building()
 	if b != null:
@@ -574,6 +655,7 @@ func _process(delta: float) -> void:
 			held = ""
 	shown_gold = move_toward(shown_gold, sim.gold, maxf(200.0, absf(sim.gold - shown_gold) * 6.0) * delta)
 	gold_label.text = "%d gold" % roundi(shown_gold)
+	clock.queue_redraw()
 	var rooms: Vector2i = sim.housing()
 	house_label.text = "HOUSING %d / %d: half speed" % [rooms.y, rooms.x] if rooms.y > rooms.x else "Housing %d / %d used" % [rooms.y, rooms.x]
 	house_label.modulate = Color.TOMATO if rooms.y > rooms.x else Color("e8d3a2")
@@ -602,6 +684,7 @@ func _process(delta: float) -> void:
 	act.stop.visible = troops and act.army.visible
 	act.clear.visible = not main.selected.is_empty() and act.army.visible
 	_lit(act.attack, main.attack_mode)
+	_update_teams(delta)
 
 	messages.text = "\n".join(sim.messages.filter(func(m): return sim.time - m.time < 7.0).map(func(m): return m.text))
 	if main.placing:

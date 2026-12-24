@@ -19,7 +19,12 @@ var hp := 1
 var max_hp := 1
 var stats := {}
 var alive := true
-var hidden := false           # the other side cannot see it; see sight.gd
+var unseen := 0          # which sides cannot see it, one bit for each; see sight.gd
+var hidden: bool:        # you cannot see it; for what is yours: the warchief cannot
+	get:
+		return hidden_from(Data.ENEMY if team == Data.PLAYER else Data.PLAYER)
+	set(v):
+		hide_from(Data.ENEMY if team == Data.PLAYER else Data.PLAYER, v)
 
 var order := "idle"           # idle, move, amove, attack, force, train, harvest
 var dest := Vector2.ZERO
@@ -35,6 +40,7 @@ var repath := 0.0
 var stuck := 0.0
 var cooldown := 0.0
 var rounds := 0                # how many attacks it has begun
+var exposed := -1.0           # everyone sees it until then; see LONG in data.gd
 var struck := -9.0            # when the last attack began
 var think := 0.0
 var second_wind := 0.0
@@ -57,7 +63,8 @@ var asleep := 0.0
 var hexed := 0.0               # deals a quarter less
 var weak := 0.0                # deals half damage
 var feared := 0.0
-var turned := 0.0              # fights for the other side until then
+var turned := 0.0              # fights for another side until then
+var loyal := 0                 # and this is its own
 var marked := false            # the next blow against it does more
 var mocked := false            # its next blow does half
 var inspired := false          # its next blow does more
@@ -98,12 +105,25 @@ var gather := 0.0
 var ore_cell := Vector2i(-1, -1)
 
 
+func hidden_from(side: int) -> bool:
+	return unseen & (1 << side) != 0
+
+
+func hide_from(side: int, yes: bool) -> void:
+	unseen = unseen | (1 << side) if yes else unseen & ~(1 << side)
+
+
 func setup(new_kind: String, new_level: int) -> void:
 	kind = new_kind
 	level = new_level
 	size = SIZES.get(kind, 0.28)
 	refresh(true)
 	flying = stats.has("flies")
+
+
+## What helps it see at night: "night" for eyes that need no light, "sonar", "lantern", or nothing. See sight.gd.
+func sense() -> String:
+	return build.get("sense", "") if build.get("sense", "") != "" else stats.get("sense", "")
 
 
 func refresh(full_heal: bool) -> void:

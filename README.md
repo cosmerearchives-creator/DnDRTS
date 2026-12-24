@@ -6,15 +6,15 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 
 ## How to play
 
-1. Choose **The Crown**, **The Ember Court** or **The Goblins of Galra** (see below) and tap Start. The warchief plays one of the other two. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
+1. Choose **The Crown**, **The Ember Court** or **The Goblins of Galra** (see below) and tap Start. Above the list you choose how many rivals play against you and how well everyone plays. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
 2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls, towers, abilities and superpowers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
 3. Build housing, then a way to get gold and a barracks, in the order you like. A dim button says what it still needs; tap it to read all of it.
 4. People train on their own when you recruit them. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Select trained people and tap a school to teach them more.
-5. Destroy the warchief's base in the dead lands and the goblin outpost in the snow. His raids start after about 3.5 minutes, or later if his scouts take longer to find you.
+5. With rivals, the last player standing wins, and everyone plays for themselves. The warchief keeps to himself in the middle: beat him for his hoard, or leave him alone, but not for too long. With no rivals, he is the one you have to destroy, along with his goblin outpost in the snow.
 
 Gold is the only resource. Buildings need workers, and housing makes room for them: run short and everything you build or train takes twice as long. Your army needs no housing.
 
-The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
+Without rivals you play on The Three Lands, 128 by 128 cells of forest, dead lands and snow. With rivals it is The Ring, 160 by 160, with a home for three around the warchief, each with the same gold as near. Lakes, gold, lights and camps stay put; trees and rocks change every game. A map is one row in `scripts/maps.gd`.
 
 ## The Crown
 
@@ -27,6 +27,7 @@ Housing
 |     `- Griffin Roost (Griffin, and the map in the corner)
 |- Sunlit Vault (gold)
 |  |- Forge (better weapons and armor for everyone)
+|  |- Dawn Beacon (light)
 |  `- Chapel (Priest)
 `- Stone Wall, Ballista Tower      <- the Crown's bend: others need a barracks for these
 
@@ -52,6 +53,7 @@ Bound Quarters
 |  `- Hound Pit (Hellhound, Imp Swarm)
 |     `- Wyvern Spire (Wyvern, and the map in the corner)
 |- Soul Furnace (gold)
+|  |- Hellfire Brazier (light)
 |  `- Brand Forge
 `- Pact Circle (Demon Spawn Warlock, Gloom Tower)      <- the Court's bend: others need their gold first
 
@@ -77,6 +79,7 @@ Warrens
 |  `- Bat Roost (Giant Bats, and the map in the corner)
 |- Loot Pile (gold)
 |  `- Bomb Workshop (Bombardiers, better weapons and armor)
+|- Firefly Lantern (light)
 `- Spiked Palisade
 
 Bat Roost + Bomb Workshop -> Galra's Throne
@@ -115,17 +118,69 @@ Swords and claws cannot reach what flies high, such as a Wyvern or an Imp. Bring
 
 The map starts black. Whatever your people and buildings come near is uncovered for good, and from then on you see everything that moves there.
 
-A **Gloom Tower** (1000 gold, needs an Arcane Circle) spreads darkness nine cells around it. Foes in there see only what is right beside them, so your archers and casters can shoot from the dark. You see through your own darkness. It goes out while you are short of housing.
+### Night
+
+A day takes 12 minutes and begins at 8:00; the clock is next to your gold. From 22:00 to 4:00, for three minutes, it is night: you still know the land, but you only see who is there near your people, your buildings or a light. Buildings you have seen are remembered. The warchief sees no better.
+
+| At night | Sees, in cells |
+| --- | --- |
+| Most people and beasts | 5, instead of 9 by day |
+| Priest, Leira | 7.5, by the light they carry |
+| Griffin, Hellhound, Raven | 15 |
+| Giant Bats | 5, but every three seconds their call marks every foe within 15, even in a gloom tower's darkness, day and night |
+
+Archers shoot farther than they see at night, so send someone ahead. **Firefly groves**, **lava pits**, **ice crystals** and old **torches** light the ground around them. Once you have found one, you always see who passes there. A Gloom Tower smothers them. Buildings light the ground around them too.
+
+### Light towers
+
+Each faction has a light of its own. It shines day and night.
+
+| | Cost | Shines, in cells | And |
+| --- | --- | --- | --- |
+| Dawn Beacon (the Crown, needs a Sunlit Vault) | 700 | 15 | Shows everything within 9 even inside a gloom tower's darkness |
+| Hellfire Brazier (the Ember Court, needs a Soul Furnace) | 700 | 10 | Foes within 6 catch fire, unless you are short of housing |
+| Firefly Lantern (the goblins, needs Warrens) | 150 | 8 | Can stand anywhere near your troops, but breaks easily |
+
+### Gloom Towers
+
+A **Gloom Tower** (1000 gold, needs an Arcane Circle) spreads darkness nine cells around it. Foes in there see only what is right beside them, so your casters can shoot from the dark. Longbows cannot do so unseen, see below. You see through your own darkness. It goes out while you are short of housing.
 
 The warchief has one too. Its darkness covers even ground you had found, until you tear the tower down. The rules are in `scripts/sight.gd`, the picture in `scripts/fog.gd`.
 
+### Shooting from afar
+
+Whoever attacks from 7 cells away or more, such as Longbowmen, Ballista Towers and Sunfire Towers, can be seen by everyone for 3 seconds after each shot, even at night or in the darkness of a Gloom Tower.
+
+## Rivals
+
+One or two of them. A rival is a player like you: a hall, five or more people, 4000 gold, the same prices, and only what their own side has seen. Everybody plays a different faction, and each has a colour of its own.
+
+They scout, attack and hunt gatherers from early on, and they choose whom to go for: whoever looks weakest and is close by, which is not always you. The warchief is tempting because of his hoard, but they only go for him with an army they trust to win. A side that has nothing left but walls and lanterns is out, and its people leave the map.
+
+Whoever takes the warchief's Stronghold gets his hoard: 5000 gold, and whatever he had saved.
+
+`godot --headless --path . -s tests/match.gd -- normal 2 1` plays a whole match with the computer in your place.
+
 ## The warchief
 
-He plays by your rules, on the other side of the map, with one of the factions you did not choose. He starts with the same gold, pays the same prices, needs housing and climbs the same tree, so his buildings tell your scouts what is coming. Take one down and what it opened is closed to him until he has built it again.
+He plays by your rules, with a faction you did not choose. He starts with the same gold, pays the same prices, needs housing and climbs the same tree, so his buildings tell your scouts what is coming. Take one down and what it opened is closed to him until he has built it again.
 
-He has to find you first. From 25 seconds on he sends goblins to look around, two at a time, and only your buildings that his side has seen can be raided. Stop the scouts, or hide in the darkness of a Gloom Tower. What he has seen he remembers.
+He keeps to himself. He builds, gathers and trains for as long as the match lasts, and fights whoever comes near his base. There are no raids.
 
-Half of a raid is monsters from the huts, the other half his own people and beasts. Take his gatherers, his source of gold and his schools away and his raids get weaker. How he decides is in `scripts/rival.gd`; `godot --headless --path . -s tests/rival.gd -- ember 1` shows how he gets on.
+**Do not ignore him forever.** Once his army is overwhelming, thirty to fifty trained people with their beasts, or up to ninety goblins, he goes to war with nearly all of it. Some minutes before that his scouts swarm out to find bases, and you are told. He marches on the nearest base he has found, whoever it belongs to, and goes on to the next. A Gloom Tower can hide you from his scouts, and he waits longer when he has just seen an army that matches his. Beat him, and he starts over and wants an even larger army the next time.
+
+So it is your choice: strike early while he is weak, wear him down, or leave him and be ready. Take his gatherers, his source of gold and his schools away and his army stops growing.
+
+Before a match you choose how well he plays. No level gives him gold, sight or prices that you do not have.
+
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| His army grows | Slowly | Steadily | Fast |
+| Gatherers | Few | Two for each mine | The same, much sooner |
+| Better schools | Late | Sooner | Soonest |
+| Trains | Whatever comes to mind | Partly what beats the fighters he has met | What beats the fighters he has met |
+
+How he decides is in `scripts/rival.gd`. `godot --headless --path . -s tests/war.gd -- hard ember` shows when he goes to war if nobody touches him, `tests/siege.gd -- hard ember 10` how his base holds against an army after ten minutes, and `tests/rival.gd -- ember hard 1` how he grows.
 
 ## Techniques
 
@@ -143,7 +198,7 @@ They are rows of `MARTIAL` in `scripts/skills.gd`. An imported unit of these cla
 
 ## Monsters
 
-Once the warchief has found you, raids come every 100 seconds and grow. New kinds join along the way:
+They guard the warchief's huts and never leave them. The longer the match, the more and the tougher. Waves of them, one every 100 seconds, are in the code for a mode of its own (`_tick_raids` in `scripts/sim.gd`), but no match has them now. This is when each kind would join:
 
 | Wave | Joins | Watch out for |
 | --- | --- | --- |
@@ -212,6 +267,8 @@ A unit has one main attack, which changes at the levels chosen in the creator. A
 | with **Ctrl** | Attack that spot: a foe, your own people and buildings, or bare ground, until told otherwise | red |
 | with **Alt** (or A first) | Move there and attack on the way | yellow |
 
+On a phone the groups are a small row at the bottom left: hold a number to make the selected troops that group, tap it to select them.
+
 Shift with a drag adds to the selection. A unit is in one number group at a time: a new group takes it out of the old one.
 
 Left click or drag to select and give orders, right click to deselect or cancel, wheel to zoom,
@@ -226,6 +283,7 @@ F11 or Alt+Enter full screen.
 - `scripts/builds.gd`: reads the creator's ZIP files
 - `creator/`: the unit builder, grown from the Character Creator's alpha 12. `core/rules.gd` has the choices and numbers, `ui/builder.gd` the five steps, `ui/library.gd` the list of units
 - `scripts/perks.gd`: what every specialty, race and background does, for the game and the builder alike
+- `scripts/maps.gd`: every map, and what gives light on it
 - `scripts/realms.gd`: the fixed factions: their tabs, their people and the order in which things open
 - `scripts/factions.gd`: saves factions of your own, up to eight units each
 - `scripts/muster.gd`: the screen before a match, where factions are chosen and built
@@ -247,7 +305,8 @@ F11 or Alt+Enter full screen.
 - `tests/builds.gd`: pictures of imported builds and their attacks
 - `tests/techniques.gd`: pictures of the techniques
 - `tests/monsters.gd`: pictures of the monsters
-- `tests/balance.gd`: which armies beat which raids, and how the classes compare
+- `tests/night.gd`: pictures of the lights by day and at night
+- `tests/balance.gd`: which armies beat which waves, and how the classes compare
 - `tests/bench.gd`: times a 120 unit battle
 
 Tests that need a window can run out of sight: `python tools/hidden.py 100 godot --path . --windowed --resolution 1600x720 -s tests/shots.gd -- folder`

@@ -6,6 +6,7 @@ const Sim = preload("res://scripts/sim.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Skills = preload("res://scripts/skills.gd")
 const Realms = preload("res://scripts/realms.gd")
+const Rival = preload("res://scripts/rival.gd")
 const DT := 1.0 / 30.0
 
 var failures := 0
@@ -740,6 +741,184 @@ func test_sight() -> void:
 	check(not foe.hidden, "and a foe who walks there is seen")
 
 
+## Quiet ground at this hour, with someone who has walked over it by day.
+func at_hour(h: float):
+	var s = arena()
+	s.time = (h - s.map.starts) * s.HOUR
+	return s
+
+
+func test_clock() -> void:
+	var s = arena()
+	check(s.hour() == 8.0 and not s.is_night() and s.darkness() == 0.0, "a match begins in the morning")
+	s.time = 419.0
+	check(not s.is_night() and s.darkness() > 0.9, "it is dark by seven minutes")
+	run(s, 2.0)
+	check(s.is_night() and s.messages.any(func(m): return m.text == "Night has fallen"), "then night falls, and you are told")
+	s.time = 599.0
+	check(s.is_night(), "for three minutes")
+	run(s, 2.0)
+	check(not s.is_night() and s.messages.any(func(m): return m.text == "Dawn breaks"), "until dawn")
+	s.time = 720.0
+	check(s.hour() == 8.0, "a day takes twelve minutes")
+
+
+func test_night() -> void:
+	var s = arena()
+	var scout = s.add_unit("ranger", 5, 0, Vector2(30, 30))
+	var den = s.add_building("hut", 1, Vector2i(36, 30))
+	var unseen = s.add_building("hut", 1, Vector2i(80, 80))
+	run(s, 0.3)
+	check(not den.hidden and den.noticed, "by day you see nine cells far")
+	s.time = 14.2 * s.HOUR
+	run(s, 0.3)
+	check(s.sight.lit(Vector2i(34, 30)) and not s.sight.lit(Vector2i(36, 30)) and s.sight.knows(Vector2i(36, 30)), "at night five, but you know the land")
+	check(den.hidden and den.recalled and unseen.hidden and not unseen.recalled, "a building you have seen is remembered, others are not")
+	var foe = s.add_unit("orc", 0, 1, Vector2(37, 28))
+	foe.stats.attacks = 0
+	run(s, 0.3)
+	check(foe.hidden and s._find_target(scout, 9.0) == null, "nobody shoots at what they cannot see")
+	var friend = s.add_unit("fighter", 5, 0, Vector2(37, 24.5))
+	friend.stats.attacks = 0
+	run(s, 0.3)
+	check(not foe.hidden, "someone closer by can point it out")
+	friend.hp = 0
+	s._kill(friend, null)
+	run(s, 0.3)
+	check(foe.hidden, "and when he falls it is dark again")
+	check(s.can_place("house", Vector2i(9, 9)), "you can still build at home")
+	s.time = 20.1 * s.HOUR
+	run(s, 0.3)
+	check(not foe.hidden and not den.hidden and s.sight.lit(Vector2i(38, 30)), "dawn brings everything back")
+
+
+func test_night_senses() -> void:
+	for row in [["griffin", 14, 17], ["hellhound", 14, 17], ["goblin", 4, 7]]:
+		var s = at_hour(23.0)
+		s.add_unit(row[0], 0, 0, Vector2(40, 40))
+		run(s, 0.3)
+		check(s.sight.lit(Vector2i(40 + row[1], 40)) and not s.sight.lit(Vector2i(40 + row[2], 40)), "%s: sees as far as it should" % row[0])
+	for row in [["ember", "raven", 14, 17], ["crown", "leira", 6, 9], ["crown", "priest", 6, 9], ["crown", "man_at_arms", 4, 7]]:
+		var s = at_hour(23.0)
+		var u = s.add_unit("commoner", 0, 0, Vector2(40, 40))
+		s._enlist(u, Realms.people(Realms.ALL[row[0]])[row[1]], 10)
+		run(s, 0.3)
+		check(s.sight.lit(Vector2i(40 + row[2], 40)) and not s.sight.lit(Vector2i(40 + row[3], 40)), "%s: sees as far as it should" % row[1])
+
+
+func test_sonar() -> void:
+	var s = at_hour(23.0)
+	var bat = s.add_unit("gobbat", 0, 0, Vector2(40, 40))
+	bat.stats.attacks = 0
+	var near = s.add_unit("orc", 0, 1, Vector2(50, 40))
+	var far = s.add_unit("orc", 0, 1, Vector2(60, 40))
+	for o in [near, far]:
+		o.stats.attacks = 0
+	run(s, 0.5)
+	check(near.hidden and s.sight.echoes.size() == 1 and s.sight.echoes[0].pos.distance_to(near.pos) < 1.0, "sonar hears a foe it cannot see, and only the near one")
+	check(s.sight.knows(Vector2i(53, 40)) and not s.sight.lit(Vector2i(53, 40)), "and learns the land around")
+	near.pos = Vector2(44, 48)
+	run(s, 3.2)
+	check(s.sight.echoes.size() == 1 and s.sight.echoes[0].pos.distance_to(near.pos) < 1.0, "every few seconds anew")
+	# By day too, in the darkness of a gloom tower.
+	s = arena()
+	s.add_unit("gobbat", 0, 0, Vector2(40, 40)).stats.attacks = 0
+	s.add_building("gloom", 1, Vector2i(50, 40))
+	var guard = s.add_unit("orc", 0, 1, Vector2(48, 42))
+	guard.stats.attacks = 0
+	run(s, 0.5)
+	check(guard.hidden and s.sight.echoes.any(func(e): return e.pos.distance_to(guard.pos) < 1.0), "even in a gloom tower's darkness")
+
+
+func test_light_towers() -> void:
+	# The Crown's sees far, also into a foe's darkness.
+	var s = at_hour(23.0)
+	s.add_building("tower", 0, Vector2i(40, 40))
+	s.add_building("beacon", 0, Vector2i(40, 80))
+	run(s, 0.2)
+	check(not s.sight.lit(Vector2i(52, 40)) and s.sight.lit(Vector2i(52, 80)), "a beacon shines far into the night")
+	s.add_building("gloom", 1, Vector2i(45, 80))
+	s.add_building("gloom", 1, Vector2i(45, 40))
+	run(s, 0.2)
+	check(s.sight.lit(Vector2i(46, 81)) and not s.sight.lit(Vector2i(46, 41)), "and through the darkness of a gloom tower, unlike other buildings")
+
+	# The Ember Court's burns whoever steps into its light.
+	s = arena()
+	s.add_building("brazier", 0, Vector2i(40, 40))
+	var near = s.add_unit("ogre", 0, 1, Vector2(44, 40))
+	var far = s.add_unit("ogre", 0, 1, Vector2(52, 40))
+	var friend = s.add_unit("fighter", 5, 0, Vector2(41, 43))
+	for u in [near, far, friend]:
+		u.stats.attacks = 0
+		u.hp = u.max_hp
+	run(s, 4.0)
+	check(near.hp < near.max_hp and far.hp == far.max_hp and friend.hp == friend.max_hp, "a brazier burns only foes, and only close by (%d of %d)" % [near.hp, near.max_hp])
+	var left: int = near.max_hp - near.hp
+	check(left >= 4 and left <= 12, "slowly (%d in 4 seconds)" % left)
+
+	# The goblins' goes wherever their people are, but makes no base there.
+	s = arena()
+	var spot := Vector2i(60, 30)
+	s.sight._light(s.sight.known, Vector2(60, 30), 12.0)
+	check(not s.can_place("lantern", spot), "a lantern needs someone to plant it")
+	s.add_unit("rogue", 3, 0, Vector2(63, 30))
+	run(s, 0.2)
+	check(s.can_place("lantern", spot) and not s.can_place("house", spot), "and then stands far from home, unlike other buildings")
+	s.add_building("lantern", 0, spot)
+	check(not s.can_place("house", spot + Vector2i(2, 0)), "nothing else can be built around it")
+	s.new_game()
+	s.buildings = s.buildings.filter(func(b): return b.team == 1)
+	s.add_building("lantern", 0, spot)
+	run(s, 0.2)
+	check(s.result == "defeat", "and it does not keep you in the game by itself")
+
+
+func test_fires_at_night() -> void:
+	var Glow = load("res://scripts/glow.gd")
+	var s = at_hour(23.0)
+	var mine = s.buildings.filter(func(b): return b.team == 0)[0]
+	var his = s.buildings.filter(func(b): return b.team == 1)[0]
+	mine.hidden = true
+	his.hidden = true
+	check(load("res://scripts/art.gd").SPRITES.glow[3] == 0, "the glow is on the first sheet, where it is drawn from")
+	check(Glow.shines(mine), "your buildings shine at night, also when no foe sees them")
+	check(not Glow.shines(his), "his do not while you only remember them")
+	his.hidden = false
+	check(Glow.shines(his), "and do when you see them")
+
+
+func test_lights() -> void:
+	var s = arena()
+	s.add_light("torch", Vector2i(40, 40))
+	s.add_light("lava", Vector2i(80, 40))
+	var scout = s.add_unit("ranger", 5, 0, Vector2(34, 40))
+	run(s, 0.3)
+	check(s.lights[0].seen == [true, false] and s.lights[1].seen == [false, false], "you find a light, for yourself only")
+	scout.pos = Vector2(20, 60)
+	var foe = s.add_unit("orc", 0, 1, Vector2(43, 41))
+	var other = s.add_unit("orc", 0, 1, Vector2(78, 42))
+	for o in [foe, other]:
+		o.stats.attacks = 0
+	s.time = 14.2 * s.HOUR
+	run(s, 0.3)
+	check(not foe.hidden and other.hidden, "at night a light you have found shows who passes, one you have not does nothing")
+	check(not s.is_free(Vector2i(80, 40)) and s.is_free(Vector2i(80, 43)), "nobody walks through lava")
+	var spire = s.add_building("gloom", 1, Vector2i(42, 42))
+	run(s, 0.3)
+	check(foe.hidden, "a gloom tower smothers it")
+	spire.hp = 0
+	s._kill(spire, null)
+	run(s, 0.3)
+	check(not foe.hidden, "until it falls")
+	var m = Sim.new(3)
+	m.new_game()
+	for l in m.lights:
+		var land: Vector2 = m.land(l.pos)
+		check(l.kind == "torch" or land.distance_to({"fireflies": Vector2(0, 0), "lava": Vector2(1, 0), "crystals": Vector2(0, 1)}[l.kind]) < 0.3, "%s at %s lies in its own land %s" % [l.kind, l.pos, land])
+		check(m.is_free(Vector2i(l.pos) + Vector2i(2, 2)) and m.ore.keys().all(func(c): return l.pos.distance_to(Vector2(c)) > 3.0), "%s at %s stands free" % [l.kind, l.pos])
+		check(l.pos.distance_to(Vector2(m.HOME)) > 15.0 and l.pos.distance_to(Vector2(m.LAIR)) > 13.0, "%s at %s is away from the halls" % [l.kind, l.pos])
+
+
 func test_witch() -> void:
 	var got := {}
 	for kind in ["fiend", "witch"]:
@@ -849,6 +1028,37 @@ func test_blink() -> void:
 	check(hero.pos.x < 30.5, "someone who is told to walk away walks")
 
 
+func test_exposed() -> void:
+	# At night, far from anyone's eyes but its target's.
+	for who in ["longbow", "caster", "tower"]:
+		var s = at_hour(23.0)
+		var foe = s.add_unit("ogre", 0, 0, Vector2(30, 30))
+		foe.max_hp = 9000
+		foe.hp = 9000
+		foe.stats.attacks = 0
+		foe.stats.speed = 0.0
+		var shooter
+		if who == "tower":
+			shooter = s.add_building("tower", 1, Vector2i(37, 30))
+		else:
+			shooter = s.add_unit("commoner", 0, 1, Vector2(37.2, 30) if who == "longbow" else Vector2(36.9, 30))
+			s._enlist(shooter, Realms.people(Realms.ALL.crown).longbowman if who == "longbow" else Realms.people(Realms.ALL.ember).demonlock, 5)
+			shooter.guard = false
+		s.sights[0].refresh(s)
+		check(shooter.hidden_from(0), "%s: unseen in the night" % who)
+		if who != "tower":
+			s.order_attack([shooter], foe)
+			foe.unseen = 0
+		run(s, 1.5)
+		check(foe.hp < foe.max_hp, "%s: shoots" % who)
+		check(shooter.exposed < 0.0 if who == "caster" else not shooter.hidden_from(0), "%s: %s" % [who, "stays hidden, for it does not reach that far" if who == "caster" else "shows itself while it shoots"])
+		foe.alive = false
+		if who != "caster":
+			check(s.sight.lit(Vector2i(shooter.pos.floor())), "%s: and the ground under it" % who)
+		run(s, 4.0)
+		check(shooter.hidden_from(0) and shooter.exposed < s.time, "%s: and is gone again" % who)
+
+
 func test_force() -> void:
 	for kind in ["fighter", "ranger", "wizard", "barbarian", "monk", "druid"]:
 		var a = arena()
@@ -933,12 +1143,13 @@ func test_horde_powers() -> void:
 	s = a_power("swarm", "horde")
 	run(s, 301.0)
 	check(s.use_power("swarm", Vector2(100, 20)) != "", "the tunnels do not open in the unknown")
-	var before: int = s.units.size()
+	var mine := func(): return s.units.filter(func(u): return u.team == 0).size()
+	var before: int = mine.call()
 	at = Vector2(s.HOME) + Vector2(7, 9)
-	check(s.use_power("swarm", at) == "" and s.units.size() == before + 12, "twelve goblins pour out")
+	check(s.use_power("swarm", at) == "" and mine.call() == before + 12, "twelve goblins pour out")
 	check(s.units.slice(-12).all(func(u): return u.level == 8 and u.look == "skirmisher" and s.is_free(Vector2i(u.pos.floor()))), "of level 8, on open ground")
 	run(s, 62.0)
-	check(s.units.size() <= before, "and are gone after a minute")
+	check(mine.call() <= before, "and are gone after a minute")
 
 
 func test_leira() -> void:
@@ -995,7 +1206,7 @@ func test_gloom_tower() -> void:
 	var s = arena()
 	s.add_building("house", 0, Vector2i(5, 12))
 	var spire = s.add_building("gloom", 0, Vector2i(30, 30))
-	var archer = s.add_unit("ranger", 5, 0, Vector2(32, 30))
+	var archer = s.add_unit("warlock", 5, 0, Vector2(32, 30))
 	archer.max_hp = 5000
 	archer.hp = 5000
 	var brute = s.add_unit("ogre", 0, 1, Vector2(25, 30))
@@ -1037,24 +1248,337 @@ func test_gloom_tower() -> void:
 	check(s.sight.lit(Vector2i(32, 34)) and s.sight.lit(Vector2i(32, 24)), "and then the light returns")
 
 
-func test_rival() -> void:
-	for id in ["ember", "crown", "horde"]:
-		var r = Sim.new(6)
-		r.new_game()
-		r.rival.play(r, id)
-		r.rival.next_scout = INF
-		run(r, 420.0)
-		var realm: Dictionary = Realms.ALL[id]
-		var his: Array = r.buildings.filter(func(b): return b.team == 1 and not b.kind in ["stronghold", "hut", "gloom"]).map(func(b): return b.kind)
-		check(r.rival.has_all_schools(r) and r.has_building(r.rival.mine, 1), "%s: he builds a way to gold and all his schools (%s)" % [id, his])
-		check(his.all(func(k): return k in realm.menu.operational + realm.menu.tactical), "%s: only what his realm has" % id)
-		check(r.rival.band(r).any(func(u): return u.level > 0) and r.rival.band(r).all(func(u): return realm.people.has(u.build.id)), "%s: he trains his realm's people" % id)
-		check(r.rival.pack(r).size() > 0, "%s: and tames beasts" % id)
-		check(r.units.any(func(u): return u.team == 1 and u.gathers()), "%s: his own gatherers bring the gold" % id)
-		check(r.gold == Data.START_GOLD, "%s: not yours" % id)
-		check(r.rival.known.is_empty() and r.wave == 0, "%s: without scouts he never finds you, so no raid comes" % id)
+## Seven minutes of the warchief on his own, with each realm.
+func test_rival_ember() -> void:
+	_rival_builds("ember")
+
+
+func test_rival_crown() -> void:
+	_rival_builds("crown")
+
+
+func test_rival_horde() -> void:
+	_rival_builds("horde")
+
+
+func _rival_builds(id: String) -> void:
+	var r = Sim.new(6)
+	r.new_game()
+	r.rival.play(r, id)
+	r.rival.next_scout = INF
+	run(r, 420.0)
+	var realm: Dictionary = Realms.ALL[id]
+	var his: Array = r.buildings.filter(func(b): return b.team == 1 and not b.kind in ["stronghold", "hut", "gloom"]).map(func(b): return b.kind)
+	check(r.rival.has_all_schools(r) and r.has_building(r.rival.mine, 1), "%s: he builds a way to gold and all his schools (%s)" % [id, his])
+	check(his.all(func(k): return k in realm.menu.operational + realm.menu.tactical), "%s: only what his realm has" % id)
+	check(r.rival.band(r).any(func(u): return u.level > 0) and r.rival.band(r).all(func(u): return realm.people.has(u.build.id)), "%s: he trains his realm's people" % id)
+	check(r.rival.pack(r).size() > 0, "%s: and tames beasts" % id)
+	check(r.units.any(func(u): return u.team == 1 and u.gathers()), "%s: his own gatherers bring the gold" % id)
+	check(r.gold == Data.START_GOLD, "%s: not yours" % id)
+	check(r.rival.known.is_empty() and r.rival.attacks == 0, "%s: without scouts he never finds you, so no attack comes" % id)
+
+
+## A hostile warchief of this level with these fighters at home, who knows where you live.
+func a_warchief(how: String, id: String = "crown"):
 	var s = Sim.new(6)
 	s.new_game()
+	s.units = s.units.filter(func(u): return u.team == 0)
+	s.rival.play(s, id, how)
+	s.rival.hostile = true
+	s.rival.next_scout = INF
+	s.purse[1] = 0
+	s.rival.known[s.buildings[0].id] = s.buildings[0]
+	return s
+
+
+func _his(s, id: String, level: int, at: Vector2):
+	var u = s.add_unit("commoner", 0, 1, at)
+	s._enlist(u, s.peoples[1][id], level)
+	u.guard = true
+	return u
+
+
+func test_levels() -> void:
+	var sent := {}
+	for how in ["easy", "normal", "hard"]:
+		var s = a_warchief(how)
+		for i in 10:
+			_his(s, "man_at_arms", 6, Vector2(s.LAIR) + Vector2(-8 + i % 5, 6 + floori(i / 5.0)))
+		sent[how] = s.rival.muster(s).size()
+	check(sent == {"easy": 4, "normal": 5, "hard": 9}, "the higher the level, the more of his army marches %s" % [sent])
+
+	# He answers what he has seen of you.
+	for how in ["easy", "hard"]:
+		var s = a_warchief(how)
+		for i in 6:
+			s.rival.met[1000 + i] = {"time": 0.0, "flies": true, "shoots": false}
+		var bows := 0
+		for i in 60:
+			bows += 1 if s.rival._pick(s, ["man_at_arms", "longbowman"]) == "longbowman" else 0
+		check(bows == 60 if how == "hard" else bows < 50, "%s: against flyers he trains archers (%d of 60)" % [how, bows])
+
+	# Heroes turn back in time, everyone does on hard, nobody on easy.
+	for row in [["easy", false, false], ["normal", true, false], ["hard", true, true]]:
+		var s = a_warchief(row[0])
+		var hero = _his(s, "marshal", 10, Vector2(60, 60))
+		var man = _his(s, "man_at_arms", 6, Vector2(62, 60))
+		for u in [hero, man]:
+			u.home = Vector2(s.LAIR) + Vector2(-6, 6)
+			u.guard = false
+			u.hp = ceili(u.max_hp * 0.2)
+		s.rival._withdraw(s)
+		check(hero.guard == row[1] and man.guard == row[2], "%s: who turns back when hurt" % row[0])
+		check(not hero.guard or (hero.order == "move" and hero.dest.distance_to(hero.home) < 3.0), "%s: and goes home" % row[0])
+
+
+func test_attacks() -> void:
+	var s = Sim.new(3)
+	s.new_game()
+	check(s.next_raid == INF, "no waves of monsters in a match")
+	for how in ["easy", "normal", "hard"]:
+		s = a_warchief(how)
+		s.time = 1000.0
+		s.rival._attack(s)
+		check(s.rival.attacks == 0, "%s: without an army he stays at home" % how)
+		for i in 12:
+			_his(s, "man_at_arms", 6, Vector2(s.LAIR) + Vector2(-8 + i % 6, 6 + floori(i / 6.0)))
+		s.time = s.rival.level.waits[0] - 1.0
+		s.rival._attack(s)
+		check(s.rival.attacks == 0, "%s: he does not come before his time" % how)
+		# He has just seen far more than he has.
+		for i in 40:
+			s.rival.met[1000 + i] = {"time": s.time, "flies": false, "shoots": false, "worth": 16.0}
+		s.time += 2.0
+		s.rival._attack(s)
+		check(s.rival.attacks == 0, "%s: he waits when you look stronger" % how)
+		s.time += s.rival.level.waits[2]
+		s.rival._attack(s)
+		var out: Array = s.units.filter(func(u): return u.team == 1 and not u.guard)
+		check(s.rival.attacks == 1 and out.size() >= 4 and out.all(func(u): return u.order == "amove" and Data.CLASSES.has(u.kind)), "%s: but not forever, and comes with his own people (%d)" % [how, out.size()])
+		s.rival._attack(s)
+		check(s.rival.attacks == 1, "%s: then he rests" % how)
+		# Against someone who looks weak he does not wait.
+		s.rival.met = {}
+		for u in s.rival.band(s):
+			u.guard = true
+			u.order = "idle"
+		s.time = s.rival.next_attack + 1.0
+		s.rival._attack(s)
+		check(s.rival.attacks == 2, "%s: he comes at once when you look weak" % how)
+	s = a_warchief("hard")
+	for i in 12:
+		_his(s, "man_at_arms", 6, Vector2(s.LAIR) + Vector2(-8 + i % 6, 6 + floori(i / 6.0)))
+	s.rival.known = {}
+	s.time = 1000.0
+	s.rival._attack(s)
+	check(s.rival.attacks == 0, "and never before he has found you")
+
+
+func test_retreat_and_hunt() -> void:
+	var s = a_warchief("hard")
+	var men: Array = []
+	for i in 2:
+		men.append(_his(s, "man_at_arms", 6, Vector2(60 + i, 60)))
+		men[i].guard = false
+	var foes: Array = []
+	for i in 8:
+		foes.append(s.add_unit("fighter", 10, 0, Vector2(62 + i % 4, 62 + floori(i / 4.0))))
+		foes[i].hidden = false
+	men[0].target = foes[0]
+	men[1].target = foes[0]
+	s.rival._withdraw(s)
+	check(men.all(func(u): return u.guard), "an attack that meets far too much turns back")
+	for f in foes.slice(1):
+		f.alive = false
+	for u in men:
+		u.guard = false
+		u.target = foes[0]
+	s.rival._withdraw(s)
+	check(men.all(func(u): return not u.guard), "but not from someone it can beat")
+
+	s = a_warchief("hard")
+	s.time = 300.0
+	var ox = s.add_unit("aurochs", 0, 0, Vector2(50, 100))
+	var pack: Array = []
+	for i in 3:
+		pack.append(s.add_unit("hound", 0, 1, Vector2(s.LAIR) + Vector2(-8 + i, 8)))
+		pack[i].guard = true
+	s.rival._hunt(s)
+	check(pack.all(func(u): return u.guard), "he hunts only gatherers he has seen")
+	ox.hidden = false
+	s.rival._watch(s)
+	s.rival._hunt(s)
+	check(pack.all(func(u): return not u.guard and u.order == "amove" and u.dest.distance_to(ox.pos) < 4.0), "then quick beasts go for them")
+
+
+func test_keeps_to_himself() -> void:
+	var s = Sim.new(6)
+	s.new_game()
+	s.rival.play(s, "ember", "hard")
+	s.rival.known[s.buildings[0].id] = s.buildings[0]
+	var ox = s.add_unit("aurochs", 0, 0, Vector2(40, 90))
+	s.rival.prey[ox.id] = {"pos": ox.pos, "time": 0.0}
+	var early := 0
+	var astray := 0
+	for i in 420:
+		run(s, 1.0)
+		if i == 200:
+			early = s.rival.band(s).size() + s.rival.pack(s).size()
+		for u in s.units:
+			if u.team == 1 and not u.gathers() and not s.buildings.any(func(b): return b.team == 1 and b.pos.distance_to(u.pos) < 22.0):
+				astray += 1
+	check(astray == 0, "his people stay at home, though he knows where you are (%d astray)" % astray)
+	check(s.rival.attacks == 0 and s.wave == 0 and s.rival.scouts.is_empty(), "no attack, no wave, no scouts")
+	var later: int = s.rival.band(s).size() + s.rival.pack(s).size()
+	check(later > early, "and his army grows (%d, then %d)" % [early, later])
+	# But whoever comes to him has a fight.
+	var guest = s.add_unit("fighter", 12, 0, Vector2(s.LAIR) + Vector2(-9, 9))
+	run(s, 60.0, func(): return not guest.alive)
+	check(not guest.alive, "he defends his base")
+
+
+func test_rivals() -> void:
+	var s = Sim.new(3, "ring")
+	s.new_game(2)
+	for i in 2:
+		s.others[i].play(s, ["ember", "horde"][i], "normal")
+	s.join(Realms.ALL.crown, Realms.people(Realms.ALL.crown))
+	var halls: Array = [0, 2, 3].map(func(side): return s.buildings.filter(func(b): return b.team == side and b.kind == "hall")[0])
+	check(halls.size() == 3 and s.purse == [s.gold, s.gold, s.gold, s.gold], "everyone begins with a hall and the same gold")
+	check([2, 3].all(func(side): return s.units.filter(func(u): return u.team == side).size() == [5, 8][side - 2]), "and the people of their realm")
+	var lair := Vector2(s.LAIR) + Vector2(2, 2)
+	for h in halls:
+		check(absf(h.pos.distance_to(lair) - halls[0].pos.distance_to(lair)) < 3.0, "as far from the warchief (%.0f)" % h.pos.distance_to(lair))
+		var near: Array = s.ore.keys().map(func(c): return h.pos.distance_to(Vector2(c)))
+		near.sort()
+		check(near[0] < 14.0 and near.filter(func(d): return d < 20.0).size() > 40, "with gold close by (%.0f, %d)" % [near[0], near.filter(func(d): return d < 20.0).size()])
+		var way: PackedVector2Array = s.astar.get_point_path(s.nearest_free(Vector2i(h.pos) + Vector2i(4, 4)), s.nearest_free(s.LAIR + Vector2i(-3, 5)))
+		check(way.size() > 0 and way.size() < 95, "and a way to him (%d steps)" % way.size())
+
+	# Three of them see and fight each other, each with its own eyes.
+	var a = s.add_unit("fighter", 5, 2, Vector2(60, 30))
+	var b = s.add_unit("fighter", 5, 3, Vector2(62, 30))
+	run(s, 0.7)
+	check(not a.hidden_from(3) and not b.hidden_from(2) and a.hidden_from(0) and a.hidden_from(1), "two rivals who meet see each other, you see neither")
+	run(s, 3.0)
+	check(a.hp < a.max_hp or b.hp < b.max_hp, "and they fight")
+	# Someone whose mind is taken fights for whoever took it, and comes back.
+	b.loyal = 3
+	s._turn(b, s.time + 1.0, 0)
+	check(b.team == 0, "a mind can be taken")
+	run(s, 1.2)
+	check(b.team == 3 or not b.alive, "and goes back to its own side")
+
+	# Whom to go for: the weaker of two, and the warchief only with an army to match.
+	var r = s.others[0]
+	for i in 12:
+		_enlisted(s, "brandguard", 10, 2, halls[1].pos + Vector2(5 + i % 4, 5 + floori(i / 4.0)))
+	r.next_attack = 0.0
+	r.met = {900: {"time": s.time, "flies": false, "shoots": false, "worth": 400.0, "team": 0}, 901: {"time": s.time, "flies": false, "shoots": false, "worth": 20.0, "team": 3}}
+	r.known = {halls[0].id: halls[0], halls[2].id: halls[2]}
+	r._attack(s)
+	check(r.aim == 3 and r.attacks == 1, "a rival goes for the weaker of two")
+	r.next_attack = 0.0
+	var keep = s.buildings.filter(func(o): return o.kind == "stronghold")[0]
+	r.known = {keep.id: keep}
+	for u in s.units:
+		if u.team == 2:
+			u.guard = true
+			u.order = "idle"
+			u.target = null
+	r.met[902] = {"time": s.time, "flies": false, "shoots": false, "worth": 300.0, "team": 1}
+	r._attack(s)
+	check(r.attacks == 1, "but leaves a warchief alone who is stronger")
+	r.met.erase(902)
+	r._attack(s)
+	check(r.attacks == 2 and r.aim == 1, "and goes for his hoard when he looks weak")
+
+	# The hoard, and who is out.
+	var before: int = s.purse[3]
+	var his: int = s.purse[1]
+	s._kill(keep, b)
+	check(s.purse[3] == before + his + Data.HOARD and s.purse[1] == 0, "whoever takes the stronghold gets the hoard")
+	for o in s.buildings:
+		if o.team == 1:
+			o.alive = false
+	s.tick(0.03)
+	check(1 in s.gone and s.result == "", "the match goes on without the warchief")
+	for side in [2, 3]:
+		check(s.result == "", "and as long as a rival stands")
+		for o in s.buildings:
+			if o.team == side:
+				o.alive = false
+		s.tick(0.03)
+		s.tick(0.03)
+		check(side in s.gone and not s.units.any(func(u): return u.team == side), "without a base a rival is out, with everyone")
+	check(s.result == "victory", "the last one standing wins")
+
+	# With the warchief still there, too.
+	s = Sim.new(4, "ring")
+	s.new_game(1)
+	for o in s.buildings:
+		if o.team == 2:
+			o.alive = false
+	s.tick(0.03)
+	s.tick(0.03)
+	check(s.result == "victory" and not 1 in s.gone, "you need not beat the warchief")
+
+
+## A person of a realm for a rival's side.
+func _enlisted(s, id: String, level: int, team: int, at: Vector2):
+	var u = s.add_unit("commoner", 0, team, at)
+	s._enlist(u, s.peoples[team][id], level)
+	u.guard = true
+	return u
+
+
+func test_goes_to_war() -> void:
+	var s = a_warchief("easy")
+	s.rival.hostile = false
+	s.rival.known = {}
+	var more := func(n: int):
+		for i in n:
+			_his(s, "templar", 10, Vector2(s.LAIR) + Vector2(-9 + i % 6, 6 + floori(i / 6.0)))
+	# A templar of level 10 is worth 16.
+	more.call(20)
+	s.rival.tick(s)
+	check(s.rival.attacks == 0 and not s.rival.stirred, "a fair army is not enough for him")
+	more.call(4)
+	s.rival.next_scout = 0.0
+	s.rival.tick(s)
+	check(s.rival.stirred and s.rival.attacks == 0, "when it is nearly overwhelming, his scouts go out")
+	more.call(10)
+	s.rival.tick(s)
+	check(s.rival.attacks == 0, "he cannot march on a base nobody has found")
+	s.rival.known[s.buildings[0].id] = s.buildings[0]
+	for i in 30:
+		s.rival.met[5000 + i] = {"time": s.time, "flies": false, "shoots": false, "worth": 16.0}
+	s.rival.tick(s)
+	check(s.rival.attacks == 0, "nor when he has seen an army that matches his")
+	s.rival.met = {}
+	s.rival.tick(s)
+	check(s.rival.attacks == 1 and s.rival.war.size() >= 30 and s.rival.war.size() < 34, "then he comes with nearly all of it (%d of 34)" % s.rival.war.size())
+	check(s.rival.war.all(func(u): return u.order == "amove" and u.dest.distance_to(s.buildings[0].pos) < 8.0), "for that base")
+	for u in s.rival.war.slice(5):
+		u.alive = false
+	s.units = s.units.filter(func(u): return u.alive)
+	s.rival.tick(s)
+	check(s.rival.war.is_empty() and s.rival.needs > 600.0, "beaten, he goes home and waits for an even larger army")
+	check(s.rival.band(s).all(func(u): return u.guard), "with everyone who is left")
+
+	# It is enough to end a match against someone who has only a base.
+	s = a_warchief("hard")
+	s.rival.hostile = false
+	for i in 36:
+		_his(s, "templar", 10, Vector2(s.LAIR) + Vector2(-9 + i % 6, 6 + floori(i / 6.0)))
+	run(s, 400.0, func(): return s.result != "")
+	check(s.result == "defeat", "and he wipes out who did not prepare")
+
+
+func test_rival_finds_you() -> void:
+	var s = Sim.new(6)
+	s.new_game()
+	s.rival.hostile = true
 	s.rival.next_scout = INF
 	run(s, 260.0)
 
@@ -1071,10 +1595,10 @@ func test_rival() -> void:
 	s.sell(spire)
 	run(s, 1.5)
 	check(not hall.hidden and s.rival.known.has(hall.id), "without it, he sees the hall")
-	run(s, 10.0)
-	check(s.wave == 1, "and then the raid comes")
+	run(s, 120.0, func(): return s.rival.attacks > 0)
+	check(s.rival.attacks == 1, "and then the attack comes")
 	var raid: Array = s.units.filter(func(u): return u.team == 1 and not u.guard and u.order == "amove")
-	check(raid.any(func(u): return Data.CLASSES.has(u.kind) or Data.BEASTS.has(u.kind)) and raid.any(func(u): return Data.MONSTERS.has(u.kind)), "his own army and the monsters march together")
+	check(not raid.is_empty() and raid.all(func(u): return Data.CLASSES.has(u.kind) or Data.BEASTS.has(u.kind)), "with his own army and nobody else")
 
 	# Losing his furnaces and fiends leaves him broke.
 	s = Sim.new(7)
@@ -1093,7 +1617,7 @@ func test_rival() -> void:
 	check(s.rival.band(s).reduce(func(a, u): return a + u.level, 0) <= levels, "without gold he trains nobody")
 
 
-## A new match with a realm, a purse that never runs dry and no raids.
+## A new match with a realm, a purse that never runs dry and no enemy.
 func a_realm(id: String, seed_value: int = 7):
 	var s = Sim.new(seed_value)
 	s.new_game()

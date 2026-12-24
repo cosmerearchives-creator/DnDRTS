@@ -23,6 +23,7 @@ var workshop               # the Character Creator, while it is open
 var muster                 # the screen before the match, until it starts
 var library := {}          # every saved unit; sim.builds has the ones this match offers
 var faction := {}          # what this match is played with, empty for none
+var ground
 var camera := Camera2D.new()
 
 var selected: Array = []
@@ -53,16 +54,8 @@ func _ready() -> void:
 	Input.set_custom_mouse_cursor(null)
 	if touch:
 		camera.zoom = Vector2(1.25, 1.25)
-	sim = Sim.new(randi())
-	sim.new_game()
 	library = Builds.load_all()
-	sim.builds = library.duplicate()
-	var ground := Ground.new()
-	ground.setup(sim)
-	add_child(ground)
-	view = View.new()
-	view.main = self
-	add_child(view)
+	_make_world(0)
 	add_child(camera)
 	camera.make_current()
 	add_child(hud_layer)
@@ -76,17 +69,47 @@ func _ready() -> void:
 	hud_layer.add_child(muster)
 
 
+## The map and everything on it, for so many rivals.
+func _make_world(rivals: int) -> void:
+	if view != null:
+		for old in [ground, view]:
+			remove_child(old)
+			old.queue_free()
+	sim = Sim.new(randi(), "ring" if rivals > 0 else "three_lands")
+	sim.new_game(rivals)
+	sim.builds = library.duplicate()
+	ground = Ground.new()
+	ground.setup(sim)
+	add_child(ground)
+	move_child(ground, 0)
+	view = View.new()
+	view.main = self
+	add_child(view)
+	move_child(view, 1)
+
+
 ## Starts the match with a realm, with a faction of your own, or with everything when it is empty.
-func begin(with: Dictionary = {}) -> void:
+## how: how well the warchief and the rivals play, a row of LEVELS in rival.gd. rivals: how many there are, up to two.
+func begin(with: Dictionary = {}, how: String = "normal", rivals: int = 0) -> void:
 	faction = with
+	if rivals > 0:
+		_make_world(rivals)
+		hud.map.forget()
+		look_at_cell(Vector2(sim.HOME) + Vector2(4, 0))
 	if faction.has("realm"):
 		var realm: Dictionary = Realms.ALL[faction.realm]
 		sim.join(realm, Realms.people(realm))
 	else:
 		sim.builds = Factions.roster(faction, library)
-	# The warchief leads one of the other realms.
+	# Nobody plays the same realm as you.
 	var others := Realms.ALL.keys().filter(func(id): return id != faction.get("realm", ""))
-	sim.rival.play(sim, others[randi() % others.size()])
+	others.shuffle()
+	var colours: Array = [3, 2, 1].filter(func(c): return c != faction.get("colour", 0))
+	for i in rivals:
+		sim.others[i].play(sim, others[i], how)
+		View.TEAM[2 + i] = Factions.COLOURS[colours[i]]
+	# The warchief takes one that nobody else has, if there is one.
+	sim.rival.play(sim, others[rivals % others.size()], how)
 	View.TEAM[Data.PLAYER] = Factions.COLOURS[faction.get("colour", 0)]
 	muster.queue_free()
 	muster = null
@@ -95,6 +118,8 @@ func begin(with: Dictionary = {}) -> void:
 	hud.refresh_builds()
 	if not faction.is_empty():
 		sim.say("%s takes the field" % faction.name)
+	for i in rivals:
+		sim.say("Against you: %s" % sim.title(2 + i))
 
 
 func look_at_cell(cell: Vector2) -> void:
@@ -189,8 +214,8 @@ func _scroll(delta: float) -> void:
 			if m.y < 6: dir.y -= 1
 			if m.y > area.y - 6: dir.y += 1
 	camera.position += dir.limit_length(1.0) * 900.0 * delta / camera.zoom.x
-	var half := Sim.SIZE * View.HALF.x
-	camera.position = camera.position.clamp(Vector2(-half, 0), Vector2(half + hud.wide, Sim.SIZE * View.HALF.y * 2))
+	var half: float = sim.SIZE * View.HALF.x
+	camera.position = camera.position.clamp(Vector2(-half, 0), Vector2(half + hud.wide, sim.SIZE * View.HALF.y * 2))
 
 
 func _input(event: InputEvent) -> void:
@@ -539,7 +564,7 @@ func _click(twice: bool, held: String) -> void:
 		return
 	if not troops.is_empty():
 		var cell := Vector2i(mouse_cell().floor())
-		if sim.ore.has(cell) and sim.sight.lit(cell) and troops.all(func(u): return u.gathers()):
+		if sim.ore.has(cell) and sim.sight.knows(cell) and troops.all(func(u): return u.gathers()):
 			sim.order_harvest(troops)
 		else:
 			sim.order_move(troops, mouse_cell())
@@ -590,14 +615,19 @@ func set_group(key: int, who: Array) -> void:
 	groups[key] = who
 
 
+func recall_group(key: int) -> void:
+	if groups.has(key):
+		groups[key] = groups[key].filter(func(u): return u.alive)
+		selected = groups[key].filter(func(u): return u.inside == null)
+
+
 func _key(event: InputEventKey) -> void:
 	var key := event.keycode
 	if key >= KEY_1 and key <= KEY_9:
 		if event.ctrl_pressed:
 			set_group(key, army())
-		elif groups.has(key):
-			groups[key] = groups[key].filter(func(u): return u.alive)
-			selected = groups[key].filter(func(u): return u.inside == null)
+		else:
+			recall_group(key)
 		return
 	match key:
 		KEY_A:

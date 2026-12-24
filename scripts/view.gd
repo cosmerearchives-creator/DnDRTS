@@ -6,8 +6,11 @@ const Art = preload("res://scripts/art.gd")
 const Skills = preload("res://scripts/skills.gd")
 const Glow = preload("res://scripts/glow.gd")
 const Fog = preload("res://scripts/fog.gd")
+const Maps = preload("res://scripts/maps.gd")
+const DUSK := Color(1.0, 0.8, 0.66)      # what the light looks like on the way to the night, and in it
+const NIGHT := Color(0.5, 0.58, 0.86)
 const HALF := Vector2(32, 16)
-static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
+static var TEAM := [Color("4a86ff"), Color("ff4a3d"), Color("a45cff"), Color("ffc93d")]  # you, the warchief, the rivals
 const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "witch": 48.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0, "avatar": 128.0, "gobhound": 32.0, "gobbat": 62.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 
@@ -23,13 +26,15 @@ var bars: Array = []
 var levels: Array = []
 var shown: Array = []  # what is on screen this frame, for the glow layer
 var font: Font = ThemeDB.fallback_font
+var sky := CanvasModulate.new()
+var bright := Color.WHITE  # undoes the colour of the sky, for what must stay readable
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for c in main.sim.blocked:
 		var type: String = main.sim.blocked[c]
-		if type != "water":
+		if type in ["tree", "rock"]:
 			var h: int = absi(hash(c))
 			var land: Vector2 = main.sim.land(Vector2(c))
 			var place := "snow" if land.y > 0.5 else ("dead" if land.x > 0.5 else "forest")
@@ -38,6 +43,13 @@ func _ready() -> void:
 			if not decor.has(block):
 				decor[block] = []
 			decor[block].append({"pos": at, "name": "%s_%s%d" % [place, type, floori(h / 2000.0) % (4 if type == "tree" else 3)]})
+	for l in main.sim.lights:
+		if Art.SPRITES.has(l.kind):
+			var block := Vector2i((l.pos / 8.0).floor())
+			if not decor.has(block):
+				decor[block] = []
+			decor[block].append({"pos": l.pos, "name": l.kind})
+	add_child(sky)
 	glow = Glow.new()
 	glow.view = self
 	add_child(glow)
@@ -56,9 +68,9 @@ static func to_cell(p: Vector2) -> Vector2:
 	return Vector2(p.x / HALF.x + p.y / HALF.y, p.y / HALF.y - p.x / HALF.x) * 0.5
 
 
-## Your own side, and whatever of the other is not in the dark.
+## Your own side, and whatever of the other is not in the dark. Buildings are remembered through the night.
 func sees(t) -> bool:
-	return t.team == Data.PLAYER or not t.hidden
+	return t.team == Data.PLAYER or not t.hidden or (t.is_building and t.recalled)
 
 
 func ping(cell: Vector2) -> void:
@@ -130,6 +142,11 @@ func _process(delta: float) -> void:
 	for p in pings:
 		p.t += delta
 	pings = pings.filter(func(p): return p.t < 0.4)
+	var dark: float = main.sim.darkness()
+	sky.color = Color.WHITE.lerp(DUSK, dark * 2.0) if dark < 0.5 else DUSK.lerp(NIGHT, dark * 2.0 - 1.0)
+	bright = Color(1.0 / sky.color.r, 1.0 / sky.color.g, 1.0 / sky.color.b)
+	glow.modulate = bright
+	over.modulate = bright
 
 
 func _draw() -> void:
@@ -157,6 +174,8 @@ func _draw() -> void:
 			_footprint(self, s.cell, s.size, Color(1, 1, 1, 0.22))
 			if s.def.has("gloom"):
 				_ring(s.pos, s.def.gloom, Color("b58cff"))
+			if s.def.has("light"):
+				_ring(s.pos, s.def.get("burns", s.def.light[0]), s.def.light[1])
 	for e in sim.effects:
 		if e.type == "tunnels":
 			_tunnels(e)
@@ -187,12 +206,12 @@ func _draw() -> void:
 	# Bars and then numbers go last, together, so the sprites draw as one batch.
 	for b in bars:
 		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5 + 1, 1), Vector2(b[1] + 2, 5)), Color(0, 0, 0, 0.75))
-		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5, 0), Vector2(b[1] * clampf(b[2], 0.0, 1.0), 3)), b[3])
+		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5, 0), Vector2(b[1] * clampf(b[2], 0.0, 1.0), 3)), b[3] * bright)
 	bars.clear()
 	for l in levels:
 		draw_string_outline(font, l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER, 18, 11, 4, Color.BLACK)
 	for l in levels:
-		draw_string(font, l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER, 18, 11, l[2])
+		draw_string(font, l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER, 18, 11, l[2] * bright)
 	levels.clear()
 	for e in sim.effects:
 		if e.t >= 0.0:
@@ -205,6 +224,15 @@ func _draw_over() -> void:
 	for p in pings:
 		_ring(p.cell, 0.5 * (1.0 - p.t * 2.0) + 0.1, Color.LIME_GREEN, over)
 	var sim = main.sim
+	# What sonar hears: a ring that runs outward, and a mark on everyone it met.
+	for c in sim.sight.calls:
+		var f: float = (sim.time - c.time) / 1.2
+		if f < 1.0:
+			_ring(c.pos, maxf(0.3, sim.sight.SONAR * f), Color(0.55, 1, 0.9, 0.35 * (1.0 - f)), over)
+	for e in sim.sight.echoes:
+		var left: float = 1.0 - (sim.time - e.time) / sim.sight.PULSE
+		_ring(e.pos, 0.45, Color(0.6, 1, 0.9, left), over)
+		_ring(e.pos, 0.45 + 0.5 * (1.0 - left), Color(0.6, 1, 0.9, 0.5 * left), over)
 	if main.placing and not sim.build.is_empty():
 		var at: Vector2i = main.placing_cell()
 		var def: Dictionary = Data.BUILDINGS[sim.build.kind]
@@ -212,6 +240,8 @@ func _draw_over() -> void:
 		_footprint(over, at, def.size, Color(0.2, 1, 0.3, 0.5) if ok else Color(1, 0.2, 0.2, 0.5))
 		if def.has("gloom"):
 			_ring(Vector2(at) + Vector2.ONE * def.size * 0.5, def.gloom, Color("b58cff"), over)
+		if def.has("light"):
+			_ring(Vector2(at) + Vector2.ONE * def.size * 0.5, def.get("burns", def.light[0]), def.light[1], over)
 	if main.aiming != "" and (not main.touch or not main.touches.is_empty()):
 		_ring(main.mouse_cell(), Data.POWERS[main.aiming].r, Color.GOLD, over)
 	if main.dragging and not main.placing and main.aiming == "":
@@ -255,7 +285,7 @@ func _ore(c: Vector2i, amount: int, screen: Rect2) -> void:
 	var flip := -1.0 if h % 2 == 0 else 1.0
 	p += Vector2(floori(h / 8.0) % 15 - 7, floori(h / 128.0) % 9 - 4)
 	var grow: float = a[2] * (0.8 + (floori(h / 2048.0) % 5) * 0.08)
-	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
+	draw_texture_rect_region(Art.SHEETS[a[3]], Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
 
 
 ## Draws an atlas sprite with its anchor at p, in the current transform.
@@ -291,14 +321,14 @@ func _building(b) -> void:
 	var mid := to_screen(b.pos)
 	if not snowy.has(b.id):
 		snowy[b.id] = main.sim.land(b.pos).y > 0.5
-	var foe: bool = b.team == Data.ENEMY
+	var foe: bool = b.team != Data.PLAYER
 	if foe:
 		var w := 110.0 + 60.0 * s
 		draw_texture_rect_region(Art.SHEETS[0], Rect2(mid - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), Art.SPRITES.glow[0], Color(TEAM[b.team], 0.6))
 	_draw_art(Art.SPRITES[b.look + "_snow" if snowy[b.id] else b.look], mid, Color(1.0, 0.8, 0.76) if foe else Color.WHITE)
 	var top := mid - Vector2(0, h + 24)
 	var frac: float = float(b.hp) / b.max_hp
-	if b in main.selected or frac < 1.0:
+	if (b in main.selected or frac < 1.0) and (not foe or not b.hidden):
 		_bar(top, 26 * s, frac, _health_color(frac))
 	if foe:
 		return  # what goes on inside is his business
@@ -360,7 +390,7 @@ func _unit(u) -> void:
 	if u in main.selected or frac < 1.0:
 		_bar(top, 20.0 + (u.radius() - 0.28) * 60.0, frac, _health_color(frac))
 	if u.level > 0:
-		levels.append([top + Vector2(-9, -3), str(u.level), Color("ff8a78") if u.team == Data.ENEMY else Color.GOLD if u.level >= 10 else Color.WHITE])
+		levels.append([top + Vector2(-9, -3), str(u.level), Color("ff8a78") if u.team != Data.PLAYER else Color.GOLD if u.level >= 10 else Color.WHITE])
 
 
 ## Where a spell or arrow leaves the attacker, from its feet.

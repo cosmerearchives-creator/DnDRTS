@@ -4,7 +4,8 @@ extends RefCounted
 const Skills = preload("res://scripts/skills.gd")
 
 const PLAYER := 0
-const ENEMY := 1
+const ENEMY := 1    # the warchief. Rival players come after him: 2 and 3
+const HOARD := 5000 # what whoever takes the Stronghold finds there, besides what he had
 const MAX_LEVEL := 20
 const ROUND := 2.0  # seconds per D&D "round" of attacks
 
@@ -13,6 +14,7 @@ const TIER_CAP := [0, 3, 6, 10, 15, 20]        # highest level each building tie
 const UPGRADE_COST := [0, 800, 1600, 3000, 5000]   # cost to leave tier 1, tier 2...
 const UPGRADE_TIME := 15.0
 const TRAIN_SLOTS := 5
+const SCORCH := 5.0                   # the fire that a brazier keeps on foes: 2 damage each second
 const BUILD_RADIUS := 4                # new buildings must be this close to your base
 
 # Positive housing is room for workers, negative is the workers a building needs.
@@ -44,7 +46,13 @@ const BUILDINGS := {
 		"about": "Holy fire over a long reach."},
 	"altar": {"name": "Dawn Altar", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["citadel"], "height": 96.0,
 		"about": "Gathers light for Dawn's Mercy. If it falls, the light is lost. It gathers at half speed while you are short of housing."},
+	# Light towers. light: how far it shines, day and night, and its colour. pierces: how far even inside a foe's darkness.
+	# burns: foes this close catch fire. roams: it may stand this close to any of your troops, and is no part of the base.
+	"beacon": {"name": "Dawn Beacon", "size": 1, "hp": 300, "cost": 700, "time": 10.0, "housing": -3, "needs": ["vault"], "height": 106.0, "light": [15.0, Color("ffcf6a")], "pierces": 9.0,
+		"about": "Shines 15 cells far, day and night. Even in a gloom tower's darkness it shows everything within 9."},
 	# The Ember Court's own.
+	"brazier": {"name": "Hellfire Brazier", "size": 1, "hp": 320, "cost": 700, "time": 10.0, "housing": -3, "needs": ["furnace"], "height": 84.0, "light": [10.0, Color("ff4a22")], "burns": 6.0,
+		"about": "Shines 10 cells far, day and night. Foes within 6 catch fire and burn until they leave. The fire is out while you are short of housing."},
 	"quarters": {"name": "Bound Quarters", "size": 2, "hp": 200, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 60.0},
 	"furnace": {"name": "Soul Furnace", "size": 3, "hp": 350, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["quarters"], "height": 96.0, "gathers": "fiend",
 		"about": "A living oven. A Hoard Fiend eats the gold of fallen hoards and spits it out here."},
@@ -66,6 +74,8 @@ const BUILDINGS := {
 	"idol": {"name": "Burning Idol", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["sanctum"], "height": 98.0,
 		"about": "Gathers fire until the Burning God can send his Avatar. If it falls, the fire is lost. It gathers at half speed while you are short of housing."},
 	# The goblins' own.
+	"lantern": {"name": "Firefly Lantern", "size": 1, "hp": 90, "cost": 150, "time": 4.0, "housing": 0, "needs": ["warren"], "height": 66.0, "light": [8.0, Color("b8ff3a")], "roams": 6.0,
+		"about": "Shines 8 cells far, day and night. Plant it anywhere your troops are. It breaks easily."},
 	"warren": {"name": "Warrens", "size": 2, "hp": 180, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 52.0},
 	"warcamp": {"name": "War Camp", "size": 2, "hp": 260, "cost": 450, "time": 7.0, "housing": -4, "needs": ["warren"], "height": 62.0, "teaches": []},
 	"kennel": {"name": "Kennels", "size": 2, "hp": 260, "cost": 550, "time": 8.0, "housing": -5, "needs": ["warren"], "height": 48.0,
@@ -137,21 +147,21 @@ const GATHERERS := {
 	"aurochs": {"hp": 170, "guard": [0.3, 0.2, 0.5], "speed": 1.65, "load": 480},
 }
 
-# Beasts an army can tame, bought ready to fight. The rest is as for the monsters below.
+# Beasts an army can tame, bought ready to fight. sense: how they find their way at night, see sight.gd. The rest is as for the monsters below.
 const BEASTS := {
 	"aurochs": {"name": "Gilded Aurochs", "cost": 700, "time": 10.0, "needs": ["vault"], "about": "Fetches gold. Very tough, but slow. The shrine on its back glows when it is full."},
 	"hound": {"name": "War Hound", "cost": 250, "time": 5.0, "needs": ["menagerie"], "about": "The fastest thing on four legs: a scout, and a bane of archers.",
 		"hp": 26, "guard": [0.1, 0.0, 0.1], "type": "pierce", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.6, "xp": 100},
 	"bear": {"name": "Armored Bear", "cost": 600, "time": 9.0, "needs": ["menagerie"], "about": "Walks in front and takes the blows.",
 		"hp": 95, "guard": [0.4, 0.1, 0.35], "type": "slash", "dice": [2, 6], "mod": 5, "attacks": 2, "range": 1.5, "speed": 2.2, "xp": 350},
-	"griffin": {"name": "Griffin", "cost": 900, "time": 12.0, "needs": ["roost"], "about": "Flies over woods, water and walls.",
-		"hp": 105, "guard": [0.3, 0.15, 0.25], "type": "slash", "dice": [2, 8], "mod": 7, "attacks": 2, "range": 1.6, "speed": 3.4, "xp": 450, "flies": true},
+	"griffin": {"name": "Griffin", "cost": 900, "time": 12.0, "needs": ["roost"], "about": "Flies over woods, water and walls, and sees far at night.",
+		"sense": "night", "hp": 105, "guard": [0.3, 0.15, 0.25], "type": "slash", "dice": [2, 8], "mod": 7, "attacks": 2, "range": 1.6, "speed": 3.4, "xp": 450, "flies": true},
 	"mammoth": {"name": "War Mammoth", "cost": 1900, "time": 18.0, "needs": ["menagerie", "citadel"], "about": "Tramples whatever stands close, and breaks walls and buildings.",
 		"hp": 330, "guard": [0.4, 0.15, 0.6], "type": "crush", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.7, "xp": 1200, "powers": ["stomp"]},
 	"fiend": {"name": "Hoard Fiend", "cost": 700, "time": 10.0, "needs": ["furnace"], "about": "Fetches gold. Quick, claws back at whoever strikes it, and bursts into flame when it dies."},
 	"witch": {"name": "Goblin Witch", "cost": 800, "time": 11.0, "needs": ["furnace"], "about": "Fetches gold. She and her load float on a spell. She digs slowly, but is tough and throws dark bolts at foes who come near."},
-	"hellhound": {"name": "Hellhound", "cost": 270, "time": 5.0, "needs": ["pit"], "about": "Its bite sets foes on fire. Fast, but it falls quickly.",
-		"hp": 27, "guard": [0.05, 0.1, 0.1], "type": "fire", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 100, "perks": {"burn": 0.35}},
+	"hellhound": {"name": "Hellhound", "cost": 270, "time": 5.0, "needs": ["pit"], "about": "Its bite sets foes on fire. Fast, but it falls quickly. Sees far at night.",
+		"sense": "night", "hp": 27, "guard": [0.05, 0.1, 0.1], "type": "fire", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 100, "perks": {"burn": 0.35}},
 	"imp": {"name": "Imp Swarm", "one": "Imp", "count": 3, "cost": 480, "time": 9.0, "needs": ["pit"], "about": "Three at once. They fly, and throw fire from a distance.",
 		"hp": 18, "guard": [0.0, 0.2, 0.0], "type": "fire", "dice": [1, 6], "mod": 3, "attacks": 1, "range": 4.5, "speed": 3.0, "xp": 60, "flies": true, "style": "shot", "col": "fire"},
 	"wyvern": {"name": "Wyvern", "cost": 950, "time": 12.0, "needs": ["spire"], "about": "Flies over woods, water and walls, and spits fire from above.",
@@ -160,8 +170,8 @@ const BEASTS := {
 		"hp": 235, "guard": [0.35, 0.3, 0.6], "type": "fire", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.8, "xp": 1200, "powers": ["fire_stomp"]},
 	"gobhound": {"name": "Goblin Hounds", "one": "Goblin Hound", "count": 2, "cost": 360, "time": 6.0, "needs": ["kennel"], "about": "Two at once. Mostly teeth. Worse still when an ally bites the same foe.",
 		"hp": 22, "guard": [0.05, 0.0, 0.1], "type": "pierce", "dice": [1, 8], "mod": 3, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 80, "perks": {"burn": 0.2}},
-	"gobbat": {"name": "Giant Bats", "one": "Giant Bat", "count": 2, "cost": 700, "time": 10.0, "needs": ["batroost"], "about": "Two at once. They fly over woods, water and walls, and drink a little life with every bite.",
-		"hp": 48, "guard": [0.15, 0.1, 0.15], "type": "pierce", "dice": [2, 6], "mod": 4, "attacks": 1, "every": 1.5, "range": 1.5, "speed": 3.6, "xp": 200, "flies": true, "perks": {"drain": 0.25}},
+	"gobbat": {"name": "Giant Bats", "one": "Giant Bat", "count": 2, "cost": 700, "time": 10.0, "needs": ["batroost"], "about": "Two at once. They fly over woods, water and walls, and drink a little life with every bite. They hear foes far off, even in magical darkness.",
+		"sense": "sonar", "hp": 48, "guard": [0.15, 0.1, 0.15], "type": "pierce", "dice": [2, 6], "mod": 4, "attacks": 1, "every": 1.5, "range": 1.5, "speed": 3.6, "xp": 200, "flies": true, "perks": {"drain": 0.25}},
 	# Never bought: see POWERS.
 	"avatar": {"name": "Avatar of the Burning God", "cost": 0, "time": 1.0, "needs": ["idol"], "about": "It burns out after 45 seconds.",
 		"hp": 900, "guard": [0.45, 0.4, 1.0], "type": "fire", "dice": [6, 10], "mod": 25, "attacks": 1, "range": 2.4, "speed": 2.6, "xp": 1500, "boss": true, "powers": ["fire_storm_stomp"]},
@@ -179,6 +189,9 @@ const POWERS := {
 }
 # Goblins get furious when one of their own falls: each death nearby adds this much speed, up to so many times.
 const FURY := {"each": 0.2, "most": 5, "r": 6.0, "lasts": 8.0}
+# Whoever attacks from this far away, or further, shows itself to everyone for so many seconds, even in fog and darkness.
+const LONG := 7.0
+const EXPOSED := 3.0
 const FRENZY := 0.4        # how much faster a frenzied unit is
 const SWARM := [12, 8]     # how many come out of the tunnels, and their level
 const BLINK := 3.0         # seconds between two teleports of someone who can

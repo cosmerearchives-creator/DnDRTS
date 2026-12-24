@@ -16,7 +16,6 @@ func _play(main) -> void:
 	main.begin()
 	var sim = main.sim
 	main.paused = true
-	sim.next_raid = INF
 	var at := Vector2(sim.LAIR) + Vector2(-3, 5)
 	main.camera.zoom = Vector2(1.3, 1.3)
 	main.look_at_cell(at)

@@ -60,6 +60,17 @@ func click(p: Vector2, held := "") -> void:
 		await frames(2)
 
 
+func finger(p: Vector2, seconds: float) -> void:
+	for down in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.pressed = down
+		e.position = root.get_final_transform() * p
+		Input.parse_input_event(e)
+		if down:
+			await create_timer(seconds).timeout
+		await frames(2)
+
+
 func group(key: int) -> void:
 	var e := InputEventKey.new()
 	e.keycode = key
@@ -80,7 +91,7 @@ func _play() -> void:
 	main.look_at_cell(mid)
 	var mine: Array = range(3).map(func(i): return sim.add_unit("fighter", 5, 0, mid + Vector2(-4, i * 2 - 2)))
 	var friend = sim.add_unit("commoner", 0, 0, mid + Vector2(2, -5))
-	var foe = sim.add_unit("ogre", 0, 1, mid + Vector2(3, 0))
+	var foe = sim.add_unit("ogre", 0, 1, mid + Vector2(6, -4))
 	foe.hidden = false
 	await frames(3)
 	var over := func(o) -> Vector2: return at(o.pos) - Vector2(0, 14) * main.camera.zoom
@@ -148,6 +159,32 @@ func _play() -> void:
 	main.selected = mine.duplicate()
 	await frames(2)
 	expect(main.pointer == "", "no cursor for fingers")
+	# The row of groups for fingers.
+	main.groups = {}
+	sim.order_stop(mine + [friend])
+	foe.alive = false
+	main.paused = false
+	await frames(3)
+	expect(main.hud.teams.visible, "the group row is there for fingers")
+	var first: Vector2 = main.hud.team_buttons[KEY_1].get_global_rect().get_center()
+	var second: Vector2 = main.hud.team_buttons[KEY_2].get_global_rect().get_center()
+	await finger(first, 0.8)
+	expect(main.groups.get(KEY_1, []).size() == 3, "holding 1 makes the selected troops group 1")
+	main.selected = [mine[2], friend]
+	await finger(second, 0.8)
+	expect(main.groups[KEY_1].size() == 2 and main.groups.get(KEY_2, []).size() == 2, "holding 2 takes one of them over")
+	await finger(first, 0.05)
+	expect(main.selected.size() == 2 and mine[0] in main.selected and mine[1] in main.selected, "a tap selects the group")
+	expect(main.hud.team_buttons[KEY_1].text == "1: 2" and main.hud.team_buttons[KEY_3].text == "3", "each button says how many there are")
+	expect(main.hud.teams.get_global_rect().end.y <= main.hud.actions.get_global_rect().position.y, "the row stands above the other buttons")
+	main.selected = []
+	await frames(3)
+	await finger(main.hud.team_buttons[KEY_5].get_global_rect().get_center(), 0.8)
+	expect(not main.groups.has(KEY_5), "nobody selected, no group")
+	if OS.get_cmdline_user_args().size() > 1:
+		main.selected = mine.duplicate()
+		await frames(4)
+		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1])
 	if not OS.get_cmdline_user_args().is_empty():
 		var sheet := Image.create(120, 40, false, Image.FORMAT_RGBA8)
 		sheet.fill(Color("4a5a3a"))

@@ -6,6 +6,7 @@ const Factions = preload("res://scripts/factions.gd")
 const Perks = preload("res://scripts/perks.gd")
 const Realms = preload("res://scripts/realms.gd")
 const Version = preload("res://scripts/version.gd")
+const Rival = preload("res://scripts/rival.gd")
 const GOLD := Color("f0cf8a")
 const FREE := "free"          # every class and every saved unit
 
@@ -13,6 +14,9 @@ var main
 var all := {}
 var editing := {}            # the faction on the workbench, empty on the first page
 var page := MarginContainer.new()
+var levels := {}            # how well the warchief and the rivals play -> its button
+var rivals: Array = []      # how many rivals there are -> its button
+var level_about: Label
 var cards := {}              # realm, faction id, or FREE -> its card
 var unit_tiles := {}
 var colour_buttons: Array = []
@@ -91,6 +95,25 @@ func _choose_page() -> void:
 	var title := _label("Choose your faction", 32, GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
+	var how := HBoxContainer.new()
+	how.add_theme_constant_override("separation", 10)
+	col.add_child(how)
+	_word(how, "Rivals")
+	rivals = []
+	for n in 3:
+		rivals.append(_button(["None", "One", "Two"][n], set_rivals.bind(n), 84))
+		how.add_child(rivals[n])
+	_word(how, "  Skill")
+	levels = {}
+	for id in Rival.LEVELS:
+		levels[id] = _button(Rival.LEVELS[id].name, set_level.bind(id), 104)
+		how.add_child(levels[id])
+	level_about = _label("", 16, Color("b9bec8"))
+	level_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	level_about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	level_about.size_flags_horizontal = SIZE_EXPAND_FILL
+	level_about.size_flags_vertical = SIZE_FILL
+	how.add_child(level_about)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 10)
 	cards = {}
@@ -118,6 +141,42 @@ func _choose_page() -> void:
 		if not Realms.ALL.has(all.chosen) and all.chosen != FREE:
 			all.chosen = Realms.ALL.keys()[0]
 	choose(all.chosen)
+	set_level(all.level)
+	set_rivals(all.rivals)
+
+
+func _word(row: HBoxContainer, text: String) -> void:
+	var l := _label(text, 20, Color("e8d3a2"))
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size_flags_vertical = SIZE_FILL
+	row.add_child(l)
+
+
+## How many others play for themselves besides the warchief. It is kept for the next match.
+func set_rivals(n: int) -> void:
+	all.rivals = n
+	for i in rivals.size():
+		_mark(rivals[i], i == n)
+	_tell()
+
+
+## What the choices above mean.
+func _tell() -> void:
+	level_about.text = (["Destroy the warchief. ", "Outlast your rival. The warchief sits in the middle with his hoard. ", "Outlast both rivals. The warchief sits in the middle with his hoard. "][all.rivals]) + Rival.LEVELS[all.level].about
+
+
+func _mark(b: Button, on: bool) -> void:
+	var box: StyleBoxFlat = main.hud._box(Color("3d3524") if on else Color("23262d"), Color("e0b96a") if on else Color("454b57"))
+	b.add_theme_stylebox_override("normal", box)
+	b.add_theme_stylebox_override("hover", box)
+
+
+## How well the warchief and the rivals play. It is kept for the next match.
+func set_level(id: String) -> void:
+	all.level = id
+	for k in levels:
+		_mark(levels[k], k == id)
+	_tell()
 
 
 func _card(parent: Control, f: Dictionary) -> void:
@@ -229,7 +288,7 @@ func _chosen() -> Dictionary:
 
 func start() -> void:
 	Factions.store(all)
-	main.begin(_chosen())
+	main.begin(_chosen(), all.level, all.rivals)
 
 
 # --- building ------------------------------------------------------------
