@@ -137,21 +137,21 @@ const GATHERERS := {
 	"aurochs": {"hp": 170, "guard": [0.3, 0.2, 0.5], "speed": 1.65, "load": 480},
 }
 
-# Beasts an army can tame, bought ready to fight. The rest is as for the monsters below.
+# Beasts an army can tame, bought ready to fight. sense: how they find their way at night, see sight.gd. The rest is as for the monsters below.
 const BEASTS := {
 	"aurochs": {"name": "Gilded Aurochs", "cost": 700, "time": 10.0, "needs": ["vault"], "about": "Fetches gold. Very tough, but slow. The shrine on its back glows when it is full."},
 	"hound": {"name": "War Hound", "cost": 250, "time": 5.0, "needs": ["menagerie"], "about": "The fastest thing on four legs: a scout, and a bane of archers.",
 		"hp": 26, "guard": [0.1, 0.0, 0.1], "type": "pierce", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.6, "xp": 100},
 	"bear": {"name": "Armored Bear", "cost": 600, "time": 9.0, "needs": ["menagerie"], "about": "Walks in front and takes the blows.",
 		"hp": 95, "guard": [0.4, 0.1, 0.35], "type": "slash", "dice": [2, 6], "mod": 5, "attacks": 2, "range": 1.5, "speed": 2.2, "xp": 350},
-	"griffin": {"name": "Griffin", "cost": 900, "time": 12.0, "needs": ["roost"], "about": "Flies over woods, water and walls.",
-		"hp": 105, "guard": [0.3, 0.15, 0.25], "type": "slash", "dice": [2, 8], "mod": 7, "attacks": 2, "range": 1.6, "speed": 3.4, "xp": 450, "flies": true},
+	"griffin": {"name": "Griffin", "cost": 900, "time": 12.0, "needs": ["roost"], "about": "Flies over woods, water and walls, and sees far at night.",
+		"sense": "night", "hp": 105, "guard": [0.3, 0.15, 0.25], "type": "slash", "dice": [2, 8], "mod": 7, "attacks": 2, "range": 1.6, "speed": 3.4, "xp": 450, "flies": true},
 	"mammoth": {"name": "War Mammoth", "cost": 1900, "time": 18.0, "needs": ["menagerie", "citadel"], "about": "Tramples whatever stands close, and breaks walls and buildings.",
 		"hp": 330, "guard": [0.4, 0.15, 0.6], "type": "crush", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.7, "xp": 1200, "powers": ["stomp"]},
 	"fiend": {"name": "Hoard Fiend", "cost": 700, "time": 10.0, "needs": ["furnace"], "about": "Fetches gold. Quick, claws back at whoever strikes it, and bursts into flame when it dies."},
 	"witch": {"name": "Goblin Witch", "cost": 800, "time": 11.0, "needs": ["furnace"], "about": "Fetches gold. She and her load float on a spell. She digs slowly, but is tough and throws dark bolts at foes who come near."},
-	"hellhound": {"name": "Hellhound", "cost": 270, "time": 5.0, "needs": ["pit"], "about": "Its bite sets foes on fire. Fast, but it falls quickly.",
-		"hp": 27, "guard": [0.05, 0.1, 0.1], "type": "fire", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 100, "perks": {"burn": 0.35}},
+	"hellhound": {"name": "Hellhound", "cost": 270, "time": 5.0, "needs": ["pit"], "about": "Its bite sets foes on fire. Fast, but it falls quickly. Sees far at night.",
+		"sense": "night", "hp": 27, "guard": [0.05, 0.1, 0.1], "type": "fire", "dice": [1, 8], "mod": 4, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 100, "perks": {"burn": 0.35}},
 	"imp": {"name": "Imp Swarm", "one": "Imp", "count": 3, "cost": 480, "time": 9.0, "needs": ["pit"], "about": "Three at once. They fly, and throw fire from a distance.",
 		"hp": 18, "guard": [0.0, 0.2, 0.0], "type": "fire", "dice": [1, 6], "mod": 3, "attacks": 1, "range": 4.5, "speed": 3.0, "xp": 60, "flies": true, "style": "shot", "col": "fire"},
 	"wyvern": {"name": "Wyvern", "cost": 950, "time": 12.0, "needs": ["spire"], "about": "Flies over woods, water and walls, and spits fire from above.",
@@ -160,8 +160,8 @@ const BEASTS := {
 		"hp": 235, "guard": [0.35, 0.3, 0.6], "type": "fire", "dice": [4, 10], "mod": 12, "attacks": 1, "range": 1.8, "speed": 1.8, "xp": 1200, "powers": ["fire_stomp"]},
 	"gobhound": {"name": "Goblin Hounds", "one": "Goblin Hound", "count": 2, "cost": 360, "time": 6.0, "needs": ["kennel"], "about": "Two at once. Mostly teeth. Worse still when an ally bites the same foe.",
 		"hp": 22, "guard": [0.05, 0.0, 0.1], "type": "pierce", "dice": [1, 8], "mod": 3, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 80, "perks": {"burn": 0.2}},
-	"gobbat": {"name": "Giant Bats", "one": "Giant Bat", "count": 2, "cost": 700, "time": 10.0, "needs": ["batroost"], "about": "Two at once. They fly over woods, water and walls, and drink a little life with every bite.",
-		"hp": 48, "guard": [0.15, 0.1, 0.15], "type": "pierce", "dice": [2, 6], "mod": 4, "attacks": 1, "every": 1.5, "range": 1.5, "speed": 3.6, "xp": 200, "flies": true, "perks": {"drain": 0.25}},
+	"gobbat": {"name": "Giant Bats", "one": "Giant Bat", "count": 2, "cost": 700, "time": 10.0, "needs": ["batroost"], "about": "Two at once. They fly over woods, water and walls, and drink a little life with every bite. They hear foes far off, even in magical darkness.",
+		"sense": "sonar", "hp": 48, "guard": [0.15, 0.1, 0.15], "type": "pierce", "dice": [2, 6], "mod": 4, "attacks": 1, "every": 1.5, "range": 1.5, "speed": 3.6, "xp": 200, "flies": true, "perks": {"drain": 0.25}},
 	# Never bought: see POWERS.
 	"avatar": {"name": "Avatar of the Burning God", "cost": 0, "time": 1.0, "needs": ["idol"], "about": "It burns out after 45 seconds.",
 		"hp": 900, "guard": [0.45, 0.4, 1.0], "type": "fire", "dice": [6, 10], "mod": 25, "attacks": 1, "range": 2.4, "speed": 2.6, "xp": 1500, "boss": true, "powers": ["fire_storm_stomp"]},

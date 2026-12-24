@@ -6,6 +6,9 @@ const Art = preload("res://scripts/art.gd")
 const Skills = preload("res://scripts/skills.gd")
 const Glow = preload("res://scripts/glow.gd")
 const Fog = preload("res://scripts/fog.gd")
+const Maps = preload("res://scripts/maps.gd")
+const DUSK := Color(1.0, 0.8, 0.66)      # what the light looks like on the way to the night, and in it
+const NIGHT := Color(0.5, 0.58, 0.86)
 const HALF := Vector2(32, 16)
 static var TEAM := [Color("4a86ff"), Color("ff4a3d")]
 const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "witch": 48.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0, "avatar": 128.0, "gobhound": 32.0, "gobbat": 62.0}
@@ -23,13 +26,15 @@ var bars: Array = []
 var levels: Array = []
 var shown: Array = []  # what is on screen this frame, for the glow layer
 var font: Font = ThemeDB.fallback_font
+var sky := CanvasModulate.new()
+var bright := Color.WHITE  # undoes the colour of the sky, for what must stay readable
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for c in main.sim.blocked:
 		var type: String = main.sim.blocked[c]
-		if type != "water":
+		if type in ["tree", "rock"]:
 			var h: int = absi(hash(c))
 			var land: Vector2 = main.sim.land(Vector2(c))
 			var place := "snow" if land.y > 0.5 else ("dead" if land.x > 0.5 else "forest")
@@ -38,6 +43,13 @@ func _ready() -> void:
 			if not decor.has(block):
 				decor[block] = []
 			decor[block].append({"pos": at, "name": "%s_%s%d" % [place, type, floori(h / 2000.0) % (4 if type == "tree" else 3)]})
+	for l in main.sim.lights:
+		if Art.SPRITES.has(l.kind):
+			var block := Vector2i((l.pos / 8.0).floor())
+			if not decor.has(block):
+				decor[block] = []
+			decor[block].append({"pos": l.pos, "name": l.kind})
+	add_child(sky)
 	glow = Glow.new()
 	glow.view = self
 	add_child(glow)
@@ -56,9 +68,9 @@ static func to_cell(p: Vector2) -> Vector2:
 	return Vector2(p.x / HALF.x + p.y / HALF.y, p.y / HALF.y - p.x / HALF.x) * 0.5
 
 
-## Your own side, and whatever of the other is not in the dark.
+## Your own side, and whatever of the other is not in the dark. Buildings are remembered through the night.
 func sees(t) -> bool:
-	return t.team == Data.PLAYER or not t.hidden
+	return t.team == Data.PLAYER or not t.hidden or (t.is_building and t.recalled)
 
 
 func ping(cell: Vector2) -> void:
@@ -130,6 +142,11 @@ func _process(delta: float) -> void:
 	for p in pings:
 		p.t += delta
 	pings = pings.filter(func(p): return p.t < 0.4)
+	var dark: float = main.sim.darkness()
+	sky.color = Color.WHITE.lerp(DUSK, dark * 2.0) if dark < 0.5 else DUSK.lerp(NIGHT, dark * 2.0 - 1.0)
+	bright = Color(1.0 / sky.color.r, 1.0 / sky.color.g, 1.0 / sky.color.b)
+	glow.modulate = bright
+	over.modulate = bright
 
 
 func _draw() -> void:
@@ -187,12 +204,12 @@ func _draw() -> void:
 	# Bars and then numbers go last, together, so the sprites draw as one batch.
 	for b in bars:
 		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5 + 1, 1), Vector2(b[1] + 2, 5)), Color(0, 0, 0, 0.75))
-		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5, 0), Vector2(b[1] * clampf(b[2], 0.0, 1.0), 3)), b[3])
+		draw_rect(Rect2(b[0] - Vector2(b[1] * 0.5, 0), Vector2(b[1] * clampf(b[2], 0.0, 1.0), 3)), b[3] * bright)
 	bars.clear()
 	for l in levels:
 		draw_string_outline(font, l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER, 18, 11, 4, Color.BLACK)
 	for l in levels:
-		draw_string(font, l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER, 18, 11, l[2])
+		draw_string(font, l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER, 18, 11, l[2] * bright)
 	levels.clear()
 	for e in sim.effects:
 		if e.t >= 0.0:
@@ -205,6 +222,15 @@ func _draw_over() -> void:
 	for p in pings:
 		_ring(p.cell, 0.5 * (1.0 - p.t * 2.0) + 0.1, Color.LIME_GREEN, over)
 	var sim = main.sim
+	# What sonar hears: a ring that runs outward, and a mark on everyone it met.
+	for c in sim.sight.calls:
+		var f: float = (sim.time - c.time) / 1.2
+		if f < 1.0:
+			_ring(c.pos, maxf(0.3, sim.sight.SONAR * f), Color(0.55, 1, 0.9, 0.35 * (1.0 - f)), over)
+	for e in sim.sight.echoes:
+		var left: float = 1.0 - (sim.time - e.time) / sim.sight.PULSE
+		_ring(e.pos, 0.45, Color(0.6, 1, 0.9, left), over)
+		_ring(e.pos, 0.45 + 0.5 * (1.0 - left), Color(0.6, 1, 0.9, 0.5 * left), over)
 	if main.placing and not sim.build.is_empty():
 		var at: Vector2i = main.placing_cell()
 		var def: Dictionary = Data.BUILDINGS[sim.build.kind]
@@ -298,7 +324,7 @@ func _building(b) -> void:
 	_draw_art(Art.SPRITES[b.look + "_snow" if snowy[b.id] else b.look], mid, Color(1.0, 0.8, 0.76) if foe else Color.WHITE)
 	var top := mid - Vector2(0, h + 24)
 	var frac: float = float(b.hp) / b.max_hp
-	if b in main.selected or frac < 1.0:
+	if (b in main.selected or frac < 1.0) and (not foe or not b.hidden):
 		_bar(top, 26 * s, frac, _health_color(frac))
 	if foe:
 		return  # what goes on inside is his business

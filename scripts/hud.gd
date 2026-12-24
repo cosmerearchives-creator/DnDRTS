@@ -14,6 +14,7 @@ var main
 var wide := WIDTH          # sidebar width including any camera cutout
 var panel := PanelContainer.new()
 var gold_label := Label.new()
+var clock := Control.new()   # the time of day, with a sun or a moon
 var house_label := Label.new()
 var pages := {}
 var tabs := {}
@@ -79,7 +80,17 @@ func _ready() -> void:
 	panel.add_child(col)
 	_text(gold_label, 26, Color.GOLD)
 	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(gold_label)
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	clock.custom_minimum_size = Vector2(66, 30)
+	clock.mouse_filter = MOUSE_FILTER_IGNORE
+	clock.draw.connect(_draw_clock)
+	top.add_child(clock)
+	gold_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(gold_label)
+	var even := Control.new()   # as wide as the clock, so the gold stays in the middle
+	even.custom_minimum_size = Vector2(30, 0)
+	top.add_child(even)
 	var map := Minimap.new()
 	map.main = main
 	map.custom_minimum_size = Vector2(0, 128)
@@ -557,6 +568,21 @@ func _building():
 	return null
 
 
+func _draw_clock() -> void:
+	var h: float = main.sim.hour()
+	var night: bool = main.sim.is_night()
+	var at := Vector2(9, 16)
+	if night:
+		clock.draw_circle(at, 8, Color("c9d6ff"))
+		clock.draw_circle(at + Vector2(4, -3), 7, Color("23262d"))
+	else:
+		clock.draw_circle(at, 5.5, Color("ffcf5a"))
+		for i in 8:
+			var way := Vector2.from_angle(TAU * i / 8.0)
+			clock.draw_line(at + way * 7.0, at + way * 9.5, Color("ffcf5a"), 1.5)
+	clock.draw_string(ThemeDB.fallback_font, Vector2(22, 22), "%02d:%02d" % [floori(h), floori(fmod(h, 1.0) * 6.0) * 10], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("c9d6ff") if night else Color("ffb070") if main.sim.darkness() > 0.0 else Color("e8d3a2"))
+
+
 func _change_target(by: int) -> void:
 	var b = _building()
 	if b != null:
@@ -574,6 +600,7 @@ func _process(delta: float) -> void:
 			held = ""
 	shown_gold = move_toward(shown_gold, sim.gold, maxf(200.0, absf(sim.gold - shown_gold) * 6.0) * delta)
 	gold_label.text = "%d gold" % roundi(shown_gold)
+	clock.queue_redraw()
 	var rooms: Vector2i = sim.housing()
 	house_label.text = "HOUSING %d / %d: half speed" % [rooms.y, rooms.x] if rooms.y > rooms.x else "Housing %d / %d used" % [rooms.y, rooms.x]
 	house_label.modulate = Color.TOMATO if rooms.y > rooms.x else Color("e8d3a2")

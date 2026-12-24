@@ -150,8 +150,8 @@ func _scroll(delta: float) -> void:
 			if m.y < 6: dir.y -= 1
 			if m.y > area.y - 6: dir.y += 1
 	camera.position += dir.limit_length(1.0) * 900.0 * delta / camera.zoom.x
-	var half := Sim.SIZE * View.HALF.x
-	camera.position = camera.position.clamp(Vector2(-half, 0), Vector2(half + hud.wide, Sim.SIZE * View.HALF.y * 2))
+	var half: float = sim.SIZE * View.HALF.x
+	camera.position = camera.position.clamp(Vector2(-half, 0), Vector2(half + hud.wide, sim.SIZE * View.HALF.y * 2))
 
 
 func _input(event: InputEvent) -> void:
@@ -493,7 +493,7 @@ func _click(twice: bool, add: bool) -> void:
 		return
 	if not troops.is_empty():
 		var cell := Vector2i(mouse_cell().floor())
-		if sim.ore.has(cell) and sim.sight.lit(cell) and troops.all(func(u): return u.gathers()):
+		if sim.ore.has(cell) and sim.sight.knows(cell) and troops.all(func(u): return u.gathers()):
 			sim.order_harvest(troops)
 		else:
 			sim.order_move(troops, mouse_cell())

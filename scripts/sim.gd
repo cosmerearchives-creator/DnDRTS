@@ -9,26 +9,31 @@ const Gear = preload("res://scripts/gear.gd")
 const Building = preload("res://scripts/building.gd")
 const Sight = preload("res://scripts/sight.gd")
 const Rival = preload("res://scripts/rival.gd")
+const Maps = preload("res://scripts/maps.gd")
 
-const SIZE := 128
 const WITH_BAND := 0.5              # the share of a raid that is monsters when trained people march with them
-const HOME := Vector2i(14, 108)     # your town hall
-const LAIR := Vector2i(110, 14)     # the warchief's hall
-const OUTPOST := Vector2i(44, 36)   # a goblin camp in the snow
-# Centres of each kind of land: x, y, 0 forest / 1 dead / 2 snow.
-const LANDS := [[18, 104, 0], [58, 100, 0], [92, 96, 0], [116, 118, 0], [108, 18, 1], [94, 48, 1], [120, 60, 1], [24, 30, 2], [54, 28, 2], [26, 58, 2]]
+const HOUR := 30.0                  # seconds to an hour of the day, so a day takes 12 minutes
+const NIGHTFALL := 22.0
+const DAWN := 4.0
 const SIGHT := 7.5                  # how close a foe must be for people to attack by themselves
+
+var map: Dictionary                 # a row of maps.gd
+var SIZE: int
+var HOME: Vector2i                  # your town hall
+var LAIR: Vector2i                  # the warchief's hall
+var OUTPOST: Vector2i               # a goblin camp
 
 var rng := RandomNumberGenerator.new()
 var units: Array = []
 var buildings: Array = []
 var ore := {}        # Vector2i -> gold left
-var blocked := {}    # Vector2i -> "tree" / "rock" / "water"
+var blocked := {}    # Vector2i -> "tree" / "rock" / "water" / "lava" / "light"
+var lights: Array = []  # what shines on the map: {pos, kind, r, seen: whether each side has found it}
 var borders := FastNoiseLite.new()
 var astar := AStarGrid2D.new()
 var buckets := {}
-var sights: Array = [Sight.new(SIZE, Data.PLAYER), Sight.new(SIZE, Data.ENEMY)]
-var sight: Sight = sights[Data.PLAYER]   # yours
+var sights: Array    # what each side sees
+var sight: Sight     # yours
 var rival: Rival     # who plays the other side; nobody in most tests
 
 var purse := [Data.START_GOLD, Data.START_GOLD]   # what each side has
@@ -71,9 +76,16 @@ var next_id := 1
 var ticks := 0
 
 
-func _init(seed_value: int = 7) -> void:
+func _init(seed_value: int = 7, map_id: String = "three_lands") -> void:
+	map = Maps.ALL[map_id]
+	SIZE = map.size
+	HOME = map.home
+	LAIR = map.lair
+	OUTPOST = map.outpost
+	sights = [Sight.new(SIZE, Data.PLAYER), Sight.new(SIZE, Data.ENEMY)]
+	sight = sights[Data.PLAYER]
 	rng.seed = seed_value
-	borders.seed = 11
+	borders.seed = map.borders
 	borders.frequency = 0.035
 	astar.region = Rect2i(0, 0, SIZE, SIZE)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -81,10 +93,12 @@ func _init(seed_value: int = 7) -> void:
 
 
 func new_game() -> void:
-	for lake in [[38, 90, 6], [66, 78, 7], [73, 73, 5], [29, 52, 5], [93, 60, 6], [100, 112, 6], [60, 17, 5], [118, 72, 4]]:
+	for lake in map.lakes:
 		_blob(Vector2i(lake[0], lake[1]), lake[2], "water")
-	for field in [[24, 102, 4], [13, 94, 3], [52, 108, 4], [40, 70, 4], [84, 92, 4], [64, 56, 4], [50, 28, 4], [22, 28, 4], [104, 44, 4], [84, 20, 4], [114, 100, 4], [98, 7, 4], [119, 27, 3]]:
+	for field in map.gold:
 		_ore_field(Vector2i(field[0], field[1]), field[2])
+	for l in map.lights:
+		add_light(l[2], Vector2i(l[0], l[1]))
 	rival = Rival.new()
 	_grow_scenery()
 	_fill_pockets()
@@ -118,7 +132,7 @@ func new_game() -> void:
 ## How dead (x) and how snowy (y) the land is here, 0 to 1. Neither means forest.
 func land(p: Vector2) -> Vector2:
 	var near := [INF, INF, INF]
-	for s in LANDS:
+	for s in map.lands:
 		near[s[2]] = minf(near[s[2]], p.distance_to(Vector2(s[0], s[1])))
 	var wobble := borders.get_noise_2dv(p) * 14.0
 	return Vector2(smoothstep(3.0, -3.0, near[1] - minf(near[0], near[2]) + wobble),
@@ -138,7 +152,7 @@ func _grow_scenery() -> void:
 		for y in range(-r, r + 1):
 			for x in range(-r, r + 1):
 				var c := at + Vector2i(x, y)
-				if Vector2(x, y).length() <= r and rng.randf() < 0.62 and is_free(c) and not ore.has(c):
+				if Vector2(x, y).length() <= r and rng.randf() < 0.62 and is_free(c) and not ore.has(c) and not lights.any(func(l): return l.pos.distance_to(Vector2(c)) < 3.0):
 					blocked[c] = type
 					astar.set_point_solid(c, true)
 
@@ -162,6 +176,17 @@ func _fill_pockets() -> void:
 				astar.set_point_solid(c, true)
 
 
+## Something that shines, for everyone who has found it.
+func add_light(kind: String, at: Vector2i) -> void:
+	var def: Dictionary = Maps.LIGHTS[kind]
+	lights.append({"pos": Vector2(at) + Vector2(0.5, 0.5), "kind": kind, "r": def.r, "seen": [false, false]})
+	for y in range(-def.wide, def.wide + 1):
+		for x in range(-def.wide, def.wide + 1):
+			if Vector2(x, y).length() < def.wide:
+				blocked[at + Vector2i(x, y)] = "lava" if kind == "lava" else "light"
+				astar.set_point_solid(at + Vector2i(x, y), true)
+
+
 func _blob(center: Vector2i, r: int, type: String) -> void:
 	for y in range(-r, r + 1):
 		for x in range(-r, r + 1):
@@ -177,6 +202,33 @@ func _ore_field(center: Vector2i, r: int) -> void:
 			var c := center + Vector2i(x, y)
 			if Vector2(x, y).length() < r - rng.randf() and is_free(c):
 				ore[c] = 800
+
+
+# --- time of day ---------------------------------------------------------
+
+## The time on the clock, 0 to 24.
+func hour() -> float:
+	return fmod(map.starts + time / HOUR, 24.0)
+
+
+## At night people only see what is near them, or near a light. See sight.gd.
+func is_night() -> bool:
+	return hour() >= NIGHTFALL or hour() < DAWN
+
+
+## How dark the sky is, 0 to 1. It turns slowly, before nightfall and after dawn.
+func darkness() -> float:
+	var h := hour()
+	return smoothstep(NIGHTFALL - 1.5, NIGHTFALL, h) if h > 12.0 else smoothstep(DAWN + 1.5, DAWN, h)
+
+
+## Tells you when the light changes.
+func _tick_clock(dt: float) -> void:
+	var before := fmod(hour() - dt / HOUR + 24.0, 24.0)
+	for news in [[NIGHTFALL - 1.0, "Dusk is falling. Soon you will only see what is near your people, or near a light."],
+			[NIGHTFALL, "Night has fallen"], [DAWN, "Dawn breaks"]]:
+		if before < news[0] and hour() >= news[0]:
+			say(news[1])
 
 
 # --- map helpers ---------------------------------------------------------
@@ -291,7 +343,7 @@ func can_place(kind: String, at: Vector2i, team: int = Data.PLAYER) -> bool:
 	for y in size:
 		for x in size:
 			var c := at + Vector2i(x, y)
-			if not is_free(c) or ore.has(c) or not sights[team].lit(c):
+			if not is_free(c) or ore.has(c) or not sights[team].knows(c):
 				return false
 			for u in units:
 				if u.team != team and Vector2i(u.pos.floor()) == c:
@@ -631,6 +683,7 @@ func tick(dt: float) -> void:
 		return
 	time += dt
 	ticks += 1
+	_tick_clock(dt)
 	var rates := [work_rate(Data.PLAYER), work_rate(Data.ENEMY)]
 	_tick_production(dt * rates[Data.PLAYER])
 	if rival != null and ticks % 30 == 0:
@@ -1854,7 +1907,7 @@ func _pick_ore(u) -> Vector2i:
 		if claimed.has(c) or not is_free(c):
 			continue
 		var d: float = u.pos.distance_squared_to(Vector2(c))
-		if not sights[u.team].lit(c):
+		if not sights[u.team].knows(c):
 			d += 1000000.0  # only once all the gold they have found is gone
 		if d < best_d:
 			best_d = d

@@ -106,6 +106,11 @@ func setup(new_kind: String, new_level: int) -> void:
 	flying = stats.has("flies")
 
 
+## What helps it see at night: "night" for eyes that need no light, "sonar", "lantern", or nothing. See sight.gd.
+func sense() -> String:
+	return build.get("sense", "") if build.get("sense", "") != "" else stats.get("sense", "")
+
+
 func refresh(full_heal: bool) -> void:
 	var missing := max_hp - hp
 	stats = Builds.stats(build, level) if not build.is_empty() and level > 0 else Data.stats(kind, level)

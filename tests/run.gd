@@ -740,6 +740,127 @@ func test_sight() -> void:
 	check(not foe.hidden, "and a foe who walks there is seen")
 
 
+## Quiet ground at this hour, with someone who has walked over it by day.
+func at_hour(h: float):
+	var s = arena()
+	s.time = (h - s.map.starts) * s.HOUR
+	return s
+
+
+func test_clock() -> void:
+	var s = arena()
+	check(s.hour() == 8.0 and not s.is_night() and s.darkness() == 0.0, "a match begins in the morning")
+	s.time = 419.0
+	check(not s.is_night() and s.darkness() > 0.9, "it is dark by seven minutes")
+	run(s, 2.0)
+	check(s.is_night() and s.messages.any(func(m): return m.text == "Night has fallen"), "then night falls, and you are told")
+	s.time = 599.0
+	check(s.is_night(), "for three minutes")
+	run(s, 2.0)
+	check(not s.is_night() and s.messages.any(func(m): return m.text == "Dawn breaks"), "until dawn")
+	s.time = 720.0
+	check(s.hour() == 8.0, "a day takes twelve minutes")
+
+
+func test_night() -> void:
+	var s = arena()
+	var scout = s.add_unit("ranger", 5, 0, Vector2(30, 30))
+	var den = s.add_building("hut", 1, Vector2i(36, 30))
+	var unseen = s.add_building("hut", 1, Vector2i(80, 80))
+	run(s, 0.3)
+	check(not den.hidden and den.noticed, "by day you see nine cells far")
+	s.time = 14.2 * s.HOUR
+	run(s, 0.3)
+	check(s.sight.lit(Vector2i(34, 30)) and not s.sight.lit(Vector2i(36, 30)) and s.sight.knows(Vector2i(36, 30)), "at night five, but you know the land")
+	check(den.hidden and den.recalled and unseen.hidden and not unseen.recalled, "a building you have seen is remembered, others are not")
+	var foe = s.add_unit("orc", 0, 1, Vector2(37, 28))
+	foe.stats.attacks = 0
+	run(s, 0.3)
+	check(foe.hidden and s._find_target(scout, 9.0) == null, "nobody shoots at what they cannot see")
+	var friend = s.add_unit("fighter", 5, 0, Vector2(37, 24.5))
+	friend.stats.attacks = 0
+	run(s, 0.3)
+	check(not foe.hidden, "someone closer by can point it out")
+	friend.hp = 0
+	s._kill(friend, null)
+	run(s, 0.3)
+	check(foe.hidden, "and when he falls it is dark again")
+	check(s.can_place("house", Vector2i(9, 9)), "you can still build at home")
+	s.time = 20.1 * s.HOUR
+	run(s, 0.3)
+	check(not foe.hidden and not den.hidden and s.sight.lit(Vector2i(38, 30)), "dawn brings everything back")
+
+
+func test_night_senses() -> void:
+	for row in [["griffin", 14, 17], ["hellhound", 14, 17], ["goblin", 4, 7]]:
+		var s = at_hour(23.0)
+		s.add_unit(row[0], 0, 0, Vector2(40, 40))
+		run(s, 0.3)
+		check(s.sight.lit(Vector2i(40 + row[1], 40)) and not s.sight.lit(Vector2i(40 + row[2], 40)), "%s: sees as far as it should" % row[0])
+	for row in [["ember", "raven", 14, 17], ["crown", "leira", 6, 9], ["crown", "priest", 6, 9], ["crown", "man_at_arms", 4, 7]]:
+		var s = at_hour(23.0)
+		var u = s.add_unit("commoner", 0, 0, Vector2(40, 40))
+		s._enlist(u, Realms.people(Realms.ALL[row[0]])[row[1]], 10)
+		run(s, 0.3)
+		check(s.sight.lit(Vector2i(40 + row[2], 40)) and not s.sight.lit(Vector2i(40 + row[3], 40)), "%s: sees as far as it should" % row[1])
+
+
+func test_sonar() -> void:
+	var s = at_hour(23.0)
+	var bat = s.add_unit("gobbat", 0, 0, Vector2(40, 40))
+	bat.stats.attacks = 0
+	var near = s.add_unit("orc", 0, 1, Vector2(50, 40))
+	var far = s.add_unit("orc", 0, 1, Vector2(60, 40))
+	for o in [near, far]:
+		o.stats.attacks = 0
+	run(s, 0.5)
+	check(near.hidden and s.sight.echoes.size() == 1 and s.sight.echoes[0].pos.distance_to(near.pos) < 1.0, "sonar hears a foe it cannot see, and only the near one")
+	check(s.sight.knows(Vector2i(53, 40)) and not s.sight.lit(Vector2i(53, 40)), "and learns the land around")
+	near.pos = Vector2(44, 48)
+	run(s, 3.2)
+	check(s.sight.echoes.size() == 1 and s.sight.echoes[0].pos.distance_to(near.pos) < 1.0, "every few seconds anew")
+	# By day too, in the darkness of a gloom tower.
+	s = arena()
+	s.add_unit("gobbat", 0, 0, Vector2(40, 40)).stats.attacks = 0
+	s.add_building("gloom", 1, Vector2i(50, 40))
+	var guard = s.add_unit("orc", 0, 1, Vector2(48, 42))
+	guard.stats.attacks = 0
+	run(s, 0.5)
+	check(guard.hidden and s.sight.echoes.any(func(e): return e.pos.distance_to(guard.pos) < 1.0), "even in a gloom tower's darkness")
+
+
+func test_lights() -> void:
+	var s = arena()
+	s.add_light("torch", Vector2i(40, 40))
+	s.add_light("lava", Vector2i(80, 40))
+	var scout = s.add_unit("ranger", 5, 0, Vector2(34, 40))
+	run(s, 0.3)
+	check(s.lights[0].seen == [true, false] and s.lights[1].seen == [false, false], "you find a light, for yourself only")
+	scout.pos = Vector2(20, 60)
+	var foe = s.add_unit("orc", 0, 1, Vector2(43, 41))
+	var other = s.add_unit("orc", 0, 1, Vector2(78, 42))
+	for o in [foe, other]:
+		o.stats.attacks = 0
+	s.time = 14.2 * s.HOUR
+	run(s, 0.3)
+	check(not foe.hidden and other.hidden, "at night a light you have found shows who passes, one you have not does nothing")
+	check(not s.is_free(Vector2i(80, 40)) and s.is_free(Vector2i(80, 43)), "nobody walks through lava")
+	var spire = s.add_building("gloom", 1, Vector2i(42, 42))
+	run(s, 0.3)
+	check(foe.hidden, "a gloom tower smothers it")
+	spire.hp = 0
+	s._kill(spire, null)
+	run(s, 0.3)
+	check(not foe.hidden, "until it falls")
+	var m = Sim.new(3)
+	m.new_game()
+	for l in m.lights:
+		var land: Vector2 = m.land(l.pos)
+		check(l.kind == "torch" or land.distance_to({"fireflies": Vector2(0, 0), "lava": Vector2(1, 0), "crystals": Vector2(0, 1)}[l.kind]) < 0.3, "%s at %s lies in its own land %s" % [l.kind, l.pos, land])
+		check(m.is_free(Vector2i(l.pos) + Vector2i(2, 2)) and m.ore.keys().all(func(c): return l.pos.distance_to(Vector2(c)) > 3.0), "%s at %s stands free" % [l.kind, l.pos])
+		check(l.pos.distance_to(Vector2(m.HOME)) > 15.0 and l.pos.distance_to(Vector2(m.LAIR)) > 13.0, "%s at %s is away from the halls" % [l.kind, l.pos])
+
+
 func test_witch() -> void:
 	var got := {}
 	for kind in ["fiend", "witch"]:
@@ -1001,22 +1122,37 @@ func test_gloom_tower() -> void:
 	check(s.sight.lit(Vector2i(32, 34)) and s.sight.lit(Vector2i(32, 24)), "and then the light returns")
 
 
-func test_rival() -> void:
-	for id in ["ember", "crown", "horde"]:
-		var r = Sim.new(6)
-		r.new_game()
-		r.rival.play(r, id)
-		r.rival.next_scout = INF
-		run(r, 420.0)
-		var realm: Dictionary = Realms.ALL[id]
-		var his: Array = r.buildings.filter(func(b): return b.team == 1 and not b.kind in ["stronghold", "hut", "gloom"]).map(func(b): return b.kind)
-		check(r.rival.has_all_schools(r) and r.has_building(r.rival.mine, 1), "%s: he builds a way to gold and all his schools (%s)" % [id, his])
-		check(his.all(func(k): return k in realm.menu.operational + realm.menu.tactical), "%s: only what his realm has" % id)
-		check(r.rival.band(r).any(func(u): return u.level > 0) and r.rival.band(r).all(func(u): return realm.people.has(u.build.id)), "%s: he trains his realm's people" % id)
-		check(r.rival.pack(r).size() > 0, "%s: and tames beasts" % id)
-		check(r.units.any(func(u): return u.team == 1 and u.gathers()), "%s: his own gatherers bring the gold" % id)
-		check(r.gold == Data.START_GOLD, "%s: not yours" % id)
-		check(r.rival.known.is_empty() and r.wave == 0, "%s: without scouts he never finds you, so no raid comes" % id)
+## Seven minutes of the warchief on his own, with each realm.
+func test_rival_ember() -> void:
+	_rival_builds("ember")
+
+
+func test_rival_crown() -> void:
+	_rival_builds("crown")
+
+
+func test_rival_horde() -> void:
+	_rival_builds("horde")
+
+
+func _rival_builds(id: String) -> void:
+	var r = Sim.new(6)
+	r.new_game()
+	r.rival.play(r, id)
+	r.rival.next_scout = INF
+	run(r, 420.0)
+	var realm: Dictionary = Realms.ALL[id]
+	var his: Array = r.buildings.filter(func(b): return b.team == 1 and not b.kind in ["stronghold", "hut", "gloom"]).map(func(b): return b.kind)
+	check(r.rival.has_all_schools(r) and r.has_building(r.rival.mine, 1), "%s: he builds a way to gold and all his schools (%s)" % [id, his])
+	check(his.all(func(k): return k in realm.menu.operational + realm.menu.tactical), "%s: only what his realm has" % id)
+	check(r.rival.band(r).any(func(u): return u.level > 0) and r.rival.band(r).all(func(u): return realm.people.has(u.build.id)), "%s: he trains his realm's people" % id)
+	check(r.rival.pack(r).size() > 0, "%s: and tames beasts" % id)
+	check(r.units.any(func(u): return u.team == 1 and u.gathers()), "%s: his own gatherers bring the gold" % id)
+	check(r.gold == Data.START_GOLD, "%s: not yours" % id)
+	check(r.rival.known.is_empty() and r.wave == 0, "%s: without scouts he never finds you, so no raid comes" % id)
+
+
+func test_rival_finds_you() -> void:
 	var s = Sim.new(6)
 	s.new_game()
 	s.rival.next_scout = INF

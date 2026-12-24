@@ -266,7 +266,7 @@ func _unseen(sim, from: Vector2) -> Vector2:
 	var least := INF
 	for y in range(6, sim.SIZE, 9):
 		for x in range(6, sim.SIZE, 9):
-			if not sim.sights[ME].lit(Vector2i(x, y)):
+			if not sim.sights[ME].knows(Vector2i(x, y)):
 				var d: float = from.distance_to(Vector2(x, y)) + sim.rng.randf() * 40.0
 				if d < least:
 					least = d

@@ -11,6 +11,7 @@ uniform sampler2D forest : repeat_enable, filter_linear_mipmap;
 uniform sampler2D dead : repeat_enable, filter_linear_mipmap;
 uniform sampler2D snow : repeat_enable, filter_linear_mipmap;
 uniform sampler2D dirt : repeat_enable, filter_linear_mipmap;
+uniform sampler2D heat : filter_linear;
 uniform float map_size;
 varying vec2 at;
 
@@ -37,6 +38,13 @@ void fragment() {
 	water = mix(water, vec3(0.20, 0.27, 0.33), made.g * 0.7);
 	water += vec3(0.20, 0.21, 0.19) * smoothstep(0.16, 0.42, wave) * 0.55;
 	col = mix(col, water, smoothstep(0.47, 0.52, wet));
+	// Lava: a charred rim, then a dark crust that drifts over the glow.
+	float hot = texture(heat, cell / map_size).r + fine * 0.35 + broad * 0.15;
+	col *= 1.0 - 0.75 * smoothstep(0.12, 0.42, hot);
+	float crust = texture(grain, flat_at / 190.0 + vec2(TIME * 0.006, -TIME * 0.004)).r + texture(grain, flat_at / 120.0 - vec2(TIME * 0.005, TIME * 0.007)).r - 1.0;
+	vec3 melt = mix(vec3(1.0, 0.72, 0.22), vec3(0.86, 0.2, 0.03), smoothstep(0.0, 0.14, abs(crust)));
+	melt = mix(melt, vec3(0.16, 0.05, 0.04), smoothstep(0.1, 0.3, abs(crust)));
+	col = mix(col, melt * (1.1 + 0.15 * sin(TIME * 1.3 + broad * 9.0)), smoothstep(0.42, 0.5, hot));
 	COLOR = vec4(col, 1.0);
 }
 "
@@ -51,6 +59,7 @@ func setup(new_sim) -> void:
 	sim = new_sim
 	var n: int = sim.SIZE
 	cells = Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var heat := Image.create(n, n, false, Image.FORMAT_R8)
 	var patches := FastNoiseLite.new()
 	patches.seed = 5
 	patches.frequency = 0.05
@@ -60,6 +69,8 @@ func setup(new_sim) -> void:
 			var land: Vector2 = sim.land(Vector2(c) + Vector2(0.5, 0.5))
 			var bare := smoothstep(0.25, 0.5, patches.get_noise_2d(x, y)) * (0.75 if land.y < 0.5 else 0.5)
 			var type: String = sim.blocked.get(c, "")
+			if type == "lava":
+				heat.set_pixel(x, y, Color.WHITE)
 			if type == "rock" or sim.ore.has(c):
 				bare = 0.8
 			cells.set_pixel(x, y, Color(land.x, land.y, bare, 1.0 if type == "water" else 0.0))
@@ -79,6 +90,7 @@ func setup(new_sim) -> void:
 	mat.set_shader_parameter("cells", picture)
 	mat.set_shader_parameter("grain", ImageTexture.create_from_image(image))
 	mat.set_shader_parameter("map_size", float(n))
+	mat.set_shader_parameter("heat", ImageTexture.create_from_image(heat))
 	for kind in ["forest", "dead", "snow", "dirt"]:
 		mat.set_shader_parameter(kind, load("res://art/ground_%s.png" % kind))
 	material = mat

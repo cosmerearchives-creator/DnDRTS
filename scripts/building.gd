@@ -15,6 +15,8 @@ var hp := 1
 var max_hp := 1
 var alive := true
 var hidden := false      # the other side cannot see it; see sight.gd
+var noticed := false     # the other side has seen it at least once
+var recalled := false    # hidden by the night, but the other side remembers where it stands
 
 var tier := 1
 var upgrading := 0.0     # seconds left of an upgrade, or of what a forge is making

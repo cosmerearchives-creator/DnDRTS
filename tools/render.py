@@ -4,7 +4,7 @@ import sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
-import models as m, crown, ember, powers, horde, hero
+import models as m, crown, ember, powers, horde, hero, lights
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 look, sheet, out = sys.argv[sys.argv.index("--") + 1:][:3]
@@ -66,6 +66,7 @@ elif sheet in ("crown", "ember", "horde"):
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["two"]], len(B["two"]), 300, 260, 100, 190)
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["one"]], len(B["one"]), 200, 220, 75, 170)
 elif sheet == "powers": lay([(n, f(), 0, s, .011, False) for n, f, s in powers.BUILDINGS["two"]], 2, 340, 280, 115, 205)
+elif sheet == "lights": lay([(n, f(), 0, .95, .006, False) for n, f in (("torch", lights.torch), ("crystals", lights.crystals))], 2, 240, 200, 80, 140)
 elif sheet == "nature":
     tree = m.dead_tree if m.L["trees"] == "dead" else m.pine
     lay([("tree%d" % i, tree(i + (3 if look == "dead" else 0)), i * 1.7, (.92, .8, 1.0, .72)[i], 0, False) for i in range(4)], 4, 260, 200, 90, 160)

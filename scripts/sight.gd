@@ -1,33 +1,52 @@
 extends RefCounted
-## What one side has found of the map, and the darkness that gloom towers and the Nightmother spread.
-## Found ground stays uncovered for good. Inside the darkness of the other side's gloom tower
-## it only sees what is right beside its own people. Both sides have one of these.
+## What one side has found of the map, and what it sees of it now. Both sides have one of these.
+##
+## By day, found ground stays uncovered for good. At night only what is near its own people, its buildings or a light
+## it has found is seen; the rest is remembered as it was. Inside the darkness of the other side's gloom tower
+## it only sees what is right beside its own people, day and night.
 
 const Data = preload("res://scripts/data.gd")
-const FAR := 9.0      # how far people see, in cells
+const FAR := 9.0      # how far people see by day, in cells
 const BLIND := 2.5    # how far they see inside a foe's darkness
+# How far they see at night, by what helps them: see sense() in unit.gd. Sonar itself only hears, see _call().
+const NIGHT := {"": 5.0, "lantern": 7.5, "night": 15.0, "sonar": 5.0}
+const SONAR := 15.0   # how far sonar hears
+const PULSE := 3.0    # seconds between two of its calls
 
-var found: Image      # white and solid where they have been, empty elsewhere, so both can serve as masks
-var shown: Image      # the same, without what a foe's darkness covers now
+var found: Image      # white and solid where they have been, empty elsewhere, so all three can serve as masks
+var known: Image      # the same, without what a foe's darkness covers now
+var shown: Image      # what they see at this moment: by day all that is known
 var version := 0      # goes up whenever the pictures change
 var glooms: Array = []  # every working gloom tower and whoever carries darkness along: [team, centre, reach, what it is]
+var echoes: Array = []  # hidden foes that sonar has just heard: {pos, time}
+var calls: Array = []   # where it called from: {pos, time}
+var next_call := 0.0
 var warned := false
 
 var team := 0
-var night: Image
+var nothing: Image
 var looked := {}      # id -> the cell it last looked around from
 var rounds := {}      # reach -> a round mask
+var night := false    # whether it was night the last time
+var watchers := 0     # how many looked around then
 
 
 func _init(size: int, side: int) -> void:
 	team = side
 	found = Image.create(size, size, false, Image.FORMAT_LA8)
+	known = found.duplicate()
 	shown = found.duplicate()
-	night = found.duplicate()
+	nothing = found.duplicate()
 
 
+## Seen right now.
 func lit(c: Vector2i) -> bool:
 	return _has(shown, c)
+
+
+## Found, and not covered by a foe's darkness. At night there may be someone there all the same.
+func knows(c: Vector2i) -> bool:
+	return _has(known, c)
 
 
 func _has(picture: Image, c: Vector2i) -> bool:
@@ -71,7 +90,30 @@ static func _within(t, area: Array, more: float = 0.0) -> bool:
 	return false
 
 
-## Looks around for everyone. Only those who moved cost anything, unless there is a foe's darkness about.
+## How far a unit or building sees.
+func _reach(t) -> float:
+	if t.is_building:
+		return (6.0 if night else 10.0) + t.size
+	return NIGHT[t.sense()] if night else maxf(FAR, t.stats.range + 1.0)
+
+
+## Sonar calls every few seconds. At night it also learns the lie of the land; who is out there, see refresh(). Returns who called.
+func _call(sim, mine: Array) -> Array:
+	echoes = echoes.filter(func(e): return sim.time - e.time < PULSE)
+	calls = calls.filter(func(c): return sim.time - c.time < PULSE)
+	if sim.time < next_call:
+		return []
+	var bats := mine.filter(func(t): return not t.is_building and t.sense() == "sonar")
+	if not bats.is_empty():
+		next_call = sim.time + PULSE
+	for t in bats:
+		calls.append({"pos": t.pos, "time": sim.time})
+		if night:
+			_light(found, t.pos, SONAR)
+	return bats
+
+
+## Looks around for everyone. By day only those who moved cost anything, unless there is a foe's darkness about.
 func refresh(sim) -> void:
 	var now: Array = []
 	for b in sim.buildings:
@@ -81,7 +123,9 @@ func refresh(sim) -> void:
 		if u.alive and u.inside == null and u.build.get("gloom", 0.0) > 0.0:
 			now.append([u.team, u.pos.floor() + Vector2(0.5, 0.5), u.build.gloom, u])
 	var foreign := func(g): return g[0] != team
-	if now.filter(foreign) != glooms.filter(foreign):
+	var turned: bool = night != sim.is_night()
+	night = sim.is_night()
+	if turned or now.filter(foreign) != glooms.filter(foreign):
 		looked.clear()
 	glooms = now
 	var mine: Array = []
@@ -97,24 +141,48 @@ func refresh(sim) -> void:
 			moved.append(t)
 
 	var theirs := glooms.filter(foreign)
-	if not moved.is_empty() or not theirs.is_empty():
+	var before: Image = found.duplicate() if not theirs.is_empty() else null
+	var bats := _call(sim, mine)
+	# At night it also counts when somebody is gone.
+	if (night and not bats.is_empty()) or turned or not moved.is_empty() or not theirs.is_empty() or (night and watchers != mine.size()):
 		version += 1
-		var before: Image = found.duplicate() if not theirs.is_empty() else null
 		for t in moved:
-			_light(found, t.pos, 10.0 + t.size if t.is_building else maxf(FAR, t.stats.range + 1.0))
+			_light(found, t.pos, _reach(t))
 		for g in theirs:
 			_copy_round(before, found, g)
 		var groping := mine.filter(func(t): return _within(t, theirs, BLIND + t.radius()))
 		for t in groping:
 			_light(found, t.pos, BLIND + t.radius())
-		shown.copy_from(found)
+		for l in sim.lights:
+			if not l.seen[team] and _has(found, Vector2i(l.pos.floor())):
+				l.seen[team] = true
+				_light(found, l.pos, l.r)
+		known.copy_from(found)
+		if night:
+			shown.copy_from(nothing)
+			for t in mine:
+				_light(shown, t.pos, _reach(t))
+			for l in sim.lights:
+				if l.seen[team]:
+					_light(shown, l.pos, l.r)
 		for g in theirs:
-			_copy_round(night, shown, g)
+			_copy_round(nothing, known, g)
+			_copy_round(nothing, shown, g)
 		for t in groping:
+			_light(known, t.pos, BLIND + t.radius())
 			_light(shown, t.pos, BLIND + t.radius())
 			if team == Data.PLAYER and not warned and _within(t, theirs):
 				warned = true
 				var tower: bool = theirs.any(func(g): return g[3].is_building and _within(t, [g]))
 				sim.say("A gloom tower swallows the light here. Find it and tear it down!" if tower else "Night walks with the Nightmother. Get close to see who is there!")
+		if not night:
+			shown.copy_from(known)
+	watchers = mine.size()
 	for t in foes:
 		t.hidden = not _shows(shown, t)
+		if t.is_building:
+			t.noticed = t.noticed or not t.hidden
+			t.recalled = t.hidden and t.noticed and _shows(known, t)
+		# Sonar hears whoever it cannot see, even in a foe's darkness.
+		if t.hidden and bats.any(func(b): return b.pos.distance_to(t.pos) <= SONAR):
+			echoes.append({"pos": t.pos, "time": sim.time})

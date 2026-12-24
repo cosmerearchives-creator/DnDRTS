@@ -25,16 +25,49 @@ func light(p: Vector2, r: float, col: Color, strength: float) -> void:
 	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Art.SPRITES.glow[0], Color(col, strength))
 
 
+## What shines on the map, once you have found it.
+func _lamps(time: float) -> void:
+	var sim = view.main.sim
+	var dark: float = sim.darkness()
+	var screen: Rect2 = (get_viewport().get_canvas_transform().affine_inverse() * Rect2(Vector2.ZERO, get_viewport_rect().size)).grow(300)
+	for l in sim.lights:
+		var p: Vector2 = view.to_screen(l.pos)
+		if not l.seen[0] or not screen.has_point(p) or not sim.sight.knows(Vector2i(l.pos.floor())):
+			continue
+		var col: Color = view.Maps.LIGHTS[l.kind].colour
+		var flicker := 1.0 + 0.08 * sin(time * 8.0 + l.pos.x) * sin(time * 5.1 + l.pos.y)
+		var wide: float = l.r * 45.0
+		draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(wide, wide * 0.5), Vector2(wide, wide * 0.5) * 2.0), Art.SPRITES.glow[0], Color(col, (0.08 + 0.22 * dark) * flicker))
+		match l.kind:
+			"torch":
+				light(p - Vector2(0, 54), 34, col, (0.4 + 0.3 * dark) * flicker)
+			"crystals":
+				light(p - Vector2(0, 22), 56, col, 0.15 + 0.12 * dark)
+			"lava":
+				light(p, 100, col, (0.25 + 0.15 * dark) * flicker)
+			"fireflies":
+				for i in 16:
+					var a := i * 2.4 + time * (0.12 + 0.02 * (i % 5))
+					var at: Vector2 = view.to_screen(l.pos + Vector2.from_angle(a) * (0.8 + (i % 7) * 0.6)) - Vector2(0, 18 + 12 * sin(time * 0.9 + i * 1.7))
+					var blink := maxf(0.0, sin(time * (1.1 + 0.13 * (i % 4)) + i * 2.1))
+					light(at, 11, col, blink * (0.35 + 0.5 * dark))
+					light(at, 3, Color.WHITE, blink * (0.4 + 0.6 * dark))
+
+
 func _draw() -> void:
 	var time: float = view.main.sim.time
+	_lamps(time)
+	var dusk: float = view.main.sim.darkness()
 	for t in view.shown:
 		if t is Dictionary:
 			continue
 		var p: Vector2 = view.to_screen(t.pos)
 		if t.is_building:
+			if t.hidden:
+				continue  # only remembered
 			var flicker := 0.9 + 0.1 * sin(time * 7.0 + t.id) * sin(time * 4.3 + t.id * 2.0)
 			for l in Art.LIGHTS.get(t.look, []):
-				light(p + l[0], l[1], KINDS[l[2]], l[3] * flicker)
+				light(p + l[0], l[1] * (1.0 + 0.4 * dusk), KINDS[l[2]], l[3] * flicker * (1.0 + 0.4 * dusk))
 			continue
 		p.y -= view.lift(t)
 		if t.saved > time:

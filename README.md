@@ -14,7 +14,7 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 
 Gold is the only resource. Buildings need workers, and housing makes room for them: run short and everything you build or train takes twice as long. Your army needs no housing.
 
-The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold and camps stay put; trees and rocks change every game.
+The map is 128 by 128 cells of forest, dead lands and snow. Lakes, gold, lights and camps stay put; trees and rocks change every game. A map is one row in `scripts/maps.gd`.
 
 ## The Crown
 
@@ -114,6 +114,21 @@ Swords and claws cannot reach what flies high, such as a Wyvern or an Imp. Bring
 ## The dark
 
 The map starts black. Whatever your people and buildings come near is uncovered for good, and from then on you see everything that moves there.
+
+### Night
+
+A day takes 12 minutes and begins at 8:00; the clock is next to your gold. From 22:00 to 4:00, for three minutes, it is night: you still know the land, but you only see who is there near your people, your buildings or a light. Buildings you have seen are remembered. The warchief sees no better.
+
+| At night | Sees, in cells |
+| --- | --- |
+| Most people and beasts | 5, instead of 9 by day |
+| Priest, Leira | 7.5, by the light they carry |
+| Griffin, Hellhound, Raven | 15 |
+| Giant Bats | 5, but every three seconds their call marks every foe within 15, even in a gloom tower's darkness, day and night |
+
+Archers shoot farther than they see at night, so send someone ahead. **Firefly groves**, **lava pits**, **ice crystals** and old **torches** light the ground around them. Once you have found one, you always see who passes there. A Gloom Tower smothers them.
+
+### Gloom Towers
 
 A **Gloom Tower** (1000 gold, needs an Arcane Circle) spreads darkness nine cells around it. Foes in there see only what is right beside them, so your archers and casters can shoot from the dark. You see through your own darkness. It goes out while you are short of housing.
 
@@ -216,6 +231,7 @@ F11 or Alt+Enter full screen.
 - `scripts/builds.gd`: reads the creator's ZIP files
 - `creator/`: the unit builder, grown from the Character Creator's alpha 12. `core/rules.gd` has the choices and numbers, `ui/builder.gd` the five steps, `ui/library.gd` the list of units
 - `scripts/perks.gd`: what every specialty, race and background does, for the game and the builder alike
+- `scripts/maps.gd`: every map, and what gives light on it
 - `scripts/realms.gd`: the fixed factions: their tabs, their people and the order in which things open
 - `scripts/factions.gd`: saves factions of your own, up to eight units each
 - `scripts/muster.gd`: the screen before a match, where factions are chosen and built
@@ -237,6 +253,7 @@ F11 or Alt+Enter full screen.
 - `tests/builds.gd`: pictures of imported builds and their attacks
 - `tests/techniques.gd`: pictures of the techniques
 - `tests/monsters.gd`: pictures of the monsters
+- `tests/night.gd`: pictures of the lights by day and at night
 - `tests/balance.gd`: which armies beat which raids, and how the classes compare
 - `tests/bench.gd`: times a 120 unit battle
 

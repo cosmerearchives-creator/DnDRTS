@@ -5,9 +5,10 @@ const Sim = preload("res://scripts/sim.gd")
 
 
 func _initialize() -> void:
-	for spread in [["marching", 40], ["fighting", 6]]:
+	for spread in [["marching", 40, 0.0], ["fighting", 6, 0.0], ["marching at night", 40, 430.0], ["fighting at night", 6, 430.0]]:
 		var s = Sim.new(4)
 		s.new_game()
+		s.time = spread[2]
 		s.next_raid = INF
 		var mine: Array = []
 		for i in 60:
