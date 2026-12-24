@@ -204,6 +204,16 @@ A unit has one main attack, which changes at the levels chosen in the creator. A
 
 ## Mouse and keyboard (Windows)
 
+| Left click with troops selected | What happens | Cursor |
+| --- | --- | --- |
+| on the ground | Move there | green |
+| on a foe | Attack | red |
+| with **Shift** | Move to that spot, whatever is there | green |
+| with **Ctrl** | Attack that spot: a foe, your own people and buildings, or bare ground, until told otherwise | red |
+| with **Alt** (or A first) | Move there and attack on the way | yellow |
+
+Shift with a drag adds to the selection. A unit is in one number group at a time: a new group takes it out of the old one.
+
 Left click or drag to select and give orders, right click to deselect or cancel, wheel to zoom,
 arrows or middle drag to scroll, A attack-move, S stop, T select type, H home, P pause, Ctrl+1-9 groups,
 F11 or Alt+Enter full screen.

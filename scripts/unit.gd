@@ -21,7 +21,7 @@ var stats := {}
 var alive := true
 var hidden := false           # the other side cannot see it; see sight.gd
 
-var order := "idle"           # idle, move, amove, attack, train, harvest
+var order := "idle"           # idle, move, amove, attack, force, train, harvest
 var dest := Vector2.ZERO
 var target = null             # enemy unit or building
 var goal_building = null      # training building we are walking to

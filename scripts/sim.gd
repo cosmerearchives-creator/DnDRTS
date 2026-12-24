@@ -542,6 +542,26 @@ func order_attack(group: Array, target) -> void:
 		u.target = target
 
 
+## Attacks whatever you say, your own people and buildings too, or bare ground when foe is null. Goes on until told otherwise.
+func order_force(group: Array, foe, at: Vector2) -> void:
+	for u in group:
+		if u.stats.attacks == 0 or u == foe or (foe != null and not can_hit(u, foe)):
+			continue
+		_clear_orders(u)
+		u.order = "force"
+		u.target = foe if foe != null else _mark(at)
+
+
+## A spot on the ground that can be aimed at like a unit. It belongs to nobody and is never on the map.
+func _mark(at: Vector2):
+	var mark := Unit.new()
+	mark.team = -1
+	mark.setup("commoner", 0)
+	mark.home = at.clamp(Vector2(0.5, 0.5), Vector2.ONE * (SIZE - 0.5))
+	mark.pos = mark.home
+	return mark
+
+
 ## Commoners learn the given class or build. Returns how many of the group could go and train there.
 func order_train(group: Array, b, learn: String = "") -> int:
 	var sent := 0
@@ -918,21 +938,21 @@ func _tick_unit(u, dt: float) -> void:
 	if u.gathers() and u.order == "harvest":
 		_tick_wagon(u, dt)
 		return
-	if u.target != null and (not u.target.alive or u.target.team == u.team or (not u.target.is_building and u.target.inside != null)):
+	if u.target != null and (not u.target.alive or (u.target.team == u.team and u.order != "force") or (not u.target.is_building and u.target.inside != null)):
 		u.target = null
-		if u.order == "attack":
+		if u.order in ["attack", "force"]:
 			u.order = "idle"
 		elif u.order == "amove":
 			_set_path(u, u.dest)
 	# What flew off is out of reach for a sword.
 	if u.target != null and not can_hit(u, u.target):
 		u.target = null
-		if u.order == "attack":
+		if u.order in ["attack", "force"]:
 			u.order = "idle"
 		elif u.order == "amove":
 			_set_path(u, u.dest)
 	# Nobody can follow someone into the dark. Buildings stay put, so those can still be walked up to.
-	if u.target != null and u.target.hidden and not u.target.is_building:
+	if u.target != null and u.target.hidden and u.order != "force" and not u.target.is_building:
 		var last_seen: Vector2 = u.target.pos
 		u.target = null
 		if u.order == "attack":
@@ -997,16 +1017,19 @@ func _tick_perks(u, dt: float) -> void:
 
 
 func _fight(u, dt: float) -> void:
-	if gap(u, u.target) <= (minf(_reach(u), Sight.BLIND) if u.target.hidden else _reach(u)):
+	if gap(u, u.target) <= (minf(_reach(u), Sight.BLIND) if u.target.hidden and u.order != "force" else _reach(u)):
 		u.path = PackedVector2Array()
 		u.path_i = 0
 		u.facing = (u.target.pos - u.pos).normalized()
 		if u.cooldown <= 0.0:
 			u.cooldown = u.stats.get("every", Data.ROUND) * rng.randf_range(0.95, 1.05) / (1.0 + u.perk("quick"))
-			_attack(u)
+			if u.order == "force":
+				_force(u)
+			else:
+				_attack(u)
 		_separate(u, dt)
 		return
-	if u.build.get("blink", 0.0) > 0.0 and u.blink_ready <= time and u.rooted <= time and not u.target.hidden and gap(u, u.target) <= u.build.blink:
+	if u.build.get("blink", 0.0) > 0.0 and u.blink_ready <= time and u.rooted <= time and (not u.target.hidden or u.order == "force") and gap(u, u.target) <= u.build.blink:
 		_blink(u, u.target)
 		return
 	if u.repath <= 0.0:
@@ -1050,6 +1073,38 @@ func _technique_ready(u) -> bool:
 
 
 ## One round of attacks. Each swing or beam may pick a new target.
+## An attack on a friend or on a spot. Whoever stands on the spot is hit, no matter whose they are.
+func _force(u) -> void:
+	var aim = u.target
+	if aim.team >= 0:
+		_attack(u)
+		u.target = aim
+		return
+	aim.pos = aim.home
+	aim.hp = aim.max_hp
+	aim.alive = true
+	var near := 0.7
+	for o in units:
+		if o != u and o.alive and o.inside == null and o.pos.distance_to(aim.pos) < near and can_hit(u, o):
+			near = o.pos.distance_to(aim.pos)
+			u.target = o
+	if u.target == aim:
+		for b in buildings:
+			if b.alive and Rect2(Vector2(b.cell), Vector2.ONE * b.size).has_point(aim.pos):
+				u.target = b
+	var bare: bool = u.target == aim
+	var before := effects.size()
+	_attack(u)
+	if bare:  # nobody is hurt by hitting the ground
+		for i in range(effects.size() - 1, before - 1, -1):
+			if effects[i].type == "number" and effects[i].to == aim.pos:
+				effects.remove_at(i)
+	u.target = aim
+	aim.pos = aim.home
+	aim.hp = aim.max_hp
+	aim.alive = true
+
+
 func _attack(u) -> void:
 	u.struck = time
 	u.rounds += 1
@@ -1615,7 +1670,7 @@ func damage(t, amount: int, attacker, type: String = "") -> void:
 	if t.kind == "fighter" and t.second_wind <= 0.0 and t.hp * 2 < t.max_hp:
 		t.second_wind = 60.0
 		t.hp = mini(t.max_hp, t.hp + Skills.average([1, 10]) + t.level)
-	if t.target == null and t.order == "idle" and attacker != null and attacker.alive and t.stats.attacks > 0:
+	if t.target == null and t.order == "idle" and attacker != null and attacker.alive and attacker.team != t.team and t.team >= 0 and t.stats.attacks > 0:
 		if attacker.hidden and not attacker.is_building:
 			order_move([t], attacker.pos, true)  # go and see who is there
 		elif can_hit(t, attacker):
@@ -1648,7 +1703,7 @@ func _kill(t, attacker) -> void:
 	if not t.stats.has("boss") and not t.gathers() and t.kind != "skeleton":
 		fallen = fallen.filter(func(f): return time - f.time < 20.0)
 		fallen.append({"pos": t.pos, "time": time})
-	if attacker != null and not attacker.is_building:
+	if attacker != null and not attacker.is_building and attacker.team != t.team:  # nothing to be learned from killing friends
 		if attacker.team == Data.PLAYER and attacker.turned <= 0.0:
 			gold += roundi(attacker.perk("gold"))
 		_gain_xp(attacker, t.stats.xp)

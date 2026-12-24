@@ -849,6 +849,42 @@ func test_blink() -> void:
 	check(hero.pos.x < 30.5, "someone who is told to walk away walks")
 
 
+func test_force() -> void:
+	for kind in ["fighter", "ranger", "wizard", "barbarian", "monk", "druid"]:
+		var a = arena()
+		var u = a.add_unit(kind, 5, 0, Vector2(30, 30))
+		var friend = a.add_unit("commoner", 0, 0, Vector2(34, 30))
+		friend.max_hp = 9000
+		friend.hp = 9000
+		var xp: int = u.xp
+		a.order_force([u, friend], friend, friend.pos)
+		run(a, 4.0)
+		check(friend.hp < 9000 and friend.target == null, "%s attacks its own when told to, who does not hit back" % kind)
+		friend.hp = 1
+		run(a, 4.0)
+		check(not friend.alive and u.order == "idle" and u.xp == xp, "%s stops when it is done, none the wiser" % kind)
+		# Bare ground, then someone walks onto the spot.
+		a.order_force([u], null, Vector2(34.5, 34.5))
+		run(a, 5.0)
+		check(u.rounds > 1 and u.order == "force" and u.target.team == -1, "%s keeps attacking bare ground" % kind)
+		check(a.gap(u, u.target) <= u.stats.range + 0.5, "%s from within its reach" % kind)
+		check(not a.effects.any(func(e): return e.type == "number"), "%s hurts nobody there" % kind)
+		var late = a.add_unit("commoner", 0, 0, Vector2(34.5, 34.5))
+		late.max_hp = 9000
+		late.hp = 9000
+		run(a, 3.0)
+		check(late.hp < 9000, "%s hits who stands there" % kind)
+		a.order_move([u], Vector2(25, 30))
+		run(a, 1.0)
+		check(u.order == "move", "%s can be called off" % kind)
+	var a = arena()
+	var bow = a.add_unit("ranger", 5, 0, Vector2(30, 30))
+	var house = a.add_building("house", 0, Vector2i(34, 30))
+	a.order_force([bow], house, house.pos)
+	run(a, 3.0)
+	check(house.hp < house.max_hp, "a building of your own can be shot")
+
+
 func test_fury() -> void:
 	for realm in Realms.ALL.values():
 		for who in Realms.people(realm).values():

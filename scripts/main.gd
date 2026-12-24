@@ -11,6 +11,7 @@ const Workshop = preload("res://scripts/workshop.gd")
 const Factions = preload("res://scripts/factions.gd")
 const Muster = preload("res://scripts/muster.gd")
 const Realms = preload("res://scripts/realms.gd")
+const Pointers = preload("res://scripts/pointers.gd")
 
 const STEP := 1.0 / 30.0
 
@@ -29,6 +30,7 @@ var groups := {}
 var pupils: Array = []    # commoners waiting for you to pick their class
 var placing := false
 var attack_mode := false
+var pointer := ""          # what the mouse cursor says a click would do
 var aiming := ""           # the ability or superpower that waits for a spot
 var drag_from := Vector2.ZERO
 var dragging := false
@@ -48,6 +50,7 @@ var mouse := Vector2.ZERO  # last pointer position, in viewport pixels
 
 func _ready() -> void:
 	touch = OS.has_feature("mobile")
+	Input.set_custom_mouse_cursor(null)
 	if touch:
 		camera.zoom = Vector2(1.25, 1.25)
 	sim = Sim.new(randi())
@@ -132,7 +135,43 @@ func _process(delta: float) -> void:
 	if placing and (sim.build.is_empty() or not sim.build.ready):
 		placing = false
 	_scroll(delta)
+	_point()
 	view.queue_redraw()
+
+
+## What a click here would tell your troops to do: move, amove, attack, force, or nothing.
+## held: the key that is down, "shift", "ctrl", "alt" or none. The cursor and the click both go by this.
+func command(held: String, hit) -> String:
+	if placing or aiming != "" or army().is_empty():
+		return ""
+	match held:
+		"shift":
+			return "move"
+		"ctrl":
+			return "force"
+		"alt":
+			return "amove"
+	if hit != null and hit.team != Data.PLAYER:
+		return "attack"
+	return "amove" if attack_mode else "move" if hit == null else ""
+
+
+## Shift never attacks, so it wins when several are down.
+static func held_key(shift: bool, ctrl: bool, alt: bool) -> String:
+	return "shift" if shift else "ctrl" if ctrl else "alt" if alt else ""
+
+
+## Red attacks, green moves, yellow moves and attacks on the way.
+func _point() -> void:
+	var now := ""
+	if not touch and workshop == null and not dragging and not panning and sim.result == "" and not hud.covers(mouse):
+		var held := held_key(Input.is_key_pressed(KEY_SHIFT), Input.is_key_pressed(KEY_CTRL), Input.is_key_pressed(KEY_ALT))
+		now = command(held, view.pick(mouse_world()) if held == "" else null)
+		if now == "force":
+			now = "attack"
+	if now != pointer:
+		pointer = now
+		Input.set_custom_mouse_cursor(Pointers.picture(now), Input.CURSOR_ARROW, Vector2.ONE * Pointers.SIZE * 0.5 if now != "" else Vector2.ZERO)
 
 
 func _scroll(delta: float) -> void:
@@ -202,7 +241,7 @@ func _touch(event: InputEventScreenTouch) -> void:
 		last_tap = event.position
 		mouse = event.position
 		if not placing:  # while placing, a tap just moves the building outline
-			_click(twice, false)
+			_click(twice, "")
 
 
 func _touch_drag(event: InputEventScreenDrag) -> void:
@@ -444,28 +483,35 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 					if not placing:
 						_box_select(Rect2(drag_from, event.position - drag_from).abs(), event.shift_pressed)
 				else:
-					_click(event.double_click, event.shift_pressed)
+					_click(event.double_click, held_key(event.shift_pressed, event.ctrl_pressed, event.alt_pressed))
 
 
 func _zoom(factor: float) -> void:
 	camera.zoom = (camera.zoom * factor).clamp(Vector2(0.5, 0.5), Vector2(2.5, 2.5))
 
 
-func _click(twice: bool, add: bool) -> void:
+func _click(twice: bool, held: String) -> void:
 	if placing:
 		confirm_place()
 		return
 	var hit = view.pick(mouse_world())
 	var troops := army()
-	if attack_mode:
-		attack_mode = false
-		if hit != null and hit.team == Data.ENEMY:
+	var what := command(held, hit)
+	var aimed := attack_mode
+	attack_mode = false
+	if what == "force":
+		if hit != null and hit.team != Data.PLAYER:
 			_attack(troops, hit)
 		else:
-			sim.order_move(troops, mouse_cell(), true)
+			sim.order_force(troops, hit, mouse_cell())
+			view.ping(mouse_cell())
 		return
-	if hit != null and hit.team == Data.ENEMY and not troops.is_empty():
+	if what == "attack":
 		_attack(troops, hit)
+		return
+	if what == "amove" or (what == "move" and held == "shift") or (aimed and what == ""):
+		sim.order_move(troops, mouse_cell(), what != "move")
+		view.ping(mouse_cell())
 		return
 	if hit != null and hit.team == Data.PLAYER:
 		if hit.is_building and hit.def.has("teaches") and not troops.is_empty():
@@ -480,7 +526,7 @@ func _click(twice: bool, add: bool) -> void:
 				return
 		if not hit.is_building and twice:
 			select_type(hit)
-		elif add:
+		elif held == "shift":
 			if hit in selected:
 				selected.erase(hit)
 			else:
@@ -537,11 +583,18 @@ func select_type(like) -> void:
 		and screen.has_point(_to_view(View.to_screen(u.pos))))
 
 
+## Nobody is in two groups: joining one means leaving the other.
+func set_group(key: int, who: Array) -> void:
+	for k in groups:
+		groups[k] = groups[k].filter(func(u): return u.alive and not u in who)
+	groups[key] = who
+
+
 func _key(event: InputEventKey) -> void:
 	var key := event.keycode
 	if key >= KEY_1 and key <= KEY_9:
 		if event.ctrl_pressed:
-			groups[key] = army()
+			set_group(key, army())
 		elif groups.has(key):
 			groups[key] = groups[key].filter(func(u): return u.alive)
 			selected = groups[key].filter(func(u): return u.inside == null)
