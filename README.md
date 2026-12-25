@@ -323,6 +323,7 @@ F11 or Alt+Enter full screen.
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
 - `art/`: every picture, rendered from 3D models. `tools/models.py`, `tools/crown.py`, `tools/ember.py`, `tools/horde.py`, `tools/rune.py` and `tools/machines.py` build the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
+- `art/ui/`: the faction screen's frames. `blender -b --factory-startup -P tools/ui.py` cuts them from the mockup in `build/ui/mockup.jpg`, which is not in the repository
 - `scripts/glow.gd`: torchlight and magic light
 - `scripts/main.gd`: input and camera
 - `scripts/boot.gd`: runs first, looks for a newer version on GitHub and starts it

@@ -9,6 +9,22 @@ const Version = preload("res://scripts/version.gd")
 const Rival = preload("res://scripts/rival.gd")
 const GOLD := Color("f0cf8a")
 const FREE := "free"          # every class and every saved unit
+const CREAM := Color("f6e2b3")
+# The frames, cut from the user's mockup by tools/ui.py.
+const BUTTON := preload("res://art/ui/button.png")
+const CHIP := preload("res://art/ui/chip.png")
+const CHIP_ON := preload("res://art/ui/chip_on.png")
+const START := preload("res://art/ui/start.png")
+const GROUP := preload("res://art/ui/group.png")
+const NOTE := preload("res://art/ui/note.png")
+const TITLE := preload("res://art/ui/title.png")
+const PLINTH := preload("res://art/ui/plinth.png")
+const WALL := preload("res://art/ui/wall.png")
+const CARDS := {"crown": [preload("res://art/ui/card_crown.png"), preload("res://art/ui/gears_crown.png")],
+	"ember": [preload("res://art/ui/card_ember.png"), preload("res://art/ui/gears_ember.png")],
+	"horde": [preload("res://art/ui/card_horde.png"), preload("res://art/ui/gears_horde.png")],
+	"rune": [preload("res://art/ui/card_rune.png"), preload("res://art/ui/gears_rune.png")],
+	"plain": [preload("res://art/ui/card_plain.png"), preload("res://art/ui/gears_plain.png")]}
 
 var main
 var all := {}
@@ -30,8 +46,10 @@ var list: ScrollContainer
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
-	var back := ColorRect.new()
-	back.color = Color("14161b")
+	var back := TextureRect.new()
+	back.texture = WALL
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	back.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(back)
 	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -40,8 +58,8 @@ func _ready() -> void:
 	var inset: Vector2 = main.hud._insets()
 	page.add_theme_constant_override("margin_left", int(24 + inset.x))
 	page.add_theme_constant_override("margin_right", int(24 + inset.y))
-	page.add_theme_constant_override("margin_top", 16)
-	page.add_theme_constant_override("margin_bottom", 16)
+	page.add_theme_constant_override("margin_top", 6)
+	page.add_theme_constant_override("margin_bottom", 10)
 	all = Factions.load_all()
 	refresh()
 
@@ -59,7 +77,7 @@ func _fresh() -> VBoxContainer:
 		page.remove_child(c)
 		c.queue_free()
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", 8)
 	page.add_child(col)
 	return col
 
@@ -72,7 +90,55 @@ func _label(text: String, size_: int, color: Color) -> Label:
 
 
 func _button(text: String, action: Callable, wide: float) -> Button:
-	return main.hud._button(text, action, Vector2(wide, 64))
+	var b: Button = main.hud._button(text, action, Vector2(wide, 58))
+	_dress(b, _skin(BUTTON, 24, 20))
+	b.add_theme_font_size_override("font_size", 18)
+	return b
+
+
+## A piece of the mockup that keeps its corners and stretches in between.
+func _skin(texture: Texture2D, side: float, rim: float, shade: Color = Color.WHITE) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = texture
+	s.texture_margin_left = side
+	s.texture_margin_right = side
+	s.texture_margin_top = rim
+	s.texture_margin_bottom = rim
+	s.modulate_color = shade
+	s.set_content_margin_all(0)
+	return s
+
+
+func _dress(b: Button, skin: StyleBoxTexture) -> void:
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var s: StyleBoxTexture = skin.duplicate()
+		if state == "pressed":
+			s.modulate_color *= Color(1.45, 1.3, 1.05)
+		elif state == "disabled":
+			s.modulate_color *= Color(0.6, 0.6, 0.65)
+		b.add_theme_stylebox_override(state, s)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, CREAM)
+	b.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.02, 0.85))
+	b.add_theme_constant_override("outline_size", 4)
+
+
+## A plate with something lying on it.
+func _plate(inside: Control, skin: StyleBoxTexture, sides: float, ends: float) -> PanelContainer:
+	var plate := PanelContainer.new()
+	skin.content_margin_left = sides
+	skin.content_margin_right = sides
+	skin.content_margin_top = ends
+	skin.content_margin_bottom = ends
+	plate.add_theme_stylebox_override("panel", skin)
+	plate.add_child(inside)
+	return plate
+
+
+func _shadowed(l: Label) -> Label:
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	return l
 
 
 func _list(col: VBoxContainer, inside: Control) -> void:
@@ -92,30 +158,41 @@ func _gap(row: HBoxContainer) -> void:
 
 func _choose_page() -> void:
 	var col := _fresh()
-	var title := _label("Choose your faction", 32, GOLD)
+	var title := _shadowed(_label("Choose your faction", 31, CREAM))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
+	var skin := _skin(TITLE, 0, 0)
+	skin.texture_margin_left = 84
+	skin.texture_margin_right = 50
+	var plate := _plate(title, skin, 88, 6)
+	plate.custom_minimum_size.y = 63
+	plate.size_flags_horizontal = SIZE_SHRINK_CENTER
+	col.add_child(plate)
 	var how := HBoxContainer.new()
 	how.add_theme_constant_override("separation", 10)
 	col.add_child(how)
 	_word(how, "Rivals")
 	rivals = []
+	var group := HBoxContainer.new()
 	for n in 3:
-		rivals.append(_button(["None", "One", "Two"][n], set_rivals.bind(n), 84))
-		how.add_child(rivals[n])
+		rivals.append(_button(["None", "One", "Two"][n], set_rivals.bind(n), 76))
+		group.add_child(rivals[n])
+	how.add_child(_plate(group, _skin(GROUP, 8, 8), 6, 4))
 	_word(how, "  Skill")
 	levels = {}
+	group = HBoxContainer.new()
 	for id in Rival.LEVELS:
-		levels[id] = _button(Rival.LEVELS[id].name, set_level.bind(id), 104)
-		how.add_child(levels[id])
-	level_about = _label("", 16, Color("b9bec8"))
+		levels[id] = _button(Rival.LEVELS[id].name, set_level.bind(id), 96)
+		group.add_child(levels[id])
+	how.add_child(_plate(group, _skin(GROUP, 8, 8), 6, 4))
+	level_about = _label("", 15, Color("2a1c08"))
 	level_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	level_about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	level_about.size_flags_horizontal = SIZE_EXPAND_FILL
-	level_about.size_flags_vertical = SIZE_FILL
-	how.add_child(level_about)
+	var note := _plate(level_about, _skin(NOTE, 14, 12), 16, 5)
+	note.size_flags_horizontal = SIZE_EXPAND_FILL
+	how.add_child(note)
 	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 10)
+	rows.add_theme_constant_override("separation", 6)
 	cards = {}
 	for id in Realms.ALL:
 		_realm_card(rows, id)
@@ -135,7 +212,8 @@ func _choose_page() -> void:
 	row.add_child(version)
 	_gap(row)
 	start_button = _button("Start", start, 260)
-	start_button.add_theme_font_size_override("font_size", 24)
+	_dress(start_button, _skin(START, 40, 22))
+	start_button.add_theme_font_size_override("font_size", 26)
 	row.add_child(start_button)
 	if not all.factions.any(func(f): return f.id == all.chosen):
 		if not Realms.ALL.has(all.chosen) and all.chosen != FREE:
@@ -155,7 +233,7 @@ func _show_chosen() -> void:
 
 
 func _word(row: HBoxContainer, text: String) -> void:
-	var l := _label(text, 20, Color("e8d3a2"))
+	var l := _shadowed(_label(text, 20, CREAM))
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.size_flags_vertical = SIZE_FILL
 	row.add_child(l)
@@ -175,9 +253,9 @@ func _tell() -> void:
 
 
 func _mark(b: Button, on: bool) -> void:
-	var box: StyleBoxFlat = main.hud._box(Color("3d3524") if on else Color("23262d"), Color("e0b96a") if on else Color("454b57"))
-	b.add_theme_stylebox_override("normal", box)
-	b.add_theme_stylebox_override("hover", box)
+	var skin := _skin(CHIP_ON if on else CHIP, 18, 16)
+	b.add_theme_stylebox_override("normal", skin)
+	b.add_theme_stylebox_override("hover", skin)
 
 
 ## How well the warchief and the rivals play. It is kept for the next match.
@@ -188,83 +266,120 @@ func set_level(id: String) -> void:
 	_tell()
 
 
-func _card(parent: Control, f: Dictionary) -> void:
-	var id: String = f.get("id", FREE)
-	var b := _button("", choose.bind(id), 0)
-	b.custom_minimum_size.y = 112
+## A framed card with room on the left for words, then the gears, then whatever is put on the right.
+func _frame(parent: Control, id: String, kind: String, words_wide: float) -> Array:
+	var b := Button.new()
+	b.focus_mode = FOCUS_NONE
+	b.custom_minimum_size.y = 112   # four of them fit on a phone
 	b.mouse_filter = MOUSE_FILTER_PASS
+	b.pressed.connect(choose.bind(id))
+	var skin := _skin(CARDS[kind][0], 26, 0)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, skin)
 	parent.add_child(b)
 	cards[id] = b
+	# The ring of light around the chosen one.
+	var ring := Panel.new()
+	ring.name = "Ring"
+	ring.mouse_filter = MOUSE_FILTER_IGNORE
+	var glow: StyleBoxFlat = main.hud._box(Color(0, 0, 0, 0), Color("ffd477"))
+	glow.set_border_width_all(3)
+	glow.set_corner_radius_all(10)
+	glow.draw_center = false
+	glow.shadow_color = Color(1.0, 0.72, 0.25, 0.45)
+	glow.shadow_size = 4
+	ring.add_theme_stylebox_override("panel", glow)
+	b.add_child(ring)
+	ring.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var row := HBoxContainer.new()
 	row.mouse_filter = MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 6)
 	b.add_child(row)
-	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
-	var stripe := ColorRect.new()
-	stripe.color = Factions.COLOURS[f.get("colour", 0)]
-	stripe.custom_minimum_size.x = 14
-	stripe.mouse_filter = MOUSE_FILTER_IGNORE
-	row.add_child(stripe)
+	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	row.offset_left = 30
+	row.offset_right = -30
+	row.offset_top = 4
+	row.offset_bottom = -4
 	var words := VBoxContainer.new()
 	words.mouse_filter = MOUSE_FILTER_IGNORE
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.custom_minimum_size.x = 330
+	words.add_theme_constant_override("separation", 0)
+	words.custom_minimum_size.x = words_wide
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(words)
+	var gears: TextureRect = main.hud._picture(CARDS[kind][1], 0)
+	gears.custom_minimum_size = Vector2(CARDS[kind][1].get_width(), 0)
+	row.add_child(gears)
+	return [row, words]
+
+
+## Somebody standing on a base of their own.
+func _stand(texture: Texture2D, wide: float) -> Control:
+	var spot := Control.new()
+	spot.mouse_filter = MOUSE_FILTER_IGNORE
+	spot.custom_minimum_size = Vector2(wide, 0)
+	var base: TextureRect = main.hud._picture(PLINTH, 0)
+	spot.add_child(base)
+	base.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	base.offset_top = -62
+	base.offset_bottom = -8
+	var pic: TextureRect = main.hud._picture(texture, 0)
+	spot.add_child(pic)
+	pic.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	pic.offset_top = 4
+	pic.offset_bottom = -20
+	return spot
+
+
+func _card(parent: Control, f: Dictionary) -> void:
+	var id: String = f.get("id", FREE)
+	var made := _frame(parent, id, "plain", 330)
+	var row: HBoxContainer = made[0]
+	var words: VBoxContainer = made[1]
 	if f.is_empty():
-		words.size_flags_horizontal = SIZE_EXPAND_FILL
-		words.add_child(_label("Free play", 22, Color.WHITE))
-		words.add_child(_label("All 12 classes and every unit you saved", 15, Color("b9bdc6")))
+		words.add_child(_shadowed(_label("Free play", 23, CREAM)))
+		words.add_child(_label("All 12 classes and every unit you saved", 15, Color("d5d8de")))
 		return
-	var name_label := _label(f.name, 22, Color.WHITE)
+	words.size_flags_horizontal = SIZE_FILL
+	var stripe := ColorRect.new()
+	stripe.color = Factions.COLOURS[f.get("colour", 0)]
+	stripe.custom_minimum_size = Vector2(60, 4)
+	stripe.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	stripe.mouse_filter = MOUSE_FILTER_IGNORE
+	var name_label := _shadowed(_label(f.name, 23, CREAM))
 	name_label.clip_text = true
 	words.add_child(name_label)
+	words.add_child(stripe)
 	var team: Array = Factions.roster(f, main.library).values()
-	var needs := _label(_schools(team), 14, Color("b9bdc6"))
+	var needs := _label(_schools(team), 14, Color("d5d8de"))
 	needs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_child(needs)
 	var faces := HBoxContainer.new()
 	faces.mouse_filter = MOUSE_FILTER_IGNORE
 	faces.size_flags_horizontal = SIZE_EXPAND_FILL
+	faces.add_theme_constant_override("separation", 0)
 	row.add_child(faces)
 	for u in team:
 		faces.add_child(main.hud._picture(u.portrait, 76))
-	var change := _button("Edit", func(): edit(f), 100)
+	var change := _button("Edit", func(): edit(f), 90)
 	change.mouse_filter = MOUSE_FILTER_PASS
+	change.size_flags_vertical = SIZE_SHRINK_CENTER
 	row.add_child(change)
 
 
 func _realm_card(parent: Control, id: String) -> void:
 	var realm: Dictionary = Realms.ALL[id]
-	var b := _button("", choose.bind(id), 0)
-	b.custom_minimum_size.y = 101   # four of them fit on a phone
-	b.mouse_filter = MOUSE_FILTER_PASS
-	parent.add_child(b)
-	cards[id] = b
-	var row := HBoxContainer.new()
-	row.mouse_filter = MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 14)
-	b.add_child(row)
-	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
-	var stripe := ColorRect.new()
-	stripe.color = Factions.COLOURS[realm.colour]
-	stripe.custom_minimum_size.x = 14
-	stripe.mouse_filter = MOUSE_FILTER_IGNORE
-	row.add_child(stripe)
-	var words := VBoxContainer.new()
-	words.mouse_filter = MOUSE_FILTER_IGNORE
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.custom_minimum_size.x = 380
-	words.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(words)
-	for line in [[realm.name, 23, GOLD], [realm.about, 15, Color.WHITE], [realm.twist, 13, Color("b9bdc6")]]:
-		var l := _label(line[0], line[1], line[2])
+	var made := _frame(parent, id, id if CARDS.has(id) else "plain", 360)
+	for line in [[realm.name, 23, CREAM], [realm.about, 15, Color.WHITE], [realm.twist, 13, Color("e3cf9d")]]:
+		var l := _shadowed(_label(line[0], line[1], line[2]))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		words.add_child(l)
-	words.add_theme_constant_override("separation", 0)
+		made[1].add_child(l)
+	var faces := HBoxContainer.new()
+	faces.mouse_filter = MOUSE_FILTER_IGNORE
+	faces.add_theme_constant_override("separation", 0)
+	made[0].add_child(faces)
 	for pic in [Realms.building(realm.last)] + realm.get("shows", realm.menu.monstrous).map(func(k): return Realms.face(k)):
-		var p: TextureRect = main.hud._picture(pic, 80)
-		p.custom_minimum_size.x = 84
-		row.add_child(p)
+		faces.add_child(_stand(pic, 86))
 
 
 ## Which buildings these units train in.
@@ -282,8 +397,8 @@ func _schools(team: Array) -> String:
 func choose(id: String) -> void:
 	all.chosen = id
 	for k in cards:
-		cards[k].add_theme_stylebox_override("normal", main.hud._box(Color("3d3524") if k == id else Color("23262d"), Color("e0b96a") if k == id else Color("454b57")))
-		cards[k].add_theme_stylebox_override("hover", cards[k].get_theme_stylebox("normal"))
+		cards[k].get_node("Ring").visible = k == id
+		cards[k].self_modulate = Color.WHITE if k == id else Color(0.82, 0.82, 0.86)
 	start_button.disabled = id != FREE and not Realms.ALL.has(id) and Factions.roster(_chosen(), main.library).is_empty()
 
 
