@@ -1647,7 +1647,8 @@ func test_crown_tree() -> void:
 	var s = a_crown()
 	check(s.units.filter(func(u): return u.team == 0).size() == 5 and s.units.all(func(u): return u.team == 1 or (u.level == 1 and u.kind in ["fighter", "ranger"])), "you begin with soldiers instead of commoners")
 	var menu: Dictionary = s.realm.menu
-	var all: Array = menu.operational + menu.tactical + menu.monstrous + s.builds.keys()
+	# (A dry map leaves the yard and its beast out.)
+	var all: Array = (menu.operational + menu.tactical + menu.monstrous + s.builds.keys()).filter(func(k): return not s.dry(k))
 	var open := func(): return all.filter(func(k): return s.missing(k).is_empty())
 	check(open.call() == ["house"], "only housing at first (%s)" % [open.call()])
 	put(s, "house")
@@ -1776,7 +1777,8 @@ func test_ember_tree() -> void:
 	var s = a_realm("ember")
 	check(s.buildings[0].look == "obsidian" and s.buildings[0].title() == "Obsidian Hall", "the court has a hall of its own")
 	var menu: Dictionary = s.realm.menu
-	var all: Array = menu.operational + menu.tactical + menu.monstrous + s.builds.keys()
+	# (A dry map leaves the yard and its beast out.)
+	var all: Array = (menu.operational + menu.tactical + menu.monstrous + s.builds.keys()).filter(func(k): return not s.dry(k))
 	var open := func(): return all.filter(func(k): return s.missing(k).is_empty())
 	check(open.call() == ["quarters"], "only housing at first (%s)" % [open.call()])
 	put(s, "quarters")
@@ -1830,7 +1832,7 @@ func a_power(id: String, realm: String):
 	var s = a_realm(realm)
 	for kind in s.realm.homes + s.realm.homes + s.realm.homes:
 		put(s, kind)
-	for kind in s.realm.menu.operational + Data.POWERS[id].needs:
+	for kind in s.realm.menu.operational.filter(func(k): return not s.dry(k)) + Data.POWERS[id].needs:
 		if not s.has_building(kind):
 			put(s, kind)
 	run(s, 0.1)
@@ -2184,3 +2186,89 @@ func test_rune_powers() -> void:
 	gun.hp = gun.max_hp
 	s._mend(smith)
 	check(got >= (man.hp - 10) * 2 - 1 and got > 0, "Runewrights mend machines twice as well (%d, %d)" % [got, man.hp - 10])
+
+
+## The sea map, with halls and nothing else.
+func at_sea():
+	var s = Sim.new(5, "sunken")
+	s.new_game(1)
+	for u in s.units:
+		u.alive = false
+	s.units = []
+	s.rival = null
+	s.others = []
+	s.next_raid = INF
+	return s
+
+
+func test_water() -> void:
+	var s = at_sea()
+	check(s.sea and s.is_water(Vector2i(72, 72)) and not s.is_water(s.HOME), "a sea in the middle")
+	check(not s.dry("crownyard") and Sim.new(1).dry("crownyard") and Sim.new(1).dry("sub"), "no yards on a dry map")
+	var boat = s.add_unit("serpent", 0, 0, Vector2(72, 72))
+	s.order_move([boat], Vector2(s.HOME))
+	run(s, 30)
+	check(s.is_water(Vector2i(boat.pos.floor())), "a swimmer never comes ashore")
+	check(boat.pos.distance_to(Vector2(s.HOME)) < 20.0, "and swims as close as the water goes")
+	for who in [["crown", "crownyard"], ["ember", "emberyard"], ["horde", "hordeyard"], ["rune", "runeyard"]]:
+		var spot := Vector2i(-1, -1)
+		for y in range(-14, 15):
+			for x in range(-14, 15):
+				var c: Vector2i = s.HOME + Vector2i(x, y)
+				s.sights[0].found.set_pixelv(c, Color.WHITE)
+				s.sights[0].known.set_pixelv(c, Color.WHITE)
+				if spot.x < 0 and s.can_place(who[1], c):
+					spot = c
+		check(spot.x >= 0 and s.on_shore(spot, 2), "%s can build a yard from home" % who[0])
+	check(not s.can_place("crownyard", s.HOME + Vector2i(-6, 6)), "a yard needs water beside it")
+
+
+func test_subs() -> void:
+	var s = at_sea()
+	var sub = s.add_unit("sub", 0, 2, Vector2(70, 72))
+	var mine = s.add_unit("commoner", 1, 0, Vector2(s.HOME))
+	for i in 4:
+		s.sights[0].refresh(s)
+	check(sub.hidden_from(0), "a sub is not seen")
+	var hunter = s.add_unit("serpent", 0, 0, Vector2(77, 72))
+	s.sights[0].refresh(s)
+	check(not sub.hidden_from(0), "until something that hunts it comes near")
+	hunter.alive = false
+	s.units.erase(hunter)
+	s.sights[0].refresh(s)
+	check(sub.hidden_from(0), "and it is gone again after")
+	sub.exposed = s.time + 3.0
+	s.sights[0].refresh(s)
+	check(not sub.hidden_from(0), "firing gives it away")
+	var sword = mine
+	sword.stats.range = 1.3
+	check(not s.can_hit(sword, sub), "no wading out to it")
+	var bird = s.add_unit("griffin", 0, 0, Vector2(70, 70))
+	check(not s.can_hit(sub, bird) and s.can_hit(bird, sub), "torpedoes do not fly, griffins reach down")
+
+
+func test_sea_fight() -> void:
+	var s = at_sea()
+	var sub = s.add_unit("sub", 0, 2, Vector2(70, 72))
+	var turtle = s.add_unit("turtle", 0, 0, Vector2(76, 72))
+	var whole: int = sub.hp
+	s.order_attack([turtle], sub)
+	run(s, 40, func(): return not sub.alive or not turtle.alive)
+	check(sub.hp < whole and not sub.alive, "a turtle beats a sub it has found")
+
+
+func test_sea_rivals() -> void:
+	var s = at_sea()
+	var r := Rival.new(0)
+	r.play(s, "crown", "hard")
+	s.partner = r
+	s.purse[0] = 60000
+	var hall = null
+	for b in s.buildings:
+		if b.team == 0 and b.kind == "hall":
+			hall = b
+	for i in 5:
+		s.add_unit("commoner", 0, 0, s.beside(hall, hall.pos + Vector2(4, i))).guard = true
+	run(s, 600, func(): return s.units.any(func(u): return u.team == 0 and u.swims))
+	check(s.has_building("crownyard", 0), "a computer player builds a yard")
+	check(s.units.any(func(u): return u.team == 0 and u.swims), "and sends something to sea")

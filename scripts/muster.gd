@@ -32,6 +32,7 @@ var editing := {}            # the faction on the workbench, empty on the first 
 var page := MarginContainer.new()
 var levels := {}            # how well the warchief and the rivals play -> its button
 var rivals: Array = []      # how many rivals there are -> its button
+var map_button: Button
 var level_about: Label
 var cards := {}              # realm, faction id, or FREE -> its card
 var unit_tiles := {}
@@ -198,6 +199,8 @@ func _choose_page() -> void:
 	version.size_flags_vertical = SIZE_FILL
 	row.add_child(version)
 	_gap(row)
+	map_button = _button("", func(): set_water(not all.water), 190)
+	row.add_child(map_button)
 	start_button = _button("Start", start, 260)
 	_dress(start_button, main.hud._skin(START, 40, 22))
 	start_button.add_theme_font_size_override("font_size", 26)
@@ -208,6 +211,7 @@ func _choose_page() -> void:
 	choose(all.chosen)
 	set_level(all.level)
 	set_rivals(all.rivals)
+	set_water(all.water)
 	_show_chosen()
 
 
@@ -234,9 +238,18 @@ func set_rivals(n: int) -> void:
 	_tell()
 
 
+## Whether the match is by the sea. It is kept for the next one.
+func set_water(yes: bool) -> void:
+	all.water = yes
+	map_button.text = "Map: Sea" if yes else "Map: Land"
+	_mark(map_button, yes)
+	_tell()
+
+
 ## What the choices above mean.
 func _tell() -> void:
-	level_about.text = (["Destroy the warchief. ", "Outlast your rival. The warchief sits in the middle with his hoard. ", "Outlast both rivals. The warchief sits in the middle with his hoard. "][all.rivals]) + Rival.LEVELS[all.level].about
+	var hoard := "The warchief holds a corner of the sea with his hoard. " if all.water else "The warchief sits in the middle with his hoard. "
+	level_about.text = (["Destroy the warchief. ", "Outlast your rival. " + hoard, "Outlast both rivals. " + hoard][all.rivals]) + Rival.LEVELS[all.level].about
 
 
 func _mark(b: Button, on: bool) -> void:
@@ -365,7 +378,7 @@ func _realm_card(parent: Control, id: String) -> void:
 	faces.mouse_filter = MOUSE_FILTER_IGNORE
 	faces.add_theme_constant_override("separation", 0)
 	made[0].add_child(faces)
-	for pic in [Realms.building(realm.last)] + realm.get("shows", realm.menu.monstrous).map(func(k): return Realms.face(k)):
+	for pic in [Realms.building(realm.last)] + realm.get("shows", realm.menu.monstrous.filter(func(k): return not Data.BEASTS.get(k, {}).has("swims"))).map(func(k): return Realms.face(k)):
 		faces.add_child(_stand(pic, 86))
 
 
@@ -400,7 +413,7 @@ func _chosen() -> Dictionary:
 
 func start() -> void:
 	Factions.store(all)
-	main.begin(_chosen(), all.level, all.rivals)
+	main.begin(_chosen(), all.level, all.rivals, all.water)
 
 
 # --- building ------------------------------------------------------------

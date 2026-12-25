@@ -387,6 +387,8 @@ func refresh_builds() -> void:
 	var menu: Dictionary = realm.get("menu", Realms.FREE)
 	for t in menu:
 		for kind in menu[t]:
+			if main.sim.dry(kind):
+				continue
 			if Data.BUILDINGS.has(kind):
 				_tile(grids[t], kind, Data.BUILDINGS[kind], Realms.building(kind))
 			else:

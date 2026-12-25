@@ -297,8 +297,20 @@ func _draw_art(a: Array, p: Vector2, shade: Color = Color.WHITE) -> void:
 	draw_texture_rect_region(Art.sheet(a[3]), Rect2(p - a[1] * a[2], a[0].size * a[2]), a[0], shade)
 
 
+## Rings spreading on the water around whatever swims, in its side's colour.
+func _wake(u) -> void:
+	var w: float = u.radius()
+	_ring(u.pos, w * 0.9, Color(TEAM[u.team], 0.75))
+	for i in 2:
+		var t: float = fposmod(main.sim.time * 0.55 + i * 0.5 + u.id * 0.37, 1.0)
+		_ring(u.pos, w * (0.9 + t), Color(0.78, 0.9, 0.95, 0.45 * (1.0 - t)))
+
+
 ## A little contact shadow plus a faint team colour, so both sides are easy to tell apart in the dark.
 func _shadow(u) -> void:
+	if u.swims:
+		_wake(u)
+		return
 	var p := to_screen(u.pos)
 	var w: float = 30.0 if u.radius() < 0.4 else u.radius() * 120.0
 	var region: Rect2 = Art.SPRITES.glow[0]
@@ -439,7 +451,9 @@ func _unit(u) -> void:
 		_ring(u.pos, 0.42, Color(1, 0.82, 0.35, 0.9))
 	if not wings.is_empty() and ahead:
 		_draw_art(wings, p)
-	_draw_art(art, p)
+	# Under the water it is only a shape.
+	var under: bool = u.stats.has("dives") and u.exposed <= main.sim.time
+	_draw_art(art, p, Color(0.65, 0.9, 1.0, 0.72) if under else Color.WHITE)
 	if not wings.is_empty() and not ahead:
 		_draw_art(wings, p)
 	if u.rallied > main.sim.time:
@@ -563,6 +577,16 @@ func _effect(e: Dictionary) -> void:
 				var k := (f - 0.55) / 0.45
 				_disc(e.to, 0.4 + 1.3 * k, Color(1, 0.55, 0.15, 0.7 * (1 - k)))
 				_cogs(to, k, 5, 24.0, 1)
+		"torpedo":
+			var from := to_screen(e.from)
+			var run := minf(1.0, f / 0.7)
+			if run < 1.0:
+				var head := from.lerp(to + Vector2(0, 14), run)
+				draw_line(from.lerp(head, maxf(0.0, 1.0 - 60.0 / maxf(1.0, from.distance_to(head)))), head, Color(0.85, 0.95, 1.0, 0.6), 3.0)
+				draw_circle(head, 3.0, Color("1b1d22"))
+			else:
+				var k := (f - 0.7) / 0.3
+				_disc(e.to, 0.3 + 1.0 * k, Color(0.82, 0.93, 1.0, 0.8 * (1 - k)))
 		"launch":
 			# Steam and sparks out of the back, and a flash in front.
 			var back: Vector2 = to_screen(e.from) - Vector2(0, 16) - to_screen(e.facing) * 0.35

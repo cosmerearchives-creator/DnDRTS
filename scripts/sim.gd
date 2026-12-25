@@ -31,6 +31,8 @@ var lights: Array = []  # what shines on the map: {pos, kind, r, seen: whether e
 var borders := FastNoiseLite.new()
 var astar := AStarGrid2D.new()
 var climb := AStarGrid2D.new()   # the same for those who walk over rocks and trees
+var swim := AStarGrid2D.new()    # and the water, for those who live in it
+var sea := false                 # whether this map has water worth sailing
 var rockets: Array = []          # those in the air now
 var buckets := {}
 var sights: Array    # what each side sees
@@ -92,7 +94,8 @@ func _init(seed_value: int = 7, map_id: String = "three_lands") -> void:
 	rng.seed = seed_value
 	borders.seed = map.borders
 	borders.frequency = 0.035
-	for grid in [astar, climb]:
+	sea = map.get("sea", false)
+	for grid in [astar, climb, swim]:
 		grid.region = Rect2i(0, 0, SIZE, SIZE)
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		grid.update()
@@ -110,6 +113,9 @@ func new_game(rivals: int = 0) -> void:
 		others.append(Rival.new(sides - 1))
 	for lake in map.lakes:
 		_blob(Vector2i(lake[0], lake[1]), lake[2], "water")
+	for y in SIZE:
+		for x in SIZE:
+			swim.set_point_solid(Vector2i(x, y), blocked.get(Vector2i(x, y), "") != "water")
 	for field in map.gold:
 		_ore_field(Vector2i(field[0], field[1]), field[2])
 	for l in map.lights:
@@ -275,7 +281,38 @@ func _solid(c: Vector2i, yes: bool) -> void:
 
 ## Whether this one can stand there. Flyers do not ask.
 func _fits(u, c: Vector2i) -> bool:
+	if u.swims:
+		return is_water(c)
 	return is_free(c) or (u.climbs and climb.is_in_boundsv(c) and not climb.is_point_solid(c))
+
+
+func is_water(c: Vector2i) -> bool:
+	return swim.is_in_boundsv(c) and not swim.is_point_solid(c)
+
+
+func nearest_water(c: Vector2i, from: Vector2 = Vector2(-1, -1)) -> Vector2i:
+	c = c.clamp(Vector2i.ZERO, Vector2i.ONE * (SIZE - 1))
+	if is_water(c):
+		return c
+	var toward: Vector2 = from if from.x >= 0 else Vector2(c)
+	for r in range(1, 56):
+		var best := Vector2i(-1, -1)
+		var best_d := INF
+		for i in range(-r, r + 1):
+			for n in [c + Vector2i(i, -r), c + Vector2i(i, r), c + Vector2i(-r, i), c + Vector2i(r, i)]:
+				if is_water(n):
+					var d := (Vector2(n) + Vector2(0.5, 0.5)).distance_squared_to(toward)
+					if d < best_d:
+						best_d = d
+						best = n
+		if best.x >= 0:
+			return best
+	return c
+
+
+## The closest place to this one where it can be: land, or water for those who swim.
+func nearest_fit(u, c: Vector2i, from: Vector2 = Vector2(-1, -1)) -> Vector2i:
+	return nearest_water(c, from) if u.swims else nearest_free(c, from)
 
 
 func nearest_free(c: Vector2i, from: Vector2 = Vector2(-1, -1)) -> Vector2i:
@@ -338,7 +375,7 @@ func add_unit(kind: String, level: int, team: int, at: Vector2):
 	next_id += 1
 	u.team = team
 	u.setup(kind, level)
-	u.pos = Vector2(nearest_free(Vector2i(at.floor()))) + Vector2(0.5, 0.5)
+	u.pos = Vector2(nearest_fit(u, Vector2i(at.floor()))) + Vector2(0.5, 0.5)
 	u.home = u.pos
 	u.think = rng.randf() * 0.4
 	if u.gathers():
@@ -391,11 +428,28 @@ func can_place(kind: String, at: Vector2i, team: int = Data.PLAYER) -> bool:
 				if u.team != team and not u.rocket and Vector2i(u.pos.floor()) == c:
 					return false
 	var site := Rect2i(at, Vector2i.ONE * size)
+	var def: Dictionary = Data.BUILDINGS[kind]
+	if def.has("shore") and not on_shore(at, size):
+		return false
 	for b in buildings:
-		if b.team == team and not b.def.has("wall") and not b.def.has("roams") and Rect2i(b.cell, Vector2i.ONE * b.size).grow(Data.BUILD_RADIUS).intersects(site):
+		if b.team == team and not b.def.has("wall") and not b.def.has("roams") and Rect2i(b.cell, Vector2i.ONE * b.size).grow(def.get("reach", Data.BUILD_RADIUS)).intersects(site):
 			return true
 	var roams: float = Data.BUILDINGS[kind].get("roams", 0.0)
 	return roams > 0.0 and units.any(func(u): return u.team == team and u.alive and u.inside == null and not u.gathers() and u.pos.distance_to(site.get_center()) <= roams)
+
+
+## Whether a site of this size touches the water.
+func on_shore(at: Vector2i, size: int) -> bool:
+	for y in range(-1, size + 1):
+		for x in range(-1, size + 1):
+			if is_water(at + Vector2i(x, y)):
+				return true
+	return false
+
+
+## Whether a map without a sea leaves this out: a yard, or what only comes from one.
+func dry(kind: String) -> bool:
+	return not sea and (Data.BUILDINGS.get(kind, {}).has("shore") or Data.BEASTS.get(kind, {}).has("swims"))
 
 
 # --- player commands -----------------------------------------------------
@@ -1007,9 +1061,9 @@ func _tick_raids() -> void:
 
 ## Sends a group to attack, all at the speed of the slowest.
 func march(group: Array, goal: Vector2) -> void:
-	var pace: float = group.reduce(func(a, u): return minf(a, u.stats.speed), INF)
+	var pace: float = group.reduce(func(a, u): return a if u.swims else minf(a, u.stats.speed), INF)
 	for u in group:
-		u.pace = pace
+		u.pace = INF if u.swims else pace
 	order_move(group, goal, true)
 
 
@@ -1273,7 +1327,7 @@ func _force(u) -> void:
 
 func _attack(u) -> void:
 	u.struck = time
-	if maxf(u.stats.range, gap(u, u.target)) >= Data.LONG:
+	if u.stats.has("dives") or maxf(u.stats.range, gap(u, u.target)) >= Data.LONG:
 		u.exposed = time + Data.EXPOSED
 	u.rounds += 1
 	if u.stats.has("rockets"):
@@ -1299,6 +1353,8 @@ func _attack(u) -> void:
 	if not u.build.is_empty():
 		style = u.build.throws if u.build.get("throws", "") != "" else "arrow" if u.stats.range > 2.0 else "melee"
 	var t = u.target
+	if u.stats.has("dives") and not t.is_building and t.swims:
+		style = "torpedo"
 	for i in u.stats.attacks:
 		if t == null or not t.alive:
 			t = _find_target(u, u.stats.range)
@@ -1402,7 +1458,7 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col
 		t.marked = false
 	effects.append({"type": style, "col": col, "kind": attacker.kind, "look": attacker.look, "from": attacker.pos, "to": t.pos, "tower": attacker.is_building,
 		"facing": Vector2.ZERO if attacker.is_building else attacker.facing,
-		"t": -0.12 * index, "dur": 0.5 if style in ["bomb", "shell"] else 0.3})
+		"t": -0.12 * index, "dur": 0.5 if style in ["bomb", "shell", "torpedo"] else 0.3})
 	if not t.is_building and t.rocket:
 		effects[-1]["aloft"] = t
 	var amount: int = Skills.average(weapon.dice) + weapon.mod
@@ -1456,6 +1512,8 @@ func _worth(by, t, amount: int, type: String = "") -> int:
 	else:
 		if by != null and not by.is_building and t.flies():
 			more *= 1.0 + by.perk("air")
+		if by != null and not by.is_building and t.swims:
+			more *= 1.0 + by.perk("sea")
 		more *= 1.0 - t.resist(type, hone)
 		more *= 1.0 - Data.CRAFTS.armor.each * crafted("armor", t.team)
 		more *= 1.0 - (Data.RALLY if t.rallied > time else 0.0)
@@ -1990,6 +2048,11 @@ func _gain_xp(u, amount: int) -> void:
 ## Whatever flies is out of reach for those who fight hand to hand, except while it swoops down to do the same.
 ## Dragons and the like fight on the ground.
 func can_hit(who, t) -> bool:
+	if not who.is_building and who.stats.has("no_air") and not t.is_building and t.flies() and not t.stats.has("boss"):
+		return false
+	# Nobody wades out to what swims.
+	if not t.is_building and t.swims and not who.is_building and not who.swims and not who.flies() and who.stats.range <= 2.0 and who.pos.distance_to(t.pos) > 2.2:
+		return false
 	if t.is_building or not t.flies() or t.stats.has("boss") or who.is_building or who.flies() or who.stats.range > 2.0:
 		return true
 	return t.stats.range <= 2.0 and time - t.struck < 3.0
@@ -2029,7 +2092,7 @@ func power_ready(id: String, team: int = Data.PLAYER) -> bool:
 ## Whom an ability would help around this spot.
 func power_catch(id: String, at: Vector2, team: int = Data.PLAYER) -> Array:
 	return units.filter(func(u): return u.team == team and u.alive and not u.rocket and u.inside == null and not u.gathers() and u.pos.distance_to(at) <= Data.POWERS[id].r + 0.3 \
-		and (id != "wings" or (u.level > 0 and not u.flies())))
+		and (id != "wings" or (u.level > 0 and not u.flies() and not u.swims)))
 
 
 ## Uses an ability or superpower on a spot. Returns why it cannot, or nothing.
@@ -2233,11 +2296,11 @@ func _set_path(u, to: Vector2) -> void:
 		return
 	var from := Vector2i(u.pos.floor())
 	if not _fits(u, from):
-		from = nearest_free(from, u.pos)
+		from = nearest_fit(u, from, u.pos)
 	var goal := Vector2i(to.floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (SIZE - 1))
 	if not _fits(u, goal):
-		goal = nearest_free(goal, u.pos)
-	var cells := (climb if u.climbs else astar).get_id_path(from, goal, true)
+		goal = nearest_fit(u, goal, u.pos)
+	var cells := (swim if u.swims else climb if u.climbs else astar).get_id_path(from, goal, true)
 	var points := PackedVector2Array()
 	for i in range(1, cells.size()):
 		points.append(Vector2(cells[i]) + Vector2(0.5, 0.5))
@@ -2287,7 +2350,7 @@ func _separate(u, dt: float) -> void:
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			for o in buckets.get(c + Vector2i(x, y), []):
-				if o == u or not o.alive or o.inside != null or o.flying != u.flying:
+				if o == u or not o.alive or o.inside != null or o.flying != u.flying or o.swims != u.swims:
 					continue
 				var away: Vector2 = u.pos - o.pos
 				var room: float = u.size + o.size

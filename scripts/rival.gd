@@ -20,13 +20,13 @@ const Realms = preload("res://scripts/realms.gd")
 # hunts: seconds between hunts for your gatherers, 0 for none.
 const LEVELS := {
 	"easy": {"name": "Easy", "about": "Armies grow slowly and train at random.",
-		"people": [40, 80.0], "beasts": [15, 170.0], "fetchers": [1, INF], "sooner": 1.0, "first": 0, "picks": 0.0,
+		"fleet": 2, "people": [40, 80.0], "beasts": [15, 170.0], "fetchers": [1, INF], "sooner": 1.0, "first": 0, "picks": 0.0,
 		"waits": [330.0, 180.0, 240.0], "least": 4, "sends": 0.4, "saves": 0.0, "yields": 0.0, "hunts": 0.0},
 	"normal": {"name": "Normal", "about": "Armies grow steadily and learn a little from yours.",
-		"people": [60, 45.0], "beasts": [25, 100.0], "fetchers": [2, 240.0], "sooner": 0.85, "first": 6, "picks": 0.5,
+		"fleet": 4, "people": [60, 45.0], "beasts": [25, 100.0], "fetchers": [2, 240.0], "sooner": 0.85, "first": 6, "picks": 0.5,
 		"waits": [240.0, 110.0, 200.0], "least": 6, "sends": 0.5, "saves": 0.25, "yields": 0.0, "hunts": 0.0},
 	"hard": {"name": "Hard", "about": "Armies grow fast and train what beats yours.",
-		"people": [80, 25.0], "beasts": [35, 55.0], "fetchers": [2, 100.0], "sooner": 0.7, "first": 9, "picks": 1.0,
+		"fleet": 6, "people": [80, 25.0], "beasts": [35, 55.0], "fetchers": [2, 100.0], "sooner": 0.7, "first": 9, "picks": 1.0,
 		"waits": [180.0, 60.0, 150.0], "least": 9, "sends": 0.9, "saves": 0.35, "yields": 1.8, "hunts": 110.0},
 }
 const OVERWHELMING := 500.0   # how strong the army at his base must be before he goes to war: about fifty people and twenty beasts
@@ -210,6 +210,8 @@ func _wanted(sim) -> String:
 		return home
 	var rooms: Vector2i = sim.housing(me)
 	for kind in realm.plan:
+		if sim.dry(kind):
+			continue
 		if have.get(kind, 0) > 0:
 			have[kind] -= 1
 		elif sim.missing(kind, me).is_empty():
@@ -225,14 +227,16 @@ func _site(sim, kind: String) -> Vector2i:
 	var size: int = Data.BUILDINGS[kind].size
 	var best := Vector2i(-1, -1)
 	var least := INF
-	for i in 120:
-		var at: Vector2i = home.cell + Vector2i(sim.rng.randi_range(-13, 13), sim.rng.randi_range(-13, 13))
+	var shore: bool = Data.BUILDINGS[kind].has("shore")
+	for i in 900 if shore else 120:
+		var far := 24 if shore else 13
+		var at: Vector2i = home.cell + Vector2i(sim.rng.randi_range(-far, far), sim.rng.randi_range(-far, far))
 		if not sim.can_place(kind, at, me):
 			continue
 		var room := true
 		for y in range(-1, size + 1):
 			for x in range(-1, size + 1):
-				room = room and sim.is_free(at + Vector2i(x, y))
+				room = room and (sim.is_free(at + Vector2i(x, y)) or (shore and sim.is_water(at + Vector2i(x, y))))
 		if not room:
 			continue
 		var d: float = Vector2(at).distance_to(Vector2(sim.SIZE, sim.SIZE) * 0.5 if Data.BUILDINGS[kind].has("weapon") else home.pos)
@@ -306,9 +310,14 @@ func _next_beast(sim) -> String:
 	if mines > 0 and fetchers < maxi(mines + (1 if sim.time > 240.0 else 0), mines * level.fetchers[0] if sim.time > level.fetchers[1] else 0):
 		var kinds: Array = realm.menu.monstrous.filter(func(k): return Data.GATHERERS.has(k))
 		return kinds[sim.rng.randi() % kinds.size()]
+	# A few of them go to sea, as soon as there is a yard.
+	var sailors: Array = realm.menu.monstrous.filter(func(k): return Data.BEASTS.get(k, {}).has("swims"))
+	if sim.sea and not sailors.is_empty() and sim.can_recruit(sailors[0], me) and pack(sim).filter(func(u): return u.swims).size() < mini(level.fleet, 1 + floori(sim.time / 240.0)) \
+			and Data.BEASTS[sailors[0]].cost <= sim.purse[me]:
+		return sailors[0]
 	if not has_all_schools(sim) or pack(sim).size() >= mini(level.beasts[0], 1 + floori(sim.time / level.beasts[1])):
 		return ""
-	var open: Array = realm.menu.monstrous.filter(func(k): return not Data.GATHERERS.has(k) and sim.can_recruit(k, me) and Data.BEASTS[k].cost <= sim.purse[me])
+	var open: Array = realm.menu.monstrous.filter(func(k): return not Data.GATHERERS.has(k) and not Data.BEASTS[k].has("swims") and sim.can_recruit(k, me) and Data.BEASTS[k].cost <= sim.purse[me])
 	return _pick(sim, open)
 
 
@@ -382,7 +391,7 @@ func _scout(sim) -> void:
 	# Two while there is somebody he has not found.
 	var lost := range(sim.sides).any(func(side): return side != me and not side in sim.gone and not known.values().any(func(b): return b.team == side))
 	if scouts.size() < (2 if lost else 1) and sim.time >= next_scout:
-		var free: Array = sim.units.filter(func(u): return u.team == me and (u.kind == "goblin" or (me != Data.ENEMY and not u.gathers() and u.stats.attacks > 0)) and u.guard and u.inside == null and u.target == null)
+		var free: Array = sim.units.filter(func(u): return u.team == me and not u.swims and (u.kind == "goblin" or (me != Data.ENEMY and not u.gathers() and u.stats.attacks > 0)) and u.guard and u.inside == null and u.target == null)
 		if not free.is_empty():
 			var u = free[sim.rng.randi() % free.size()] if me == Data.ENEMY else free.reduce(func(a, b): return a if worth(a) <= worth(b) else b)
 			u.guard = false

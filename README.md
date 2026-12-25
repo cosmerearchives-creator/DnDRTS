@@ -126,6 +126,22 @@ Clockwork Falcons need only the Skydock.
 
 Everything about a realm is one row in `scripts/realms.gd`; the numbers of its buildings and beasts are in `scripts/data.gd`.
 
+## The sea
+
+**Map: Sea** on the faction screen plays on The Sunken Sea, 144 by 144 cells: a sea in the middle, an arm of it reaching toward every hall, and the warchief in the fourth corner. Each faction can build a yard on the shore there, and each yard launches one thing that swims. On the other maps neither is offered.
+
+| Faction | Yard (needs) | What swims | What it is |
+| --- | --- | --- | --- |
+| Crown | Royal Shipyard (Barracks) | **Sea Serpent**, 900 | Guards the coast, range 5 |
+| Ember Court | Ashen Docks (Brand Yard) | **Magma Eel**, 850 | Spits fire, range 5.5, falls quicker |
+| Goblins | Raft Yard (War Camp) | **Snapping Turtle**, 800 | Slow, very hard to kill, range 3 |
+| Runeforged | Dry Dock (Drill Hall) | **Deep Sea Sub**, 1500 | Hides, range 11, a machine with three Marks |
+
+- **The sub is under the water until it fires.** Then everyone sees it for 3 seconds. Its own side always sees it, faint. It has torpedoes for whatever swims and shells for targets ashore, and cannot hit what flies.
+- **Only sea creatures and subs can find a hidden sub**, within 9 cells. Sonar, lights and towers cannot. They do extra damage to whatever swims.
+- Swimmers never leave the water. Archers, casters, towers and flyers can reach them; swords cannot, unless they hug the shore.
+- Computer players build a yard and send a few to sea. The number they keep grows with their skill.
+
 ## Abilities and superpowers
 
 Each has a button at the left edge once you own it, and a tile in the Tactical tab. Tap it, then tap the map, or drag to aim and lift your finger. Cancel, or a second finger, puts it back.
@@ -338,6 +354,7 @@ F11 or Alt+Enter full screen.
 - `tests/builds.gd`: pictures of imported builds and their attacks
 - `tests/techniques.gd`: pictures of the techniques
 - `tests/monsters.gd`: pictures of the monsters
+- `tests/sea.gd`: pictures of the yards, what swims and a sub at work. `tools/sea.py` builds their models
 - `tests/night.gd`: pictures of the lights by day and at night
 - `tests/balance.gd`: which armies beat which waves, and how the classes compare
 - `tests/tune_rune.gd`: the Runeforged against other armies of the same price, and rockets against archers

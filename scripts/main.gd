@@ -71,12 +71,12 @@ func _ready() -> void:
 
 
 ## The map and everything on it, for so many rivals.
-func _make_world(rivals: int) -> void:
+func _make_world(rivals: int, water: bool = false) -> void:
 	if view != null:
 		for old in [ground, view]:
 			remove_child(old)
 			old.queue_free()
-	sim = Sim.new(randi(), "ring" if rivals > 0 else "three_lands")
+	sim = Sim.new(randi(), "sunken" if water else "ring" if rivals > 0 else "three_lands")
 	sim.new_game(rivals)
 	sim.builds = library.duplicate()
 	ground = Ground.new()
@@ -91,10 +91,10 @@ func _make_world(rivals: int) -> void:
 
 ## Starts the match with a realm, with a faction of your own, or with everything when it is empty.
 ## how: how well the warchief and the rivals play, a row of LEVELS in rival.gd. rivals: how many there are, up to two.
-func begin(with: Dictionary = {}, how: String = "normal", rivals: int = 0) -> void:
+func begin(with: Dictionary = {}, how: String = "normal", rivals: int = 0, water: bool = false) -> void:
 	faction = with
-	if rivals > 0:
-		_make_world(rivals)
+	if rivals > 0 or water:
+		_make_world(rivals, water)
 		hud.map.forget()
 		look_at_cell(Vector2(sim.HOME) + Vector2(4, 0))
 	if faction.has("realm"):

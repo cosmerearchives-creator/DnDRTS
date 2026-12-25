@@ -28,6 +28,17 @@ const ALL := {
 		"gold": [[80, 95, 3], [67, 72, 3], [93, 72, 3], [18, 101, 4], [35, 122, 3], [40, 86, 4], [59, 68, 3], [35, 54, 4], [129, 123, 4], [139, 98, 3], [105, 112, 4], [80, 104, 3], [80, 132, 4], [93, 16, 4], [66, 20, 3], [95, 42, 4], [101, 68, 3], [125, 54, 4]],
 		"lights": [[36, 101, "fireflies"], [46, 49, "fireflies"], [36, 66, "fireflies"], [57, 93, "lava"], [50, 73, "torch"], [120, 107, "fireflies"], [70, 125, "fireflies"], [90, 125, "fireflies"], [103, 93, "lava"], [89, 110, "torch"], [84, 32, "crystals"], [124, 66, "crystals"], [114, 49, "crystals"], [80, 54, "lava"], [101, 57, "torch"]],
 	},
+	# A sea in the middle with everyone around it, an arm of it reaching toward each hall.
+	"sunken": {
+		"name": "The Sunken Sea", "size": 144, "starts": 8.0, "sea": true,
+		"home": Vector2i(43, 100), "homes": [Vector2i(100, 100), Vector2i(43, 43)], "lair": Vector2i(106, 37),
+		"borders": 11,
+		"lands": [[30, 112, 0], [112, 112, 0], [24, 72, 0], [72, 130, 0], [32, 30, 2], [72, 16, 2], [114, 30, 1], [126, 70, 1]],
+		"lakes": [[72, 72, 29], [53, 91, 8], [91, 91, 8], [53, 53, 8], [91, 53, 8], [72, 46, 9], [46, 72, 8], [99, 72, 8], [72, 98, 9], [96, 48, 7]],
+		"gold": [[34, 110, 4], [28, 98, 3], [52, 116, 4], [110, 110, 4], [116, 98, 3], [92, 116, 4], [34, 34, 4], [28, 46, 3], [52, 28, 4], [116, 30, 4], [120, 46, 3], [98, 22, 4],
+			[72, 118, 4], [72, 26, 4], [22, 72, 4], [122, 72, 4]],
+		"lights": [[38, 92, "fireflies"], [106, 92, "fireflies"], [38, 52, "fireflies"], [112, 50, "lava"], [72, 112, "torch"], [72, 30, "crystals"], [28, 72, "torch"], [116, 72, "lava"]],
+	},
 }
 
 # What gives light on the map. r: how far it shows the land to whoever has found it. wide: how much ground it takes up, 0 for none.

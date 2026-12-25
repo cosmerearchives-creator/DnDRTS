@@ -8,7 +8,7 @@ const Rival = preload("res://scripts/rival.gd")
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
-	var s = Sim.new(int(a[2]) if a.size() > 2 else 1, "ring")
+	var s = Sim.new(int(a[2]) if a.size() > 2 else 1, a[4] if a.size() > 4 else "ring")
 	s.new_game(int(a[1]))
 	# Everyone sits everywhere once in four seeds.
 	var all := ["crown", "ember", "horde", "rune"]

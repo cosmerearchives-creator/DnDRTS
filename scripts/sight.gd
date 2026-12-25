@@ -195,10 +195,13 @@ func refresh(sim) -> void:
 	watchers = mine.size()
 	for t in foes:
 		var veiled := not _shows(shown, t)
+		# Under the water nobody is seen, until they fire or something that hunts them comes near.
+		if not t.is_building and t.stats.has("dives") and t.exposed <= sim.time and not mine.any(func(m): return not m.is_building and m.stats.has("detects") and m.pos.distance_to(t.pos) <= m.stats.detects):
+			veiled = true
 		t.hide_from(team, veiled)
 		if t.is_building and team == Data.PLAYER:
 			t.noticed = t.noticed or not veiled
 			t.recalled = veiled and t.noticed and _shows(known, t)
 		# Sonar hears whoever it cannot see, even in a foe's darkness.
-		if veiled and bats.any(func(b): return b.pos.distance_to(t.pos) <= SONAR):
+		if veiled and (t.is_building or not t.stats.has("dives")) and bats.any(func(b): return b.pos.distance_to(t.pos) <= SONAR):
 			echoes.append({"pos": t.pos, "time": sim.time})

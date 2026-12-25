@@ -4,7 +4,7 @@ import sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
-import models as m, crown, ember, powers, horde, hero, lights, beacons, rune, machines
+import models as m, crown, ember, powers, horde, hero, lights, beacons, rune, machines, sea
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 look, sheet, out = sys.argv[sys.argv.index("--") + 1:][:3]
@@ -52,9 +52,10 @@ BIG = {"ogre": 1.75, "orc": 1.22, "goblin": 0.82, "wagon": 1.2, "barbarian": 1.0
     "hellhound": 1.3, "imp": .95, "wyvern": 1.55, "colossus": 2.2, "fiend": 1.35, "soulblade": 1.08, "avatar": 3.0, "witch": 1.2, "gobhound": 1.12, "gobbat": 1.1, "scarab": 1.25}
 # Pictures of the big ones: width, height, and where their feet are.
 ROOM = {"shaman": (200, 170, 85, 118), "lich": (200, 170, 85, 118), "ogre": (210, 180, 90, 125), "troll": (240, 190, 95, 135), "giant": (330, 270, 130, 190), "dragon": (430, 330, 190, 235), "hound": (170, 135, 80, 92), "bear": (220, 180, 105, 122), "mammoth": (330, 260, 150, 180), "griffin": (330, 250, 160, 172), "hellhound": (200, 160, 95, 110), "imp": (180, 160, 85, 118), "wyvern": (340, 270, 165, 190), "colossus": (320, 260, 130, 185), "avatar": (480, 380, 215, 280), "gobhound": (170, 135, 80, 92), "gobbat": (220, 190, 105, 135),
-    "skirmisher": (160, 140, 72, 95), "bombardier": (150, 130, 68, 88), "kobold": (180, 150, 85, 100), "terazora": (170, 150, 80, 102)}
+    "skirmisher": (160, 140, 72, 95), "bombardier": (150, 130, 68, 88), "kobold": (180, 150, 85, 100), "terazora": (170, 150, 80, 102), "serpent": (230, 200, 112, 130), "eel": (230, 200, 112, 130), "turtle": (240, 180, 118, 105)}
 # The Runeforged's machines: which picture stands for each of the 11 frames (None: see machines.py), how much larger, and the room for one picture.
 MACHINES = {"rhino": (None, 1.35, (230, 190, 110, 125)), "mechanist": (None, 1.3, (200, 190, 95, 140)), "spider": (None, 1.5, (270, 240, 130, 165)), "cannon": (None, 1.3, (230, 190, 115, 130)), "marauder": (None, 1.75, (330, 280, 155, 200)),
+    "sub": (tuple(range(11)), 1.0, (280, 220, 140, 135)),
     "skyeye": ((0, 1) * 5 + (0,), 1.15, (150, 160, 70, 122)), "falcon": ((0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 1), 1.25, (230, 200, 110, 145))}
 def turned(d): return math.pi / 2 - d * math.pi / 4   # d: map direction, 0 = +x, 2 = +y
 if sheet == "buildings":
@@ -68,6 +69,7 @@ elif sheet in ("crown", "ember", "horde", "rune"):
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["three"]], len(B["three"]), 420, 380, 150, 290)
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["two"]], len(B["two"]), 300, 260, 100, 190)
     lay([(n, f(), 0, s, .011, False) for n, f, s in B["one"]], len(B["one"]), 200, 220, 75, 170)
+elif sheet == "yards": lay([(n, f(), 0, s, .011, False) for n, f, s in sea.BUILDINGS], 4, 300, 280, 110, 200)
 elif sheet == "powers": lay([(n, f(), 0, s, .011, False) for n, f, s in powers.BUILDINGS["two"]], 2, 340, 280, 115, 205)
 elif sheet == "beacons": lay([(n, f(), 0, s, .011, False) for n, f, s in beacons.BUILDINGS], 3, 300, 260, 110, 200)
 elif sheet == "lights": lay([(n, f(), 0, .95, .006, False) for n, f in (("torch", lights.torch), ("crystals", lights.crystals))], 2, 240, 200, 80, 140)

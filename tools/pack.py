@@ -14,13 +14,14 @@ def tint(a, c): a[..., :3] = np.clip(a[..., :3] * np.array(c), 0, 255).astype(np
 TINT = {"forest": (.80, .82, .88), "dead": (.92, .95, 1.0), "snow": (.62, .67, .77), "dirt": (.62, .68, .76)}
 # Units are kept smaller than buildings, so the sheet stays within the 4096 that every phone can load.
 KEEP = {"ogre": .66, "wagon": .76, "orc": .76, "troll": .66, "giant": .54, "dragon": .43, "hound": .76, "bear": .66, "mammoth": .54, "griffin": .5, "aurochs": .62, "hellhound": .72, "wyvern": .5, "colossus": .56, "fiend": .64, "avatar": .52, "raven": .86, "leira": .86, "witch": .74, "skirmisher": .86, "bombardier": .86, "kobold": .82, "terazora": .84, "kicks": .84, "gobhound": .76, "gobbat": .66,
-    "rhino": .66, "mechanist": .7, "spider": .6, "cannon": .68, "marauder": .52, "skyeye": .74, "falcon": .6, "scarab": .64, "skylance": .9}
-EMBER = ("ember", "brandguard", "soulblade", "cultist", "demonlock", "prophet", "hellhound", "imp", "wyvern", "colossus", "fiend", "powers", "ashwings", "avatar", "raven", "witch", "leira"); BLACK = set()
-HORDE = ("horde", "skirmisher", "bombardier", "kobold", "terazora", "kicks", "gobhound", "gobbat"); GREEN = set()
-RUNE = ("rune", "rifleman", "longeye", "tinker", "scribe", "artificer", "scarab", "skylance", "skyeye", "falcon", "rhino", "mechanist", "spider", "cannon", "marauder"); BRASS = set(); orders = {}
+    "rhino": .66, "mechanist": .7, "spider": .6, "cannon": .68, "marauder": .52, "skyeye": .74, "falcon": .6, "scarab": .64, "skylance": .9,
+    "serpent": .66, "eel": .66, "turtle": .6, "sub": .6}
+EMBER = ("ember", "brandguard", "soulblade", "cultist", "demonlock", "prophet", "hellhound", "imp", "wyvern", "colossus", "fiend", "powers", "ashwings", "avatar", "raven", "witch", "leira", "eel"); BLACK = set()
+HORDE = ("horde", "skirmisher", "bombardier", "kobold", "terazora", "kicks", "gobhound", "gobbat", "turtle"); GREEN = set()
+RUNE = ("rune", "rifleman", "longeye", "tinker", "scribe", "artificer", "scarab", "skylance", "skyeye", "falcon", "rhino", "mechanist", "spider", "cannon", "marauder", "sub"); BRASS = set(); orders = {}
 bare = lambda s: s[:-1] if s[-1] in "123" else s   # rhino2 is a rhino
 LIFT = {"terazora": 1.38, "kicks": 1.38, "bombardier": 1.42, "skirmisher": 1.12}   # dark clothes have to stand out from dark ground
-TAMED = ("hound", "bear", "mammoth", "griffin", "aurochs")
+TAMED = ("hound", "bear", "mammoth", "griffin", "aurochs", "serpent")
 BEASTS = ("skeleton", "shaman", "troll", "giant", "lich", "dragon")
 def shrink(a, f):
     h, w = a.shape[:2]; nh, nw = max(1, round(h * f)), max(1, round(w * f)); p = a.astype(np.float32) / 255; p[..., :3] *= p[..., 3:]
@@ -46,7 +47,7 @@ def read(f):
     marks.update(d["marks"])
     if "order" in d: orders[sheet] = d["order"]   # which picture stands for each of the 11 frames
     for name, x, y, w, h, ax, ay in d["sprites"]:
-        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else ""), "crown": name + ("_snow" if look == "snow" else ""), "ember": name + ("_snow" if look == "snow" else ""), "powers": name + ("_snow" if look == "snow" else ""), "horde": name + ("_snow" if look == "snow" else ""), "gloom": name + ("_snow" if look == "snow" else ""), "beacons": name + ("_snow" if look == "snow" else ""), "rune": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
+        full = {"nature": name if name.startswith("gold") else look + "_" + name, "buildings": name + ("_snow" if look == "snow" else ""), "crown": name + ("_snow" if look == "snow" else ""), "ember": name + ("_snow" if look == "snow" else ""), "powers": name + ("_snow" if look == "snow" else ""), "horde": name + ("_snow" if look == "snow" else ""), "gloom": name + ("_snow" if look == "snow" else ""), "beacons": name + ("_snow" if look == "snow" else ""), "rune": name + ("_snow" if look == "snow" else ""), "yards": name + ("_snow" if look == "snow" else "")}.get(sheet, name)
         a = img[round(y * K):round((y + h) * K), round(x * K):round((x + w) * K)].copy(); a[a[..., 3] < 5] = 0
         r, c = np.nonzero(a[..., 3].max(1))[0], np.nonzero(a[..., 3].max(0))[0]; r0, r1, c0, c1 = r[0], r[-1] + 1, c[0], c[-1] + 1
         if r0 == 0 or c0 == 0 or r1 == a.shape[0] or c1 == a.shape[1]: print("touches the edge of its box:", full, r0, a.shape[0] - r1, c0, a.shape[1] - c1)
@@ -84,7 +85,7 @@ os.makedirs("art", exist_ok=True)
 with ThreadPoolExecutor(6) as pool: list(pool.map(lambda x: save("art/atlas%d.png" % x[0], x[1]), enumerate(sheets)))
 for k in ("forest", "dead", "snow", "dirt"): save("art/ground_%s.png" % k, tint(load_raw("%s/%s_ground.png" % (SRC, k))[..., :3].copy(), TINT[k]))
 # Small pictures for the buttons, so that a menu does not need the big sheets.
-FETCH = ("wagon", "aurochs", "fiend", "witch", "scarab"); PET = ("hound", "bear", "griffin", "mammoth", "hellhound", "imp", "wyvern", "colossus", "avatar", "gobhound", "gobbat")
+FETCH = ("wagon", "aurochs", "fiend", "witch", "scarab"); PET = ("hound", "bear", "griffin", "mammoth", "hellhound", "imp", "wyvern", "colossus", "avatar", "gobhound", "gobbat", "serpent", "eel", "turtle")
 faces, spots, x, y, row = {}, {}, 2, 2, 0
 for n in sprites:
     if "/" not in n: (faces.update({n: n}) if not n.endswith("_snow") and n in {s.split("_snow")[0] for s in sprites if s.endswith("_snow")} else None); continue

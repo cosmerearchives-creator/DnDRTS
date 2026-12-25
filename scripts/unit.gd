@@ -4,7 +4,7 @@ const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Gear = preload("res://scripts/gear.gd")
 
-const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "witch": 0.32, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6, "avatar": 0.9, "gobhound": 0.32, "gobbat": 0.36, "scarab": 0.42, "skyeye": 0.26, "falcon": 0.36, "rhino": 0.5, "mechanist": 0.4, "cannon": 0.48, "spider": 0.6, "marauder": 0.7}  # radius, in cells
+const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "witch": 0.32, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6, "avatar": 0.9, "gobhound": 0.32, "gobbat": 0.36, "scarab": 0.42, "skyeye": 0.26, "falcon": 0.36, "rhino": 0.5, "mechanist": 0.4, "cannon": 0.48, "spider": 0.6, "marauder": 0.7, "serpent": 0.5, "eel": 0.46, "turtle": 0.55, "sub": 0.6}  # radius, in cells
 
 var is_building := false
 var id := 0
@@ -95,6 +95,7 @@ var expires := INF             # raised skeletons fall apart again
 
 var size := 0.28
 var flying := false
+var swims := false              # lives in the water and never leaves it
 var burned := -9.0             # when fire or acid last hurt it; trolls stop healing
 var regrown := 0.0
 var climbs := false            # rocks and trees are no obstacle
@@ -130,6 +131,7 @@ func setup(new_kind: String, new_level: int) -> void:
 	refresh(true)
 	flying = stats.has("flies")
 	climbs = stats.has("climbs")
+	swims = stats.has("swims")
 	rocket = kind == "skylance"
 
 
