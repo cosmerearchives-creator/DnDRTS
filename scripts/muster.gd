@@ -91,22 +91,9 @@ func _label(text: String, size_: int, color: Color) -> Label:
 
 func _button(text: String, action: Callable, wide: float) -> Button:
 	var b: Button = main.hud._button(text, action, Vector2(wide, 58))
-	_dress(b, _skin(BUTTON, 24, 20))
+	_dress(b, main.hud._skin(BUTTON, 24, 20))
 	b.add_theme_font_size_override("font_size", 18)
 	return b
-
-
-## A piece of the mockup that keeps its corners and stretches in between.
-func _skin(texture: Texture2D, side: float, rim: float, shade: Color = Color.WHITE) -> StyleBoxTexture:
-	var s := StyleBoxTexture.new()
-	s.texture = texture
-	s.texture_margin_left = side
-	s.texture_margin_right = side
-	s.texture_margin_top = rim
-	s.texture_margin_bottom = rim
-	s.modulate_color = shade
-	s.set_content_margin_all(0)
-	return s
 
 
 func _dress(b: Button, skin: StyleBoxTexture) -> void:
@@ -160,7 +147,7 @@ func _choose_page() -> void:
 	var col := _fresh()
 	var title := _shadowed(_label("Choose your faction", 31, CREAM))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var skin := _skin(TITLE, 0, 0)
+	var skin: StyleBoxTexture = main.hud._skin(TITLE, 0, 0)
 	skin.texture_margin_left = 84
 	skin.texture_margin_right = 50
 	var plate := _plate(title, skin, 88, 6)
@@ -176,19 +163,19 @@ func _choose_page() -> void:
 	for n in 3:
 		rivals.append(_button(["None", "One", "Two"][n], set_rivals.bind(n), 76))
 		group.add_child(rivals[n])
-	how.add_child(_plate(group, _skin(GROUP, 8, 8), 6, 4))
+	how.add_child(_plate(group, main.hud._skin(GROUP, 8, 8), 6, 4))
 	_word(how, "  Skill")
 	levels = {}
 	group = HBoxContainer.new()
 	for id in Rival.LEVELS:
 		levels[id] = _button(Rival.LEVELS[id].name, set_level.bind(id), 96)
 		group.add_child(levels[id])
-	how.add_child(_plate(group, _skin(GROUP, 8, 8), 6, 4))
+	how.add_child(_plate(group, main.hud._skin(GROUP, 8, 8), 6, 4))
 	level_about = _label("", 15, Color("2a1c08"))
 	level_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	level_about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	level_about.size_flags_horizontal = SIZE_EXPAND_FILL
-	var note := _plate(level_about, _skin(NOTE, 14, 12), 16, 5)
+	var note := _plate(level_about, main.hud._skin(NOTE, 14, 12), 16, 5)
 	note.size_flags_horizontal = SIZE_EXPAND_FILL
 	how.add_child(note)
 	var rows := VBoxContainer.new()
@@ -212,7 +199,7 @@ func _choose_page() -> void:
 	row.add_child(version)
 	_gap(row)
 	start_button = _button("Start", start, 260)
-	_dress(start_button, _skin(START, 40, 22))
+	_dress(start_button, main.hud._skin(START, 40, 22))
 	start_button.add_theme_font_size_override("font_size", 26)
 	row.add_child(start_button)
 	if not all.factions.any(func(f): return f.id == all.chosen):
@@ -253,7 +240,7 @@ func _tell() -> void:
 
 
 func _mark(b: Button, on: bool) -> void:
-	var skin := _skin(CHIP_ON if on else CHIP, 18, 16)
+	var skin: StyleBoxTexture = main.hud._skin(CHIP_ON if on else CHIP, 18, 16)
 	b.add_theme_stylebox_override("normal", skin)
 	b.add_theme_stylebox_override("hover", skin)
 
@@ -273,7 +260,7 @@ func _frame(parent: Control, id: String, kind: String, words_wide: float) -> Arr
 	b.custom_minimum_size.y = 112   # four of them fit on a phone
 	b.mouse_filter = MOUSE_FILTER_PASS
 	b.pressed.connect(choose.bind(id))
-	var skin := _skin(CARDS[kind][0], 26, 0)
+	var skin: StyleBoxTexture = main.hud._skin(CARDS[kind][0], 26, 0)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(state, skin)
 	parent.add_child(b)

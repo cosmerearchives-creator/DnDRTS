@@ -115,3 +115,15 @@ for _ in range(26):
         t, u = k * np.pi / 24, (k + 1) * np.pi / 24; q = r * (1.0 if k % 6 < 3 else 1.22); s = r * (1.0 if (k + 1) % 6 < 3 else 1.22)
         line(cx + q * np.cos(t), cy + q * np.sin(t), cx + s * np.cos(u), cy + s * np.sin(u), .08)
 save("wall", wall)
+
+# The sidebar of a match: the same paper, darker, behind a brass rail with rivets. It repeats downwards.
+W, H = 48, 96
+side = np.empty((H, W, 3), np.float32); side[:] = (.082, .112, .145)
+side += (rng.random((H, W)).astype(np.float32) - .5)[..., None] * .012
+for x, lum in enumerate((.25, .55, .85, 1.0, .9, .72, .55, .38, .2, .1)):
+    side[:, x] = np.array((.80, .60, .32), np.float32) * lum
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+for cy in (24, 72):
+    d = np.hypot(xx - 4.5, yy - cy)
+    side[d < 3.6] = (.30, .21, .11); side[d < 2.6] = (.86, .68, .38); side[np.hypot(xx - 3.8, yy - cy + .8) < 1.1] = (1.0, .92, .68)
+save("side", side)

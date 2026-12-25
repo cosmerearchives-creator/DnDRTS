@@ -9,6 +9,12 @@ const Realms = preload("res://scripts/realms.gd")
 const Minimap = preload("res://scripts/minimap.gd")
 const WIDTH := 280.0
 const HOLD := 0.5          # seconds to hold a tile to cancel it
+const CREAM := Color("f6e2b3")
+# The frames, cut from the user's mockup by tools/ui.py.
+const PLATE := preload("res://art/ui/chip.png")
+const PLATE_ON := preload("res://art/ui/chip_on.png")
+const GROUP := preload("res://art/ui/group.png")
+const SIDE := preload("res://art/ui/side.png")
 
 var main
 var wide := WIDTH          # sidebar width including any camera cutout
@@ -68,12 +74,12 @@ func _ready() -> void:
 	var inset := _insets()
 	wide = WIDTH + inset.y
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("23262d")
-	style.border_color = Color("8a6d3b")
-	style.border_width_left = 4
+	var style := _skin(SIDE, 0, 0)
+	style.texture_margin_left = 12
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
 	style.set_content_margin_all(10)
-	style.content_margin_right = 10 + inset.y
+	style.content_margin_left = 16
+	style.content_margin_right = 8 + inset.y
 	panel.add_theme_stylebox_override("panel", style)
 	panel.mouse_filter = MOUSE_FILTER_STOP
 	add_child(panel)
@@ -86,7 +92,12 @@ func _ready() -> void:
 	_text(gold_label, 26, Color.GOLD)
 	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var top := HBoxContainer.new()
-	col.add_child(top)
+	var purse := PanelContainer.new()
+	var frame := _skin(GROUP, 8, 8)
+	frame.set_content_margin_all(2)
+	purse.add_theme_stylebox_override("panel", frame)
+	purse.add_child(top)
+	col.add_child(purse)
 	clock.custom_minimum_size = Vector2(66, 30)
 	clock.mouse_filter = MOUSE_FILTER_IGNORE
 	clock.draw.connect(_draw_clock)
@@ -98,7 +109,7 @@ func _ready() -> void:
 	top.add_child(even)
 	map = Minimap.new()
 	map.main = main
-	map.custom_minimum_size = Vector2(0, 128)
+	map.custom_minimum_size = Vector2(0, 122)
 	col.add_child(map)
 	_text(house_label, 16, Color.WHITE)
 	house_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -114,6 +125,7 @@ func _ready() -> void:
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(b)
 		tabs[t] = b
+		b.add_theme_stylebox_override("pressed", _skin(PLATE_ON, 18, 16, Color(0.62, 0.55, 0.5)))
 		var icon := Control.new()
 		icon.mouse_filter = MOUSE_FILTER_IGNORE
 		b.add_child(icon)
@@ -255,16 +267,33 @@ func _box(color: Color, border: Color) -> StyleBoxFlat:
 	return s
 
 
+## A piece of the mockup that keeps its corners and stretches in between.
+func _skin(texture: Texture2D, side: float, rim: float, shade: Color = Color.WHITE) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = texture
+	s.texture_margin_left = side
+	s.texture_margin_right = side
+	s.texture_margin_top = rim
+	s.texture_margin_bottom = rim
+	s.modulate_color = shade
+	s.set_content_margin_all(0)
+	return s
+
+
 func _button(text: String, action: Callable, min_size: Vector2) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = min_size
 	b.focus_mode = FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 17)
-	b.add_theme_stylebox_override("normal", _box(Color("343944"), Color("565d6b")))
-	b.add_theme_stylebox_override("hover", _box(Color("343944"), Color("565d6b")))
-	b.add_theme_stylebox_override("pressed", _box(Color("8a6d3b"), Color("e0b96a")))
-	b.add_theme_stylebox_override("disabled", _box(Color("282b32"), Color("34383f")))
+	b.add_theme_stylebox_override("normal", _skin(PLATE, 18, 16))
+	b.add_theme_stylebox_override("hover", _skin(PLATE, 18, 16))
+	b.add_theme_stylebox_override("pressed", _skin(PLATE_ON, 18, 16))
+	b.add_theme_stylebox_override("disabled", _skin(PLATE, 18, 16, Color(0.62, 0.62, 0.68)))
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, CREAM)
+	b.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.02, 0.85))
+	b.add_theme_constant_override("outline_size", 4)
 	if action.is_valid():
 		b.pressed.connect(action)
 	return b
