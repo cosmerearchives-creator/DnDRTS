@@ -12,6 +12,7 @@ const Factions = preload("res://scripts/factions.gd")
 const Muster = preload("res://scripts/muster.gd")
 const Realms = preload("res://scripts/realms.gd")
 const Pointers = preload("res://scripts/pointers.gd")
+const Art = preload("res://scripts/art.gd")
 
 const STEP := 1.0 / 30.0
 
@@ -110,6 +111,7 @@ func begin(with: Dictionary = {}, how: String = "normal", rivals: int = 0) -> vo
 		View.TEAM[2 + i] = Factions.COLOURS[colours[i]]
 	# The warchief takes one that nobody else has, if there is one.
 	sim.rival.play(sim, others[rivals % others.size()], how)
+	_warm(range(sim.sides).map(func(side): return sim.realms[side]))
 	View.TEAM[Data.PLAYER] = Factions.COLOURS[faction.get("colour", 0)]
 	muster.queue_free()
 	muster = null
@@ -120,6 +122,11 @@ func begin(with: Dictionary = {}, how: String = "normal", rivals: int = 0) -> vo
 		sim.say("%s takes the field" % faction.name)
 	for i in rivals:
 		sim.say("Against you: %s" % sim.title(2 + i))
+
+
+## Only the pictures of those who play stay in memory.
+func _warm(playing: Array) -> void:
+	Art.keep(Realms.sheets(Realms.ALL.keys().filter(func(id): return Realms.ALL[id] in playing)))
 
 
 func look_at_cell(cell: Vector2) -> void:
@@ -586,7 +593,7 @@ func _to_view(world: Vector2) -> Vector2:
 func _box_select(box: Rect2, add: bool) -> void:
 	var found: Array = []
 	for u in sim.units:
-		if u.team == Data.PLAYER and u.inside == null and box.has_point(_to_view(View.to_screen(u.pos) - Vector2(0, 10))):
+		if u.team == Data.PLAYER and not u.rocket and u.inside == null and box.has_point(_to_view(View.to_screen(u.pos) - Vector2(0, 10))):
 			found.append(u)
 	# Leave wagons and the like out of an army selection.
 	var troops := found.filter(func(u): return not u.gathers())

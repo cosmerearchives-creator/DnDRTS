@@ -11,7 +11,7 @@ const SPELLS := {"bard": Color("d65cff"), "cleric": Color("ffcf6a"), "druid": Co
 # Classes that carry a light: its colour, size and strength.
 const CARRIED := {"warlock": [ELDRITCH, 13, 0.6], "wizard": [MANA, 13, 0.6], "druid": [Color("a8ff3a"), 9, 0.4], "cleric": [Color("ffcf6a"), 11, 0.5], "sorcerer": [FIRE, 15, 0.55],
 	"shaman": [Color("a8c8ff"), 12, 0.6], "lich": [ELDRITCH, 18, 0.7],
-	"cultist": [FIRE, 12, 0.55], "demonlock": [ELDRITCH, 15, 0.55], "prophet": [FIRE, 16, 0.65], "imp": [FIRE, 11, 0.5], "soulblade": [ELDRITCH, 13, 0.4], "raven": [Color("9a4cff"), 15, 0.6], "leira": [Color("ffcf6a"), 11, 0.35]}
+	"cultist": [FIRE, 12, 0.55], "demonlock": [ELDRITCH, 15, 0.55], "prophet": [FIRE, 16, 0.65], "imp": [FIRE, 11, 0.5], "soulblade": [ELDRITCH, 13, 0.4], "scribe": [MANA, 13, 0.55], "tinker": [MANA, 9, 0.4], "artificer": [MANA, 16, 0.45], "raven": [Color("9a4cff"), 15, 0.6], "leira": [Color("ffcf6a"), 11, 0.35]}
 
 var view
 
@@ -23,7 +23,7 @@ func _ready() -> void:
 
 
 func light(p: Vector2, r: float, col: Color, strength: float) -> void:
-	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Art.SPRITES.glow[0], Color(col, strength))
+	draw_texture_rect_region(Art.sheet(0), Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Art.SPRITES.glow[0], Color(col, strength))
 
 
 ## What shines on the map, once you have found it.
@@ -38,7 +38,7 @@ func _lamps(time: float) -> void:
 		var col: Color = view.Maps.LIGHTS[l.kind].colour
 		var flicker := 1.0 + 0.08 * sin(time * 8.0 + l.pos.x) * sin(time * 5.1 + l.pos.y)
 		var wide: float = l.r * 45.0
-		draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(wide, wide * 0.5), Vector2(wide, wide * 0.5) * 2.0), Art.SPRITES.glow[0], Color(col, (0.08 + 0.22 * dark) * flicker))
+		draw_texture_rect_region(Art.sheet(0), Rect2(p - Vector2(wide, wide * 0.5), Vector2(wide, wide * 0.5) * 2.0), Art.SPRITES.glow[0], Color(col, (0.08 + 0.22 * dark) * flicker))
 		match l.kind:
 			"torch":
 				light(p - Vector2(0, 54), 34, col, (0.4 + 0.3 * dark) * flicker)
@@ -70,7 +70,7 @@ func _hearths(time: float, dusk: float) -> void:
 	for b in lit:
 		if b.def.has("light"):  # a light tower, bright on its own and as wide as it shows
 			var far: float = b.def.light[0] * 45.0
-			draw_texture_rect_region(Art.SHEETS[0], Rect2(view.to_screen(b.pos) - Vector2(far, far * 0.5), Vector2(far, far * 0.5) * 2.0), Art.SPRITES.glow[0],
+			draw_texture_rect_region(Art.sheet(0), Rect2(view.to_screen(b.pos) - Vector2(far, far * 0.5), Vector2(far, far * 0.5) * 2.0), Art.SPRITES.glow[0],
 				Color(b.def.light[1], 0.34 * dusk * (1.0 + 0.05 * sin(time * 6.0 + b.id))))
 			continue
 		var near := 0.0
@@ -78,7 +78,7 @@ func _hearths(time: float, dusk: float) -> void:
 			near += maxf(0.0, 1.0 - b.pos.distance_to(o.pos) / 7.0) if not o.def.has("light") else 0.0
 		var wide: float = (3.0 + b.size) * 45.0
 		var flicker := 1.0 + 0.04 * sin(time * 5.0 + b.id) * sin(time * 3.1 + b.id * 2.0)
-		draw_texture_rect_region(Art.SHEETS[0], Rect2(view.to_screen(b.pos) - Vector2(wide, wide * 0.5), Vector2(wide, wide * 0.5) * 2.0), Art.SPRITES.glow[0],
+		draw_texture_rect_region(Art.sheet(0), Rect2(view.to_screen(b.pos) - Vector2(wide, wide * 0.5), Vector2(wide, wide * 0.5) * 2.0), Art.SPRITES.glow[0],
 			Color(KINDS[Art.LIGHTS[b.look][0][2]], 0.4 * dusk * flicker / near))
 
 
@@ -101,7 +101,19 @@ func _draw() -> void:
 			if t.def.has("roams"):
 				_flies(t.pos, 7, 0.5, t.def.light[1], time, dusk)
 			continue
+		if t.rocket:   # its own fire, and what falls of it on the ground below
+			var burn: Array = view.nozzle(t)
+			var flicker := 0.85 + 0.15 * sin(time * 61.0 + t.id)
+			light(burn[0] - burn[1] * 7.0, 34, FIRE, 0.85 * flicker)
+			light(burn[0], 13, Color("ffe6b0"), 0.9)
+			var wide := 120.0
+			draw_texture_rect_region(Art.sheet(0), Rect2(p - Vector2(wide, wide * 0.5), Vector2(wide, wide * 0.5) * 2.0), Art.SPRITES.glow[0], Color(FIRE, (0.12 + 0.3 * dusk) * flicker))
+			continue
 		p.y -= view.lift(t)
+		if t.mark == 3:
+			light(p - Vector2(0, view.TALL.get(t.kind, 40.0) * 0.5), 20.0 + 40.0 * t.size, MANA, 0.22 + 0.05 * sin(time * 3.0 + t.id))
+		if t.look == "scarab" or t.kind == "skyeye":
+			light(p - Vector2(0, 14.0 if t.kind == "scarab" else 36.0), 14, MANA, 0.4)
 		if t.saved > time:
 			light(p - Vector2(0, 14), 32, Color("ffcf6a"), 0.3)
 		elif t.rallied > time:
@@ -126,8 +138,24 @@ func _draw() -> void:
 		if e.t < 0.0:
 			continue
 		var f: float = 1.0 - e.t / e.dur
-		var to: Vector2 = view.to_screen(e.to) - Vector2(0, 14)
+		var to: Vector2 = view.goal(e)
 		match e.type:
+			"bullet":
+				if f > 0.75:
+					light(view.to_screen(e.from) + view.tip(e), 22, Color("ffd080"), 0.7)
+			"shell" when f < 0.45:
+				light(to, 44, FIRE, 1.6 * f)
+			"launch":
+				light(view.to_screen(e.from) - Vector2(0, 22), 90, FIRE, maxf(0.0, f - 0.6) * 2.4)
+			"impact":
+				light(to, 130, FIRE, f * f)
+				light(to, 55, Color("ffe6b0"), maxf(0.0, f - 0.5) * 2.0)
+			"airburst":
+				light(view.to_screen(e.to) - Vector2(0, view.height(e.up, e.far)), 80, FIRE, f * f)
+			"repulse":
+				light(to, 60 + e.r * 50, MANA, 0.8 * f)
+			"arrival":
+				light(to, 60, MANA, 0.6 * f)
 			"eldritch":
 				var pts: PackedVector2Array = view.beam_points(e)
 				draw_polyline(pts, Color(ELDRITCH, 0.16 * f), 16)

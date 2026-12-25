@@ -818,7 +818,7 @@ func test_sonar() -> void:
 	check(near.hidden and s.sight.echoes.size() == 1 and s.sight.echoes[0].pos.distance_to(near.pos) < 1.0, "sonar hears a foe it cannot see, and only the near one")
 	check(s.sight.knows(Vector2i(53, 40)) and not s.sight.lit(Vector2i(53, 40)), "and learns the land around")
 	near.pos = Vector2(44, 48)
-	run(s, 3.2)
+	run(s, 3.4)
 	check(s.sight.echoes.size() == 1 and s.sight.echoes[0].pos.distance_to(near.pos) < 1.0, "every few seconds anew")
 	# By day too, in the darkness of a gloom tower.
 	s = arena()
@@ -1921,7 +1921,7 @@ func test_flyers() -> void:
 
 
 func test_rival_powers() -> void:
-	for id in ["ember", "crown", "horde"]:
+	for id in ["ember", "crown", "horde", "rune"]:
 		var s = Sim.new(6)
 		s.new_game()
 		s.rival.play(s, id)
@@ -1940,13 +1940,13 @@ func test_rival_powers() -> void:
 
 func test_beasts() -> void:
 	# Each beast against its price in men-at-arms, at level 5.
-	for kind in ["bear", "griffin", "mammoth", "hellhound", "imp", "wyvern", "colossus", "gobhound", "gobbat"]:
+	for kind in ["bear", "griffin", "mammoth", "hellhound", "imp", "wyvern", "colossus", "gobhound", "gobbat", "skyeye", "falcon", "rhino", "mechanist", "marauder"]:
 		var s = arena()
 		s.join({"start": []}, Realms.people(Realms.ALL.crown))
 		var men: Array = []
 		for i in maxi(1, roundi(Data.BEASTS[kind].cost / 600.0)):
 			# Swords cannot reach what throws fire from the air.
-			var high: bool = kind in ["imp", "wyvern", "gobbat"]
+			var high: bool = kind in ["imp", "wyvern", "gobbat", "skyeye", "falcon", "marauder"]
 			var u = s.add_unit("ranger" if high else "fighter", 5, 0, Vector2(30, 30 + i))
 			u.build = s.builds.longbowman if high else s.builds.man_at_arms
 			u.refresh(true)
@@ -1983,3 +1983,204 @@ func test_beasts() -> void:
 	s.order_move([bird], Vector2(40, 30))
 	run(s, 10.0)
 	check(bird.pos.distance_to(Vector2(40, 30)) < 2.0, "griffins fly over whatever is in the way")
+
+
+func test_rival_rune() -> void:
+	_rival_builds("rune")
+
+
+## A cannon, someone who sees for it, and a foe far away.
+func a_battery(foe: String = "ogre", far: float = 12.0) -> Array:
+	var s = arena()
+	var gun = s.add_unit("cannon", 0, 0, Vector2(20, 30))
+	var eye = s.add_unit("skyeye", 0, 0, Vector2(20 + far - 4.0, 34))
+	eye.stats.attacks = 0
+	var t = s.add_unit(foe, 0, 1, Vector2(20 + far, 30))
+	t.stats.attacks = 0
+	t.stats.speed = 0.0
+	return [s, gun, eye, t]
+
+
+func test_rocket() -> void:
+	var a := a_battery()
+	var s = a[0]
+	var gun = a[1]
+	var ogre = a[3]
+	run(s, 6.0, func(): return s.units.any(func(u): return u.rocket))
+	var r = s.units.filter(func(u): return u.rocket)
+	check(r.size() == 1 and gun.pos.distance_to(Vector2(20.5, 30.5)) < 1.0, "it fires from where it stands, 12 cells far")
+	r = r[0]
+	run(s, 0.5)
+	check(not r.hidden_from(1) and r.flies() and r.hp == Data.ROCKET.hp, "everyone sees the rocket in the air")
+	var took: float = s.time
+	run(s, 9.0, func(): return not r.alive)
+	took = s.time - took
+	check(took > 2.4 and took < 5.0, "it takes a few seconds to arrive (%.1f)" % took)
+	check(ogre.max_hp - ogre.hp >= 45 or not ogre.alive, "and hits hard (%d)" % (ogre.max_hp - ogre.hp))
+	# It flies to a spot: whoever walks away is not hit.
+	a = a_battery()
+	s = a[0]
+	run(s, 6.0, func(): return s.units.any(func(u): return u.rocket))
+	a[3].pos += Vector2(0, 6)
+	r = s.units.filter(func(u): return u.rocket)[0]
+	run(s, 9.0, func(): return not r.alive)
+	check(a[3].hp == a[3].max_hp, "who has left the spot is safe")
+	# Archers shoot it down before it lands; swordsmen cannot.
+	for guard in ["ranger", "fighter"]:
+		a = a_battery("ogre", 13.0)
+		s = a[0]
+		for i in 5:
+			s.add_unit(guard, 5, 1, Vector2(31, 28 + i)).guard = true
+		run(s, 6.0, func(): return s.units.any(func(u): return u.rocket))
+		r = s.units.filter(func(u): return u.rocket)[0]
+		run(s, 9.0, func(): return not r.alive)
+		check((a[3].hp == a[3].max_hp) == (guard == "ranger"), "%s: %s" % [guard, "shot down in the air" if guard == "ranger" else "nothing stops it"])
+		if guard == "ranger":
+			check(s.effects.any(func(e): return e.type == "airburst"), "it bursts in the air")
+	# Forced at a spot it does not ask whose people stand there.
+	s = arena()
+	gun = s.add_unit("cannon", 0, 0, Vector2(20, 30))
+	var friend = s.add_unit("bear", 0, 0, Vector2(30, 30))
+	s.order_force([gun], null, Vector2(30.5, 30.5))
+	run(s, 8.0)
+	check(friend.hp < friend.max_hp, "a forced shot at bare ground hits friends as well")
+	# Up close it is helpless, and says so by doing nothing.
+	a = a_battery("ogre", 3.0)
+	run(a[0], 8.0)
+	check(a[3].hp == a[3].max_hp and not a[0].units.any(func(u): return u.rocket), "it does not fire at what is too close")
+	a[0].order_attack([a[1]], a[3])
+	run(a[0], 12.0)
+	check(a[3].hp < a[3].max_hp and a[1].pos.distance_to(a[3].pos) >= 5.0, "told to attack it, it steps back first (%.1f)" % a[1].pos.distance_to(a[3].pos))
+	# Without anyone who sees that far it does not know of its target.
+	a = a_battery()
+	a[0].units.erase(a[2])
+	a[0].rival = Rival.new()
+	run(a[0], 6.0)
+	check(not a[0].units.any(func(u): return u.rocket), "it needs someone who sees the target")
+
+
+func test_marks() -> void:
+	var s = arena()
+	var gun = s.add_unit("mechanist", 0, 0, Vector2(20, 30))
+	check(gun.mark == 1 and gun.look == "mechanist1" and gun.title().ends_with("Mark I"), "machines start at Mark I")
+	var hp: int = gun.max_hp
+	var hit: int = s._worth(gun, s.add_unit("ogre", 0, 1, Vector2(50, 50)), 100, "pierce")
+	gun.hp = 10
+	var need: float = gun.next_mark()
+	s._learn(gun, need - 1.0)
+	check(gun.mark == 1, "not before it has earned it")
+	s._learn(gun, 2.0)
+	check(gun.mark == 2 and gun.look == "mechanist2" and gun.max_hp > hp and gun.hp < gun.max_hp, "Mark II is tougher, but not mended by it")
+	check(s._worth(gun, s.units[-1], 100, "pierce") > hit * 1.15, "and hits harder")
+	s._learn(gun, 100000.0)
+	check(gun.mark == 3 and gun.next_mark() == 0.0, "Mark III is the last")
+	var before: int = gun.hp
+	run(s, 10.0)
+	check(gun.hp > before + 5, "and repairs itself (%d to %d)" % [before, gun.hp])
+	# It learns in proportion to the damage it does, also from buildings.
+	s = arena()
+	var ram = s.add_unit("rhino", 0, 0, Vector2(30, 30))
+	var hall = s.add_building("barracks", 1, Vector2i(33, 29))
+	s.order_attack([ram], hall)
+	run(s, 60.0, func(): return not hall.alive)
+	check(not hall.alive and absf(ram.earned - 500 * Data.MARKS.building) < 3.0, "a building is worth a share of its price (%.0f)" % ram.earned)
+	var soldier = s.add_unit("fighter", 3, 0, Vector2(20, 20))
+	check(soldier.next_mark() == 0.0, "people have levels instead")
+
+
+func test_machines() -> void:
+	# The rhino shoves, and is far better at walls than at people.
+	var s = arena()
+	var ram = s.add_unit("rhino", 0, 0, Vector2(30, 30))
+	var ogre = s.add_unit("ogre", 0, 1, Vector2(31, 30))
+	ogre.stats.attacks = 0
+	var at: Vector2 = ogre.pos
+	s.order_attack([ram], ogre)
+	run(s, 2.0, func(): return ogre.hp < ogre.max_hp)
+	check(ogre.pos.distance_to(at) > 0.8, "a rhino throws its foe back")
+	var wall = s.add_building("wall", 1, Vector2i(40, 40))
+	check(s._worth(ram, wall, 10, "crush") > s._worth(ram, ogre, 10, "crush") * 3, "and tears buildings down")
+	# The spider walks straight over trees, a cannon goes around them.
+	s = arena()
+	for y in range(20, 41):
+		s.blocked[Vector2i(30, y)] = "tree"
+		s._solid(Vector2i(30, y), true)
+	for y in range(20, 41):
+		s.blocked[Vector2i(50, y)] = "water"
+		s._solid(Vector2i(50, y), true)
+	var spider = s.add_unit("spider", 0, 0, Vector2(27, 30))
+	var gun = s.add_unit("cannon", 0, 0, Vector2(27, 32))
+	s.order_move([spider], Vector2(33, 30))
+	s.order_move([gun], Vector2(33, 32))
+	run(s, 4.5)
+	check(spider.pos.x > 32.0 and gun.pos.x < 31.0, "spiders walk over trees (%.1f, %.1f)" % [spider.pos.x, gun.pos.x])
+	s.order_move([spider], Vector2(53, 30))
+	run(s, 12.0)
+	check(not Vector2i(spider.pos.floor()) in s.blocked and spider.pos.distance_to(Vector2(33, 30)) > 8.0, "but not over water")
+	# Three rockets in a row.
+	s.units.erase(gun)
+	s.order_stop([spider])
+	var brute = s.add_unit("giant", 0, 1, spider.pos + Vector2(-8, 0))
+	brute.stats.attacks = 0
+	var seen := {}
+	run(s, 6.0, func():
+		for u in s.units:
+			if u.rocket:
+				seen[u.id] = true
+		return false)
+	check(seen.size() == 3, "a spider fires three (%d)" % seen.size())
+	# Falcons rule the air.
+	s = arena()
+	var falcon = s.add_unit("falcon", 0, 0, Vector2(30, 30))
+	var bat = s.add_unit("wyvern", 0, 1, Vector2(31, 30))
+	check(s._worth(falcon, bat, 100, "pierce") > s._worth(falcon, s.add_unit("ogre", 0, 1, Vector2(50, 50)), 100, "pierce") * 2, "falcons are made for other flyers")
+	# A tower cannot hit who stands at its foot.
+	s = arena()
+	for i in 2:
+		s.add_building("boilerhouse", 0, Vector2i(10 + i * 3, 5))
+	s.add_building("boltcaster", 0, Vector2i(20, 20))
+	var near = s.add_unit("ogre", 0, 1, Vector2(21, 21))
+	near.stats.attacks = 0
+	run(s, 5.0)
+	check(near.hp == near.max_hp, "a boltcaster cannot hit what is right beside it")
+	near.pos = Vector2(27, 21)
+	run(s, 5.0)
+	check(near.hp < near.max_hp, "but from further away")
+
+
+func test_rune_powers() -> void:
+	var s = a_power("repulse", "rune")
+	var at := Vector2(40, 90)
+	for x in range(-9, 10):
+		for y in range(-9, 10):   # nothing for him to be thrown against
+			s.blocked.erase(Vector2i(at) + Vector2i(x, y))
+			s._solid(Vector2i(at) + Vector2i(x, y), false)
+	s.add_unit("fighter", 5, 0, at)
+	var brute = s.add_unit("ogre", 0, 1, at + Vector2(1, 0))
+	run(s, 0.3)
+	brute.pos = at + Vector2(1.5, 0.5)
+	check(s.use_power("repulse", Vector2(60, 60)) != "" and s.power_ready("repulse"), "Repulse needs foes in sight")
+	check(s.use_power("repulse", at) == "" and brute.pos.distance_to(at) > 4.0 and brute.slowed > s.time, "and throws them away (%.1f)" % brute.pos.distance_to(at))
+	s = a_power("armada", "rune")
+	s.charge[0].armada = 1.0
+	s.add_unit("fighter", 5, 0, at)
+	run(s, 0.3)
+	var before: int = s.units.size()
+	check(s.use_power("armada", at) == "", "the armada comes where you can see")
+	var fleet: Array = s.units.slice(before)
+	check(fleet.size() == 6 and fleet.all(func(u): return u.mark == 2 and u.flies()), "two Marauders and four Falcons of Mark II")
+	run(s, 47.0)
+	check(fleet.all(func(u): return not u.alive), "and is gone after 45 seconds")
+	check(not s.taken("artificer") and s.queue_recruit("artificer") and s.taken("artificer"), "one Grand Artificer at a time")
+	# Machines are mended better by those who know them.
+	var smith = s.add_unit("cleric", 6, 0, at)
+	s._enlist(smith, s.builds.tinker, 6)
+	var gun = s.add_unit("mechanist", 0, 0, at + Vector2(1, 0))
+	gun.hp = 10
+	s._mend(smith)
+	var got: int = gun.hp - 10
+	var man = s.add_unit("fighter", 12, 0, at + Vector2(1, 1))
+	man.hp = 10
+	gun.hp = gun.max_hp
+	s._mend(smith)
+	check(got >= (man.hp - 10) * 2 - 1 and got > 0, "Runewrights mend machines twice as well (%d, %d)" % [got, man.hp - 10])

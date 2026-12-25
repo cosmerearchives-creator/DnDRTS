@@ -10,9 +10,9 @@ func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	var s = Sim.new(int(a[2]) if a.size() > 2 else 1, "ring")
 	s.new_game(int(a[1]))
-	# Everyone sits everywhere once in three seeds.
-	var all := ["crown", "ember", "horde"]
-	var realms: Array = range(3).map(func(i): return all[(i + s.rng.seed) % 3]) + [all[s.rng.randi() % 3]]
+	# Everyone sits everywhere once in four seeds.
+	var all := ["crown", "ember", "horde", "rune"]
+	var realms: Array = range(3).map(func(i): return all[(i + s.rng.seed) % 4]) + [all[s.rng.randi() % 4]]
 	s.partner = Rival.new(0)
 	s.partner.play(s, realms[0], a[0])
 	for u in s.units:

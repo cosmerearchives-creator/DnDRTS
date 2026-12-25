@@ -460,6 +460,22 @@ func _draw_power(icon: Control, id: String, c: Vector2) -> void:
 			for s in [-1, 1]:
 				icon.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 15, 15), c + Vector2(s * 11, 18), c + Vector2(-s * 14, -13), c + Vector2(-s * 17, -21), c + Vector2(-s * 9, -17)]), fire)
 				icon.draw_line(c + Vector2(s * 5, 14), c + Vector2(s * 14, 5), gold, 4.0)
+		"repulse":
+			# A rune that pushes in every direction.
+			var blue := Color("7fcaff")
+			icon.draw_arc(c, 8.0, 0, TAU, 24, blue, 3.0)
+			for k in 8:
+				var way := Vector2.from_angle(k * TAU / 8.0)
+				icon.draw_line(c + way * 12.0, c + way * 20.0, gold, 3.0)
+				icon.draw_colored_polygon(PackedVector2Array([c + way * 25.0, c + way * 18.0 + way.orthogonal() * 4.5, c + way * 18.0 - way.orthogonal() * 4.5]), gold)
+		"armada":
+			# Three ships, one behind the other.
+			for s in [Vector2(-15, -9), Vector2(15, -9), Vector2(0, 5)]:
+				var big := 1.35 if s.x == 0.0 else 0.8
+				icon.draw_colored_polygon(PackedVector2Array([c + s + Vector2(-17, -4) * big, c + s + Vector2(17, -4) * big, c + s + Vector2(9, 6) * big, c + s + Vector2(-9, 6) * big]), gold if big > 1.0 else Color("b08d4e"))
+				icon.draw_rect(Rect2(c + s + Vector2(-5, -11) * big, Vector2(10, 7) * big), gold if big > 1.0 else Color("b08d4e"))
+				for x in [-8, 6]:
+					icon.draw_rect(Rect2(c + s + Vector2(x, 7) * big, Vector2(3, 5) * big), Color("7fcaff"))
 		"swarm":
 			# Eyes in a hole in the ground.
 			icon.draw_set_transform(c + Vector2(0, 2), 0.0, Vector2(1.0, 0.72))
@@ -833,9 +849,11 @@ func _update_selection() -> void:
 			info.text += "\n%s: %d x %d damage\n%s" % [c.weapon, s.stats.attacks, Skills.average(s.stats.dice) + s.stats.mod, c.about]
 		elif Data.BEASTS.has(s.kind):
 			if s.stats.attacks > 0:
-				info.text += "\n%d x %d damage" % [s.stats.attacks, Skills.average(s.stats.dice) + s.stats.mod]
+				info.text += "\n%d x %d damage" % [s.stats.get("rockets", s.stats.attacks), roundi((Skills.average(s.stats.dice) + s.stats.mod) * s.force())]
 			else:
 				info.text += "\nCarries %d of %d gold" % [s.cargo, s.stats.load]
+			if s.next_mark() > 0.0:
+				info.text += "\nExperience %d / %d" % [floori(s.earned), ceili(s.next_mark())]
 			info.text += "\n" + Data.BEASTS[s.kind].about
 		if not s.is_building and not s.stats.get("technique", {}).is_empty():
 			info.text += "\n" + Skills.describe(s.stats.technique)

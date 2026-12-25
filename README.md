@@ -6,7 +6,7 @@ Run it: open the folder in Godot and press F5, or run `godot --path .`
 
 ## How to play
 
-1. Choose **The Crown**, **The Ember Court** or **The Goblins of Galra** (see below) and tap Start. Above the list you choose how many rivals play against you and how well everyone plays. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
+1. Choose **The Crown**, **The Ember Court**, **The Goblins of Galra** or **The Runeforged** (see below) and tap Start. Above the list you choose how many rivals play against you and how well everyone plays. **Free play** is the older way: commoners, all twelve classes and your own units, but no beasts.
 2. The sidebar has four tabs. **Operational**: housing, gold and everything that opens something else. **Tactical**: walls, towers, abilities and superpowers. **Intelligent**: people. **Monstrous**: beasts, and the ones that fetch gold.
 3. Build housing, then a way to get gold and a barracks, in the order you like. A dim button says what it still needs; tap it to read all of it.
 4. People train on their own when you recruit them. Upgrade schools to raise the level cap: 3, 6, 10, 15, then 20. Select trained people and tap a school to teach them more.
@@ -95,6 +95,35 @@ Bat Roost + Bomb Workshop -> Galra's Throne
 - **Terazora, Assassin of Galra** is the hero, one at a time: very fast, with four kicks in turn, and teleports to a target from up to six cells away (the reach of most casters), over walls and water too, every 3 seconds.
 - The Goblin Hound and the Giant Bat are stand-ins until they get models of their own.
 
+## The Runeforged
+
+Rifles, rockets and machines of brass and runes. They reach farther than anyone, rule the air, and are in trouble when somebody gets close.
+
+```
+Boiler House
+|- Skydock (Sky Eyes, and the map in the corner)   <- the Runeforged's bend: it opens with the first housing
+|- Drill Hall (Riflemen, Boltcaster, Riveted Wall)
+|  `- Machine Works (Clockwork Rhinos, Mechanists; with a Skydock also Siege Cannons)
+`- Rune Foundry (gold)
+   |- Rune Hall (Runewrights, Rune Scribes)
+   |- Lens Works (better weapons and armor)
+   `- Searchlight
+
+Skydock + Machine Works + Rune Hall -> Grand Works
+   (Longeyes, the Grand Artificer, Rune Spiders, Sky Marauders, Gear House, Thunder Cannon, Sky Mast, levels above 10)
+```
+
+Clockwork Falcons need only the Skydock.
+
+- **Machines have three Marks**: brass, then steel, then dark metal with glowing runes. They earn them by the damage they do, not with gold. A Mark brings 25% more health and 20% more damage, and Mark III repairs itself.
+- **Skylance rockets**: a **Siege Cannon** fires one 14 cells far, a **Rune Spider** three in a row 11 cells far. A rocket flies slowly to the spot where its target stood, so whoever walks on is safe, and it hurts everyone near that spot. Anyone who can hit flyers can shoot it down; about three good archers are enough for one. Then it bursts in the air and does nothing.
+- Cannons, spiders and the realm's towers **cannot hit what is too close**. The big guns also see only 8 cells far themselves: bring a Sky Eye, or build a Searchlight.
+- Everyone sees a rocket in the air, and whoever fires one, even in the fog.
+- A **Clockwork Rhino** is a bodyguard and a battering ram: it shoves foes back and does three times the damage to buildings, but little to troops.
+- A **Rune Spider** walks over rocks and trees. A **Mechanist** hits the ground and the air. A **Clockwork Falcon** does three times the damage to flyers. A **Sky Marauder** is slow, tough, and its shells hurt everyone near the target.
+- **Runewrights** mend machines twice as well as people. The **Grand Artificer** is the hero, one at a time: everyone nearby takes less damage, and nobody mends machines faster.
+- A **Brass Scarab** brings the gold.
+
 Everything about a realm is one row in `scripts/realms.gd`; the numbers of its buildings and beasts are in `scripts/data.gd`.
 
 ## Abilities and superpowers
@@ -106,9 +135,11 @@ Each has a button at the left edge once you own it, and a tile in the Tactical t
 | **Rally** | Crown | Griffin Roost | Your troops there take 40% less damage for 10 seconds | 1:30 |
 | **Wings of Ash** | Ember Court | Wyvern Spire | Your people there fly for 20 seconds, over walls and water | 2:00 |
 | **Frenzy** | Goblins | Bat Roost | Your troops there move and attack 40% faster for 10 seconds | 1:30 |
+| **Repulse** | Runeforged | Rune Hall | Throws all foes there away from the spot and slows them for 3 seconds | 1:30 |
 | **Dawn's Mercy** | Crown | Dawn Altar | Superpower: heals everyone there, and none of them can die for 10 seconds | 5:00 |
 | **Avatar of the Burning God** | Ember Court | Burning Idol | Superpower: lands where you can see, burns everyone there and fights for you for 45 seconds | 5:00 |
 | **Galra's Horde** | Goblins | Great Tunnel | Superpower: tunnels open where you can see, and 12 skirmishers of level 8 fight for you for 60 seconds | 5:00 |
+| **Sky Armada** | Runeforged | Sky Mast | Superpower: two Sky Marauders and four Falcons of Mark II arrive where you can see, for 45 seconds | 5:00 |
 
 Abilities are ready as soon as their building stands. Superpowers have to charge first, and are lost with their building. The warchief uses his too, and you are told when he raises the building for one.
 
@@ -140,6 +171,7 @@ Each faction has a light of its own. It shines day and night.
 | Dawn Beacon (the Crown, needs a Sunlit Vault) | 700 | 15 | Shows everything within 9 even inside a gloom tower's darkness |
 | Hellfire Brazier (the Ember Court, needs a Soul Furnace) | 700 | 10 | Foes within 6 catch fire, unless you are short of housing |
 | Firefly Lantern (the goblins, needs Warrens) | 150 | 8 | Can stand anywhere near your troops, but breaks easily |
+| Searchlight (the Runeforged, needs a Rune Foundry) | 650 | 18 | Reaches farther than any other light |
 
 ### Gloom Towers
 
@@ -149,7 +181,7 @@ The warchief has one too. Its darkness covers even ground you had found, until y
 
 ### Shooting from afar
 
-Whoever attacks from 7 cells away or more, such as Longbowmen, Ballista Towers and Sunfire Towers, can be seen by everyone for 3 seconds after each shot, even at night or in the darkness of a Gloom Tower.
+Whoever attacks from 7 cells away or more, such as Longbowmen, Riflemen, Siege Cannons, Ballista Towers and Sunfire Towers, can be seen by everyone for 3 seconds after each shot, even at night or in the darkness of a Gloom Tower.
 
 ## Rivals
 
@@ -290,7 +322,7 @@ F11 or Alt+Enter full screen.
 - `scripts/workshop.gd`: opens the unit builder over the game and hands saved units over
 - `scripts/sim.gd`: game rules, no drawing
 - `scripts/view.gd`, `ground.gd`, `hud.gd`, `minimap.gd`: drawing and sidebar
-- `art/`: every picture, rendered from 3D models. `tools/models.py`, `tools/crown.py` and `tools/ember.py` build the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
+- `art/`: every picture, rendered from 3D models. `tools/models.py`, `tools/crown.py`, `tools/ember.py`, `tools/horde.py`, `tools/rune.py` and `tools/machines.py` build the models, `tools/render.py` lights and renders them, `tools/pack.py` makes the atlas and `scripts/art.gd`. Redo everything with `bash tools/render_all.sh` then `blender -b -P tools/pack.py` (needs Blender 5.3)
 - `scripts/glow.gd`: torchlight and magic light
 - `scripts/main.gd`: input and camera
 - `scripts/boot.gd`: runs first, looks for a newer version on GitHub and starts it
@@ -307,6 +339,7 @@ F11 or Alt+Enter full screen.
 - `tests/monsters.gd`: pictures of the monsters
 - `tests/night.gd`: pictures of the lights by day and at night
 - `tests/balance.gd`: which armies beat which waves, and how the classes compare
+- `tests/tune_rune.gd`: the Runeforged against other armies of the same price, and rockets against archers
 - `tests/bench.gd`: times a 120 unit battle
 
 Tests that need a window can run out of sight: `python tools/hidden.py 100 godot --path . --windowed --resolution 1600x720 -s tests/shots.gd -- folder`

@@ -16,6 +16,8 @@ const NAMES := {
 		"wall": "bonewall", "people": ["brandguard", "demonlock", "soulblade", "prophet", "raven"], "beasts": ["hellhound", "imp", "wyvern", "colossus"], "ox": "fiend", "more": ["witch"], "look": ["brandyard", "brandforge", "sanctum", "furnace"]},
 	"horde": {"build": ["warren", "kennel", "warren", "warcamp", "loot", "batroost", "warren", "bombshop", "throne", "greatwarren", "lantern", "bombtower", "bombtower", "tunnel"], "powers": ["frenzy", "swarm"], "locked": ["batroost", "Kennels"], "roost": "batroost",
 		"wall": "palisade", "people": ["skirmisher", "berserker", "bombardier", "terazora"], "beasts": ["gobhound", "gobbat"], "ox": "witch", "look": ["warcamp", "bombshop", "throne", "loot"]},
+	"rune": {"build": ["boilerhouse", "skydock", "boilerhouse", "drillhall", "foundry", "works", "boilerhouse", "scriptorium", "lensworks", "grandworks", "gearhouse", "boltcaster", "searchlight", "thunder", "skymast"], "powers": ["repulse", "armada"], "locked": ["works", "Drill Hall"], "roost": "skydock",
+		"wall": "ironwall", "people": ["rifleman", "tinker", "scribe", "artificer", "longeye"], "beasts": ["skyeye", "falcon", "rhino", "mechanist", "cannon", "spider", "marauder"], "ox": "scarab", "look": ["drillhall", "lensworks", "grandworks", "foundry"]},
 }
 
 
@@ -191,10 +193,10 @@ func _play() -> void:
 		await frames(2)
 		await tap(tile(who))
 	await shot("c4_orders.png")
-	skip(70)
+	skip(100 if id == "rune" else 70)
 	for who in n.beasts:
 		expect(sim.units.any(func(u): return u.team == 0 and u.kind == who), who + " is tamed")
-	expect(sim.units.filter(func(u): return u.team == 0 and u.kind == n.ox).size() == 2, "and a second one fetches gold")
+	expect(sim.units.filter(func(u): return u.team == 0 and u.kind == n.ox).size() == 2, "and a second one fetches gold (%d)" % sim.units.filter(func(u): return u.team == 0 and u.kind == n.ox).size())
 	await tap(mid(hud.act.army))
 	expect(main.army().any(func(u): return u.kind == n.beasts[-1]) and not main.army().any(func(u): return u.kind == n.ox), "All army takes beasts along, but not those who fetch gold")
 	var hero = sim.units.filter(func(u): return u.build.get("id", "") == n.people[3])
@@ -264,6 +266,10 @@ func _play() -> void:
 	await shot("c9_tab.png")
 	await tap(tile(easy))
 	expect(main.aiming == easy, "its tile in the tab picks it too")
+	if easy == "repulse":   # it needs somebody to push
+		for i in 5:
+			sim.add_unit("orc", 0, 1, spot + Vector2(2 + i % 3, 1.5 + floori(i / 3.0))).hp = 5000
+		skip(0.3)
 	await tap(at(spot + Vector2(3, 2)))
 	expect(main.aiming == "" and not sim.power_ready(easy), "a tap on the map uses it")
 	await frames(10)

@@ -30,6 +30,8 @@ var blocked := {}    # Vector2i -> "tree" / "rock" / "water" / "lava" / "light"
 var lights: Array = []  # what shines on the map: {pos, kind, r, seen: whether each side has found it}
 var borders := FastNoiseLite.new()
 var astar := AStarGrid2D.new()
+var climb := AStarGrid2D.new()   # the same for those who walk over rocks and trees
+var rockets: Array = []          # those in the air now
 var buckets := {}
 var sights: Array    # what each side sees
 var sight: Sight     # yours
@@ -90,9 +92,10 @@ func _init(seed_value: int = 7, map_id: String = "three_lands") -> void:
 	rng.seed = seed_value
 	borders.seed = map.borders
 	borders.frequency = 0.035
-	astar.region = Rect2i(0, 0, SIZE, SIZE)
-	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	astar.update()
+	for grid in [astar, climb]:
+		grid.region = Rect2i(0, 0, SIZE, SIZE)
+		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		grid.update()
 
 
 ## rivals: how many others play for themselves, each with a hall like yours. The map needs a home for each of them.
@@ -181,7 +184,7 @@ func _grow_scenery() -> void:
 				var c := at + Vector2i(x, y)
 				if Vector2(x, y).length() <= r and rng.randf() < 0.62 and is_free(c) and not ore.has(c) and not lights.any(func(l): return l.pos.distance_to(Vector2(c)) < 3.0):
 					blocked[c] = type
-					astar.set_point_solid(c, true)
+					_solid(c, true)
 
 
 ## Closes clearings that scenery has cut off, so that nobody can end up stuck in one.
@@ -200,7 +203,7 @@ func _fill_pockets() -> void:
 			var c := Vector2i(x, y)
 			if is_free(c) and not reached.has(c) and not ore.has(c):
 				blocked[c] = "tree" if blocked.get(c + Vector2i(0, 1), "tree") == "tree" else "rock"
-				astar.set_point_solid(c, true)
+				_solid(c, true)
 
 
 ## Something that shines, for everyone who has found it.
@@ -211,7 +214,7 @@ func add_light(kind: String, at: Vector2i) -> void:
 		for x in range(-def.wide, def.wide + 1):
 			if Vector2(x, y).length() < def.wide:
 				blocked[at + Vector2i(x, y)] = "lava" if kind == "lava" else "light"
-				astar.set_point_solid(at + Vector2i(x, y), true)
+				_solid(at + Vector2i(x, y), true)
 
 
 func _blob(center: Vector2i, r: int, type: String) -> void:
@@ -220,7 +223,7 @@ func _blob(center: Vector2i, r: int, type: String) -> void:
 			if Vector2(x, y).length() < r - rng.randf() * 1.2:
 				var c := center + Vector2i(x, y)
 				blocked[c] = type
-				astar.set_point_solid(c, true)
+				_solid(c, true)
 
 
 func _ore_field(center: Vector2i, r: int) -> void:
@@ -262,6 +265,17 @@ func _tick_clock(dt: float) -> void:
 
 func is_free(c: Vector2i) -> bool:
 	return astar.is_in_boundsv(c) and not astar.is_point_solid(c)
+
+
+## Closes a cell or opens it again.
+func _solid(c: Vector2i, yes: bool) -> void:
+	astar.set_point_solid(c, yes)
+	climb.set_point_solid(c, yes and not blocked.get(c, "") in ["tree", "rock"])
+
+
+## Whether this one can stand there. Flyers do not ask.
+func _fits(u, c: Vector2i) -> bool:
+	return is_free(c) or (u.climbs and climb.is_in_boundsv(c) and not climb.is_point_solid(c))
 
 
 func nearest_free(c: Vector2i, from: Vector2 = Vector2(-1, -1)) -> Vector2i:
@@ -350,10 +364,10 @@ func add_building(kind: String, team: int, at: Vector2i):
 	buildings.append(b)
 	for y in b.size:
 		for x in b.size:
-			astar.set_point_solid(at + Vector2i(x, y), true)
+			_solid(at + Vector2i(x, y), true)
 	# Shove anyone standing on the site to the edge.
 	for u in units:
-		if u.inside == null and not is_free(Vector2i(u.pos.floor())):
+		if u.inside == null and not u.rocket and not _fits(u, Vector2i(u.pos.floor())):
 			u.pos = Vector2(nearest_free(Vector2i(u.pos.floor()), u.pos)) + Vector2(0.5, 0.5)
 		u.repath = 0.0
 		if u.path.size() > 0:
@@ -374,7 +388,7 @@ func can_place(kind: String, at: Vector2i, team: int = Data.PLAYER) -> bool:
 			if not is_free(c) or ore.has(c) or not sights[team].knows(c):
 				return false
 			for u in units:
-				if u.team != team and Vector2i(u.pos.floor()) == c:
+				if u.team != team and not u.rocket and Vector2i(u.pos.floor()) == c:
 					return false
 	var site := Rect2i(at, Vector2i.ONE * size)
 	for b in buildings:
@@ -745,8 +759,9 @@ func tick(dt: float) -> void:
 	if partner != null and ticks % 30 == 15:
 		partner.tick(self)
 	buckets.clear()
+	rockets = units.filter(func(u): return u.rocket)
 	for u in units:
-		if u.inside == null:
+		if u.inside == null and not u.rocket:
 			var c := Vector2i(u.pos.floor())
 			if not buckets.has(c):
 				buckets[c] = []
@@ -897,10 +912,10 @@ func _tick_building(b, dt: float, rate: float) -> void:
 				b.cooldown = Data.ROUND
 				if b.def.weapon.range >= Data.LONG:
 					b.exposed = time + Data.EXPOSED
-				_strike(b, t, b.def.weapon, b.def.weapon.get("throws", "bolt"))
+				_strike(b, t, b.def.weapon, b.def.weapon.get("throws", "bolt"), 0, b.def.weapon.get("col", ""))
 	if b.def.has("burns") and rate >= 1.0 and ticks % 15 == b.id % 15:
 		for u in units:
-			if u.team != b.team and u.alive and u.inside == null and u.pos.distance_to(b.pos) <= b.def.burns + u.radius():
+			if u.team != b.team and u.alive and not u.rocket and u.inside == null and u.pos.distance_to(b.pos) <= b.def.burns + u.radius():
 				if u.burn_left <= 0.0:
 					u.burn_tick = time + 1.0
 					u.burn_by = b
@@ -1022,6 +1037,9 @@ func raid_party(number: int, scale: float = 1.0) -> Array:
 # --- units ---------------------------------------------------------------
 
 func _tick_unit(u, dt: float) -> void:
+	if u.rocket:
+		_fly(u, dt)
+		return
 	if u.turned > 0.0 and time >= u.turned:
 		_turn(u, 0.0, u.loyal)
 	if time >= u.expires:
@@ -1112,6 +1130,10 @@ func _tick_unit(u, dt: float) -> void:
 				var found = _find_target(u, maxf(SIGHT, u.stats.range))
 				if found != null:
 					u.target = found
+			elif not rockets.is_empty() and u.order in ["idle", "amove"] and (u.target.is_building or not u.target.rocket):
+				var near = _intercept(u, u.stats.range)
+				if near != null:
+					u.target = near
 			# Guards do not chase forever.
 			if u.guard and u.order == "idle" and u.pos.distance_to(u.home) > 14.0:
 				order_move([u], u.home)
@@ -1144,6 +1166,23 @@ func _tick_perks(u, dt: float) -> void:
 
 
 func _fight(u, dt: float) -> void:
+	# Nobody runs after a rocket, and big guns cannot hit what is too close. Told to, they step back first.
+	var close: bool = gap(u, u.target) < u.stats.get("near", 0.0) and (u.target.is_building or not u.target.rocket)
+	if (not u.target.is_building and u.target.rocket and gap(u, u.target) > u.stats.range) or (close and not u.order in ["attack", "force"]):
+		u.target = null
+		u.think = 0.0
+		if u.order == "amove":
+			_set_path(u, u.dest)
+		elif u.order == "attack":
+			u.order = "idle"
+		return
+	if close:
+		if u.repath <= 0.0 or u.path_i >= u.path.size():
+			u.repath = 0.6
+			var away: Vector2 = (u.pos - u.target.pos).normalized() if u.pos != u.target.pos else Vector2.RIGHT
+			_set_path(u, (u.target.pos + away * (u.stats.near + 1.0 + (u.target.size if u.target.is_building else 0))).clamp(Vector2.ONE, Vector2.ONE * (SIZE - 1)))
+		_walk(u, dt)
+		return
 	if gap(u, u.target) <= (minf(_reach(u), Sight.BLIND) if u.target.hidden_from(u.team) and u.order != "force" else _reach(u)):
 		u.path = PackedVector2Array()
 		u.path_i = 0
@@ -1212,7 +1251,7 @@ func _force(u) -> void:
 	aim.alive = true
 	var near := 0.7
 	for o in units:
-		if o != u and o.alive and o.inside == null and o.pos.distance_to(aim.pos) < near and can_hit(u, o):
+		if o != u and o.alive and not o.rocket and o.inside == null and o.pos.distance_to(aim.pos) < near and can_hit(u, o):
 			near = o.pos.distance_to(aim.pos)
 			u.target = o
 	if u.target == aim:
@@ -1237,6 +1276,9 @@ func _attack(u) -> void:
 	if maxf(u.stats.range, gap(u, u.target)) >= Data.LONG:
 		u.exposed = time + Data.EXPOSED
 	u.rounds += 1
+	if u.stats.has("rockets"):
+		_launch(u)
+		return
 	if u.perk("raise") > 0.0 and u.raise_ready <= time and _raise(u, 6.0, int(u.perk("raise"))):
 		u.raise_ready = time + 8.0
 	if u.kind == "barbarian" and u.second_ready <= time:
@@ -1264,6 +1306,64 @@ func _attack(u) -> void:
 				return
 			u.target = t
 		_strike(u, t, u.stats, style, i, u.stats.get("col", ""))
+
+
+## Sends a rocket to where the target is now. Some have more than one ready.
+func _launch(u) -> void:
+	u.salvo += 1
+	if u.salvo < u.stats.rockets:
+		u.cooldown = Data.ROCKET.again
+	else:
+		u.salvo = 0
+	var r := Unit.new()
+	r.id = next_id
+	next_id += 1
+	r.team = u.team
+	r.mark = u.mark
+	r.setup("skylance", 0)
+	r.max_hp = roundi(r.max_hp * (1.0 + Data.MARKS.hp * (u.mark - 1)))
+	r.hp = r.max_hp
+	r.by = u
+	r.blind = u.order == "force"
+	r.from = u.pos + u.facing * 0.5
+	r.pos = r.from
+	# Three in a row do not all land on the same stone.
+	r.dest = u.target.pos + (Vector2.from_angle(rng.randf() * TAU) * 0.7 if u.stats.rockets > 1 else Vector2.ZERO)
+	r.facing = (r.dest - r.pos).normalized()
+	r.exposed = INF
+	for side in sides:
+		r.hide_from(side, false)
+	units.append(r)
+	effects.append({"type": "launch", "kind": u.kind, "look": u.look, "from": u.pos, "to": u.pos, "facing": u.facing, "t": 0.0, "dur": 1.1})
+
+
+## A rocket on its way. It goes to its spot, whoever has left it since.
+func _fly(r, dt: float) -> void:
+	var step: float = r.stats.speed * dt * (0.55 + 0.9 * smoothstep(0.0, 0.35, r.flown()))
+	if r.pos.distance_to(r.dest) > step:
+		r.pos = r.pos.move_toward(r.dest, step)
+		return
+	r.pos = r.dest
+	r.alive = false
+	var wide: float = Data.ROCKET.r
+	effects.append({"type": "impact", "from": r.pos, "to": r.pos, "facing": r.facing, "r": wide * 2.0, "start": r.from, "t": 0.0, "dur": 1.0})
+	var struck: Array = units.filter(func(o): return o.alive and not o.rocket and o.inside == null and (not o.flies() or o.stats.has("boss")) and (o.team != r.team or r.blind) and o.pos.distance_to(r.pos) <= wide * 2.0 + o.radius())
+	struck += buildings.filter(func(b): return b.alive and (b.team != r.team or r.blind) and b.distance_to(r.pos) <= wide * 1.5)
+	for o in struck:
+		var full: bool = (o.distance_to(r.pos) if o.is_building else o.pos.distance_to(r.pos) - o.radius()) <= wide
+		_hurt(r.by, o, ceili(r.by.stats.mod * (1.0 if full else 0.6)), 0.0, "crush")
+
+
+## The nearest rocket of a foe that this one can shoot down from where it stands. A few at a time are enough for each.
+func _intercept(who, reach: float):
+	var best = null
+	for r in rockets:
+		if r.team != who.team and r.alive and r.claimed < 4 and can_hit(who, r) and who.pos.distance_to(r.pos) <= reach:
+			reach = who.pos.distance_to(r.pos)
+			best = r
+	if best != null:
+		best.claimed += 1
+	return best
 
 
 ## Gone, and at once beside the target, whatever lies between.
@@ -1302,7 +1402,9 @@ func _strike(attacker, t, weapon: Dictionary, style: String, index: int = 0, col
 		t.marked = false
 	effects.append({"type": style, "col": col, "kind": attacker.kind, "look": attacker.look, "from": attacker.pos, "to": t.pos, "tower": attacker.is_building,
 		"facing": Vector2.ZERO if attacker.is_building else attacker.facing,
-		"t": -0.12 * index, "dur": 0.5 if style == "bomb" else 0.3})
+		"t": -0.12 * index, "dur": 0.5 if style in ["bomb", "shell"] else 0.3})
+	if not t.is_building and t.rocket:
+		effects[-1]["aloft"] = t
 	var amount: int = Skills.average(weapon.dice) + weapon.mod
 	if not attacker.is_building:
 		amount += _extra_damage(attacker, t)
@@ -1328,6 +1430,7 @@ func _worth(by, t, amount: int, type: String = "") -> int:
 	var more := 1.0 + (Data.CRAFTS.blades.each * crafted("blades", by.team) if by != null and not by.is_building else 0.0)
 	var hone := 0.0
 	if by != null and not by.is_building:
+		more *= by.force()
 		if by.mighty > time:
 			more += by.might
 		if not by.build.is_empty():
@@ -1351,6 +1454,8 @@ func _worth(by, t, amount: int, type: String = "") -> int:
 			more += by.perk("siege")
 		more *= Data.WALLS.get(type, 1.0)
 	else:
+		if by != null and not by.is_building and t.flies():
+			more *= 1.0 + by.perk("air")
 		more *= 1.0 - t.resist(type, hone)
 		more *= 1.0 - Data.CRAFTS.armor.each * crafted("armor", t.team)
 		more *= 1.0 - (Data.RALLY if t.rallied > time else 0.0)
@@ -1376,6 +1481,8 @@ func _after(by, t, amount: int) -> void:
 			t.burn_tick = time + 1.0
 		t.burn_left += amount * by.perk("burn")
 		t.burn_by = by
+	if by.perk("shove") > 0.0:
+		_afflict(by, t, "push", by.perk("shove"))
 	if by.perk("chill") > 0.0:
 		_afflict(by, t, "slow", by.perk("chill"))
 	if by.trick_ready <= time and by.perk("weaken") + by.perk("root") + by.perk("mock") > 0.0:
@@ -1545,7 +1652,7 @@ func _afflicted(o, what: String) -> bool:
 ## Everything that holds, slows or weakens lands, but tenacity shortens it, and a hold that is repeated
 ## within a few seconds lasts half as long each time.
 func _afflict(u, o, what: String, secs: float, sure: bool = false) -> void:
-	if what == "" or o.is_building or not o.alive:
+	if what == "" or o.is_building or not o.alive or o.rocket:
 		return
 	if not sure and what not in ["mark", "push"]:
 		secs *= 1.0 - o.tenacity()
@@ -1621,17 +1728,17 @@ func _tick_zones() -> void:
 
 ## As _around, for a spell whose caster may have fallen or changed sides since.
 func _foes_of(side: int, at: Vector2, r: float) -> Array:
-	return units.filter(func(o): return o.team != side and o.alive and o.inside == null and o.pos.distance_to(at) <= r + 0.3) \
+	return units.filter(func(o): return o.team != side and o.alive and not o.rocket and o.inside == null and o.pos.distance_to(at) <= r + 0.3) \
 		+ buildings.filter(func(b): return b.team != side and b.alive and b.distance_to(at) <= r)
 
 
 ## Living friends of u around a point, not counting u.
 func _allies(u, at: Vector2, reach: float) -> Array:
-	return units.filter(func(o): return o != u and o.team == u.team and o.alive and o.inside == null and o.pos.distance_to(at) <= reach)
+	return units.filter(func(o): return o != u and o.team == u.team and o.alive and not o.rocket and o.inside == null and o.pos.distance_to(at) <= reach)
 
 
 func _foes(u, at: Vector2, reach: float) -> Array:
-	return units.filter(func(o): return o.team != u.team and o.alive and o.inside == null and o.pos.distance_to(at) <= reach)
+	return units.filter(func(o): return o.team != u.team and o.alive and not o.rocket and o.inside == null and o.pos.distance_to(at) <= reach)
 
 
 ## Classes cast by themselves when a spell is ready and worth it. True if it took the place of the attack.
@@ -1766,6 +1873,8 @@ func _mend(u) -> void:
 		amount = maxi(amount if u.kind in ["cleric", "paladin"] else 0, 6 + u.level)
 		if holy:
 			u.mend_ready = time + 4.0
+	if worst.stats.has("marks"):
+		amount = roundi(amount * (1.0 + u.build.get("fixes", 0.0)))
 	amount = mini(amount, worst.max_hp - worst.hp)
 	worst.hp += amount
 	effects.append({"type": "heal", "kind": u.kind, "look": u.look, "from": u.pos, "to": worst.pos, "text": "+%d" % amount, "t": 0.0, "dur": 0.9})
@@ -1784,6 +1893,8 @@ func damage(t, amount: int, attacker, type: String = "") -> void:
 			amount = ceili(amount / 2.0)
 	if attacker != null and not attacker.is_building and attacker.weak > time:
 		amount = ceili(amount / 2.0)
+	if attacker != null and not attacker.is_building and attacker.stats.has("marks") and attacker.team != t.team and t.team >= 0:
+		_learn(attacker, float(mini(amount, t.hp)) / t.max_hp * (t.def.get("cost", 2000) * Data.MARKS.building if t.is_building else t.stats.xp))
 	t.hp -= amount
 	if not t.is_building and t.saved > time:
 		t.hp = maxi(1, t.hp)
@@ -1810,6 +1921,9 @@ func damage(t, amount: int, attacker, type: String = "") -> void:
 func _kill(t, attacker) -> void:
 	t.alive = false
 	t.hp = 0
+	if not t.is_building and t.rocket:
+		effects.append({"type": "airburst", "from": t.pos, "to": t.pos, "up": t.flown(), "far": t.from.distance_to(t.dest), "start": t.from, "dest": t.dest, "t": 0.0, "dur": 0.8})
+		return
 	effects.append({"type": "boom" if t.is_building else "death", "from": t.pos, "to": t.pos, "t": 0.0, "dur": 0.7})
 	if not t.is_building and t.build.get("fury", false) and time < t.expires:  # going home is not dying
 		for u in units:
@@ -1819,7 +1933,7 @@ func _kill(t, attacker) -> void:
 	if t.is_building:
 		for y in t.size:
 			for x in t.size:
-				astar.set_point_solid(t.cell + Vector2i(x, y), false)
+				_solid(t.cell + Vector2i(x, y), false)
 		for u in t.trainees.duplicate():
 			_leave(u, t)
 			u.hp = maxi(1, floori(u.hp / 2.0))
@@ -1842,6 +1956,24 @@ func _kill(t, attacker) -> void:
 		if attacker.team == Data.PLAYER and attacker.turned <= 0.0:
 			gold += roundi(attacker.perk("gold"))
 		_gain_xp(attacker, t.stats.xp)
+
+
+## A machine gets better with what it goes through.
+func _learn(u, amount: float) -> void:
+	if u.next_mark() <= 0.0:
+		return
+	u.earned += amount
+	while u.next_mark() > 0.0 and u.earned >= u.next_mark():
+		u.earned -= u.next_mark()
+		_promote(u, u.mark + 1)
+		if u.team == Data.PLAYER:
+			say("%s: now %s" % [u.stats.get("one", u.stats.name), Data.MARKS.names[u.mark - 1]])
+
+
+func _promote(u, to: int) -> void:
+	u.mark = to
+	u.refresh(false)
+	effects.append({"type": "levelup", "text": Data.MARKS.names[to - 1].to_upper(), "from": u.pos, "to": u.pos, "t": 0.0, "dur": 1.6})
 
 
 func _gain_xp(u, amount: int) -> void:
@@ -1896,7 +2028,7 @@ func power_ready(id: String, team: int = Data.PLAYER) -> bool:
 
 ## Whom an ability would help around this spot.
 func power_catch(id: String, at: Vector2, team: int = Data.PLAYER) -> Array:
-	return units.filter(func(u): return u.team == team and u.alive and u.inside == null and not u.gathers() and u.pos.distance_to(at) <= Data.POWERS[id].r + 0.3 \
+	return units.filter(func(u): return u.team == team and u.alive and not u.rocket and u.inside == null and not u.gathers() and u.pos.distance_to(at) <= Data.POWERS[id].r + 0.3 \
 		and (id != "wings" or (u.level > 0 and not u.flies())))
 
 
@@ -1928,6 +2060,37 @@ func use_power(id: String, at: Vector2, team: int = Data.PLAYER) -> String:
 			u.expires = time + p.lasts + rng.randf()
 			u.home = u.pos
 		effects.append({"type": "tunnels", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 3.0})
+	elif id == "repulse":
+		if not sights[team].lit(Vector2i(at.floor())):
+			return "You can only use it where you can see"
+		var thrown := units.filter(func(u): return u.team != team and u.alive and not u.rocket and u.inside == null and not u.hidden_from(team) and u.pos.distance_to(at) <= p.r + 0.3)
+		if thrown.is_empty():
+			return "None of your foes are there"
+		for u in thrown:
+			var away: Vector2 = (u.pos - at).normalized() if u.pos != at else Vector2.from_angle(u.id)
+			for i in 24 if not u.stats.has("boss") else 0:
+				_try_move(u, away * 0.25 * (1.0 - u.pos.distance_to(at) / (p.r * 3.0)))
+			_afflict({"pos": at, "team": team}, u, "slow", p.lasts, true)
+			u.path = PackedVector2Array()
+			u.path_i = 0
+			u.repath = 0.0
+			if u.order in ["move", "amove"]:
+				_set_path(u, u.dest)
+		effects.append({"type": "repulse", "from": at, "to": at, "facing": Vector2.RIGHT, "r": p.r, "t": 0.0, "dur": 0.9})
+	elif id == "armada":
+		if not sights[team].lit(Vector2i(at.floor())):
+			return "They can only come to where you can see"
+		var n := 0
+		for kind in Data.ARMADA:
+			for i in Data.ARMADA[kind]:
+				var u = add_unit(kind, 0, team, at)
+				u.pos = (at + Vector2.from_angle(n * TAU / 6.0) * p.r * 0.8).clamp(Vector2.ONE, Vector2.ONE * (SIZE - 1))
+				u.home = u.pos
+				_promote(u, 2)
+				u.expires = time + p.lasts + rng.randf()
+				u.wings_from = time   # they come down out of the clouds
+				effects.append({"type": "arrival", "from": u.pos, "to": u.pos, "t": 0.0, "dur": 0.9})
+				n += 1
 	else:
 		var group := power_catch(id, at, team)
 		if group.is_empty():
@@ -1968,12 +2131,18 @@ func _land(u) -> void:
 
 ## Nearest enemy, preferring units over buildings.
 func _find_target(who, reach: float):
+	var gun: Dictionary = who.def.weapon if who.is_building else who.stats
+	if not rockets.is_empty():
+		var near = _intercept(who, minf(reach, gun.range) if gun.range > 0.0 else reach)
+		if near != null:
+			return near
+	var blunt: float = gun.get("near", 0.0)
 	var best = null
 	var best_d := reach
 	for o in units:
-		if o.team != who.team and o.alive and o.inside == null and not o.hidden_from(who.team) and can_hit(who, o):
+		if o.team != who.team and o.alive and not o.rocket and o.inside == null and not o.hidden_from(who.team) and can_hit(who, o):
 			var d: float = who.pos.distance_to(o.pos)
-			if d <= best_d:
+			if d <= best_d and d >= blunt:
 				best_d = d
 				best = o
 	if best != null:
@@ -1983,6 +2152,8 @@ func _find_target(who, reach: float):
 	for b in buildings:
 		if b.team != who.team and b.alive and not b.hidden_from(who.team):
 			var d: float = b.distance_to(who.pos)
+			if d < blunt:
+				continue
 			if b.def.has("wall"):
 				if d <= wall_d:
 					wall_d = d
@@ -2060,13 +2231,17 @@ func _set_path(u, to: Vector2) -> void:
 		u.path_i = 0
 		u.stuck = 0.0
 		return
-	var from := nearest_free(Vector2i(u.pos.floor()), u.pos)
-	var goal := nearest_free(Vector2i(to.floor()), u.pos)
-	var cells := astar.get_id_path(from, goal, true)
+	var from := Vector2i(u.pos.floor())
+	if not _fits(u, from):
+		from = nearest_free(from, u.pos)
+	var goal := Vector2i(to.floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (SIZE - 1))
+	if not _fits(u, goal):
+		goal = nearest_free(goal, u.pos)
+	var cells := (climb if u.climbs else astar).get_id_path(from, goal, true)
 	var points := PackedVector2Array()
 	for i in range(1, cells.size()):
 		points.append(Vector2(cells[i]) + Vector2(0.5, 0.5))
-	if points.is_empty() and is_free(goal) and from == goal:
+	if points.is_empty() and _fits(u, goal) and from == goal:
 		points.append(Vector2(goal) + Vector2(0.5, 0.5))
 	u.path = points
 	u.path_i = 0
@@ -2130,6 +2305,6 @@ func _try_move(u, delta: Vector2) -> void:
 	var here := Vector2i(u.pos.floor())
 	for d in [delta, Vector2(delta.x, 0), Vector2(0, delta.y)]:
 		var c := Vector2i((u.pos + d).floor())
-		if u.flying or is_free(c) or c == here:
+		if u.flying or c == here or _fits(u, c):
 			u.pos += d
 			return

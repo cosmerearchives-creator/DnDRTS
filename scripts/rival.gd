@@ -360,7 +360,11 @@ func _call(sim) -> void:
 					var to := goal(u.pos)
 					if not u.guard and to.x >= 0.0 and to.distance_to(u.pos) < 22.0 and to.distance_to(u.pos) > 3.0:
 						near = sim.power_catch(id, u.pos, me)
-				"avatar", "swarm":
+				"repulse":
+					# Foes who have come close to his guns.
+					if fights:
+						near = sim.units.filter(func(o): return o.team != me and o.alive and not o.rocket and o.inside == null and not o.hidden_from(me) and o.pos.distance_to(u.pos) <= 3.5)
+				"avatar", "swarm", "armada":
 					# With an attack that has arrived, or when his own base is under attack.
 					if fights and (u.guard or goal(u.pos).distance_to(u.pos) < 12.0):
 						near = [u, u, u]
@@ -578,7 +582,7 @@ func _command(sim) -> void:
 				sim.order_move([u], to, true)
 	# Whoever comes near his base meets the whole band.
 	for foe in sim.units:
-		if foe.team != me and not foe.hidden_from(me) and foe.inside == null and sim.buildings.any(func(b): return b.team == me and b.pos.distance_to(foe.pos) < 11.0):
+		if foe.team != me and not foe.rocket and not foe.hidden_from(me) and foe.inside == null and sim.buildings.any(func(b): return b.team == me and b.pos.distance_to(foe.pos) < 11.0):
 			var ready := (band(sim).filter(func(u): return u.level > 0) + pack(sim)).filter(func(u): return u.guard and u.inside == null and u.order == "idle" and u.target == null and u.pos.distance_to(foe.pos) < 40.0 and u.home.distance_to(foe.pos) < 40.0)
 			if not ready.is_empty():
 				sim.order_move(ready, foe.pos, true)

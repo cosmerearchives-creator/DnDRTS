@@ -95,7 +95,7 @@ static func _within(t, area: Array, more: float = 0.0) -> bool:
 func _reach(t) -> float:
 	if t.is_building:
 		return maxf((6.0 if night else 10.0) + t.size, t.def.light[0] if t.def.has("light") else 0.0)
-	return NIGHT[t.sense()] if night else maxf(FAR, t.stats.range + 1.0)
+	return NIGHT[t.sense()] if night else maxf(FAR if not t.stats.has("sees") else 0.0, t.stats.get("sees", t.stats.range + 1.0))
 
 
 ## How far it sees inside a foe's darkness.
@@ -138,7 +138,10 @@ func refresh(sim) -> void:
 	var foes: Array = []
 	for t in sim.units + sim.buildings:
 		if t.alive and (t.is_building or t.inside == null):
-			(mine if t.team == team else foes).append(t)
+			if t.team != team:
+				foes.append(t)
+			elif t.is_building or not t.rocket:   # a rocket does not look around
+				mine.append(t)
 	var moved: Array = []
 	for t in mine:
 		var c := Vector2i(t.pos.floor())

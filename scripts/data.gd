@@ -94,6 +94,30 @@ const BUILDINGS := {
 		"about": "Its bombs hurt everyone close to where they land."},
 	"tunnel": {"name": "Great Tunnel", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["throne"], "height": 60.0,
 		"about": "The drums call them up from below until there are enough for Galra's Horde. If it falls, they go home. They gather at half speed while you are short of housing."},
+	# The Runeforged's own. near: a weapon cannot hit what is closer than this.
+	"boilerhouse": {"name": "Boiler House", "size": 2, "hp": 210, "cost": 300, "time": 6.0, "housing": 20, "needs": ["hall"], "height": 58.0},
+	"drillhall": {"name": "Drill Hall", "size": 2, "hp": 300, "cost": 500, "time": 8.0, "housing": -4, "needs": ["boilerhouse"], "height": 64.0, "teaches": []},
+	"skydock": {"name": "Skydock", "size": 2, "hp": 280, "cost": 800, "time": 11.0, "housing": -5, "needs": ["boilerhouse"], "height": 112.0, "map": true,
+		"about": "Builds what flies. The view from the mast draws the map in the corner, as long as you have enough housing."},
+	"foundry": {"name": "Rune Foundry", "size": 3, "hp": 350, "cost": 1000, "time": 10.0, "housing": -6, "needs": ["boilerhouse"], "height": 104.0, "gathers": "scarab",
+		"about": "Melts gold and pours it into runes. A Brass Scarab carries it here from the fallen hoards."},
+	"works": {"name": "Machine Works", "size": 2, "hp": 320, "cost": 700, "time": 10.0, "housing": -5, "needs": ["drillhall"], "height": 82.0,
+		"about": "Builds machines for war. Each of them gets better with what it has been through, up to Mark III."},
+	"scriptorium": {"name": "Rune Hall", "size": 2, "hp": 260, "cost": 700, "time": 11.0, "housing": -6, "needs": ["foundry"], "height": 88.0, "teaches": []},
+	"lensworks": {"name": "Lens Works", "size": 2, "hp": 300, "cost": 700, "time": 10.0, "housing": -4, "needs": ["foundry"], "height": 66.0, "crafts": true},
+	"grandworks": {"name": "Grand Works", "size": 3, "hp": 700, "cost": 2500, "time": 20.0, "housing": -10, "needs": ["skydock", "works", "scriptorium"], "height": 124.0,
+		"about": "A rune engine as tall as a house. Opens Longeyes, the Grand Artificer, Spiders, the Sky Marauder, Gear Houses and Thunder Cannons, and lets schools teach beyond level 10."},
+	"gearhouse": {"name": "Gear House", "size": 2, "hp": 400, "cost": 800, "time": 10.0, "housing": 60, "needs": ["grandworks"], "height": 86.0},
+	"ironwall": {"name": "Riveted Wall", "size": 1, "hp": 360, "cost": 60, "time": 1.5, "housing": 0, "needs": ["drillhall"], "height": 36.0, "wall": true,
+		"about": "Set one in line with another and the gap between them fills up. Leave a way out for your own people."},
+	"boltcaster": {"name": "Boltcaster", "size": 1, "hp": 200, "cost": 600, "time": 9.0, "housing": -3, "needs": ["drillhall"], "height": 80.0, "weapon": {"type": "pierce", "dice": [3, 8], "mod": 2, "range": 9.0, "near": 2.5, "throws": "bullet"},
+		"about": "Shoots far, on the ground and in the air. It cannot hit what stands right in front of it."},
+	"searchlight": {"name": "Searchlight", "size": 1, "hp": 220, "cost": 650, "time": 10.0, "housing": -3, "needs": ["foundry"], "height": 98.0, "light": [18.0, Color("a8d4ff")],
+		"about": "Shines 18 cells far, day and night. Guns that reach far need someone who sees far."},
+	"thunder": {"name": "Thunder Cannon", "size": 1, "hp": 340, "cost": 1300, "time": 12.0, "housing": -6, "needs": ["grandworks"], "height": 96.0, "weapon": {"type": "storm", "dice": [4, 8], "mod": 12, "range": 11.0, "near": 3.5, "throws": "beam", "col": "storm", "splash": 1.2},
+		"about": "Reaches farther than any other tower, and lightning jumps to those beside its target. It cannot hit what is close to it."},
+	"skymast": {"name": "Sky Mast", "size": 2, "hp": 600, "cost": 3000, "time": 25.0, "housing": -10, "needs": ["grandworks"], "height": 112.0,
+		"about": "Calls the Sky Armada. If it falls, nobody answers. It gathers at half speed while you are short of housing."},
 	"stronghold": {"name": "Warchief's Hall", "size": 3, "hp": 1500, "housing": 20, "height": 104.0},
 	"hut": {"name": "War Hut", "size": 2, "hp": 350, "housing": 0, "height": 66.0},
 }
@@ -144,6 +168,7 @@ const GATHERERS := {
 	"fiend": {"hp": 95, "guard": [0.15, 0.25, 0.3], "speed": 2.2, "load": 370, "perks": {"thorns": 0.35}, "bursts": 26},
 	"witch": {"hp": 130, "guard": [0.15, 0.35, 0.35], "speed": 2.0, "load": 340, "digs": 5.5, "home": ["furnace", "loot"],
 		"bolt": {"type": "death", "dice": [2, 6], "mod": 5, "range": 5.0, "every": 1.6}},
+	"scarab": {"hp": 125, "guard": [0.35, 0.1, 0.4], "speed": 1.95, "load": 390},
 	"aurochs": {"hp": 170, "guard": [0.3, 0.2, 0.5], "speed": 1.65, "load": 480},
 }
 
@@ -172,6 +197,23 @@ const BEASTS := {
 		"hp": 22, "guard": [0.05, 0.0, 0.1], "type": "pierce", "dice": [1, 8], "mod": 3, "attacks": 1, "every": 1.4, "range": 1.3, "speed": 3.5, "xp": 80, "perks": {"burn": 0.2}},
 	"gobbat": {"name": "Giant Bats", "one": "Giant Bat", "count": 2, "cost": 700, "time": 10.0, "needs": ["batroost"], "about": "Two at once. They fly over woods, water and walls, and drink a little life with every bite. They hear foes far off, even in magical darkness.",
 		"sense": "sonar", "hp": 48, "guard": [0.15, 0.1, 0.15], "type": "pierce", "dice": [2, 6], "mod": 4, "attacks": 1, "every": 1.5, "range": 1.5, "speed": 3.6, "xp": 200, "flies": true, "perks": {"drain": 0.25}},
+	# The Runeforged's machines. marks: they get better twice by what they have been through; see MARKS. near: cannot hit what is closer.
+	# sees: how far, when that is not as far as they shoot. rockets: how many in a row, see ROCKET. climbs: rocks and trees do not stop it.
+	"scarab": {"name": "Brass Scarab", "cost": 700, "time": 10.0, "needs": ["foundry"], "about": "Fetches gold under its wings. Blades mostly slide off it."},
+	"skyeye": {"name": "Sky Eye", "cost": 220, "time": 5.0, "needs": ["skydock"], "marks": true, "about": "A flying lens that finds targets for the big guns. Sees far, even at night. Stings a little.",
+		"sense": "night", "sees": 13.0, "hp": 26, "guard": [0.1, 0.1, 0.2], "type": "storm", "dice": [1, 6], "mod": 1, "attacks": 1, "range": 4.0, "speed": 3.6, "xp": 60, "flies": true, "style": "shot", "col": "storm"},
+	"falcon": {"name": "Clockwork Falcon", "cost": 600, "time": 9.0, "needs": ["skydock"], "marks": true, "about": "Hunts whatever flies: three times the damage in the air. Poor against the ground.",
+		"hp": 62, "guard": [0.2, 0.1, 0.25], "type": "pierce", "dice": [1, 8], "mod": 3, "attacks": 1, "every": 1.0, "range": 4.5, "speed": 4.0, "xp": 250, "flies": true, "style": "bullet", "perks": {"air": 2.0}},
+	"rhino": {"name": "Clockwork Rhino", "cost": 750, "time": 10.0, "needs": ["works"], "marks": true, "about": "Bodyguard and battering ram. Shoves foes back and tears buildings down, but does little to troops.",
+		"hp": 185, "guard": [0.45, 0.2, 0.5], "type": "crush", "dice": [2, 6], "mod": 5, "attacks": 1, "range": 1.6, "speed": 2.4, "xp": 350, "perks": {"siege": 2.0, "shove": 1.2}},
+	"mechanist": {"name": "Mechanist", "cost": 800, "time": 10.0, "needs": ["works"], "marks": true, "about": "A walking gatling gun. Shoots far, on the ground and in the air.",
+		"hp": 105, "guard": [0.35, 0.1, 0.3], "type": "pierce", "dice": [1, 6], "mod": 2, "attacks": 5, "range": 7.0, "speed": 1.9, "xp": 400, "style": "bullet"},
+	"cannon": {"name": "Siege Cannon", "cost": 1000, "time": 13.0, "needs": ["works", "skydock"], "marks": true, "about": "Fires a Skylance 14 cells far at the spot where its target stands: heavy damage, but slow, and it can be shot down on the way. Helpless when foes get close.",
+		"hp": 62, "guard": [0.2, 0.05, 0.2], "type": "crush", "dice": [0, 0], "mod": 70, "attacks": 1, "every": 6.5, "range": 14.0, "near": 5.0, "sees": 8.0, "speed": 1.6, "xp": 500, "rockets": 1},
+	"spider": {"name": "Rune Spider", "cost": 2100, "time": 18.0, "needs": ["works", "grandworks"], "marks": true, "about": "Walks over rocks and trees, and fires three Skylances in a row, 11 cells far. Cannot hit what stands under it.",
+		"hp": 240, "guard": [0.35, 0.15, 0.45], "type": "crush", "dice": [0, 0], "mod": 52, "attacks": 1, "every": 9.0, "range": 11.0, "near": 4.0, "sees": 8.0, "speed": 1.9, "xp": 1200, "rockets": 3, "climbs": true},
+	"marauder": {"name": "Sky Marauder", "cost": 1800, "time": 17.0, "needs": ["skydock", "grandworks"], "marks": true, "about": "A flying fortress. Its shells hurt everyone near the target. Slow for something that flies.",
+		"hp": 270, "guard": [0.35, 0.15, 0.4], "type": "crush", "dice": [4, 8], "mod": 14, "attacks": 1, "range": 5.5, "speed": 2.3, "xp": 1100, "flies": true, "style": "shell", "perks": {"splash": 0.5}},
 	# Never bought: see POWERS.
 	"avatar": {"name": "Avatar of the Burning God", "cost": 0, "time": 1.0, "needs": ["idol"], "about": "It burns out after 45 seconds.",
 		"hp": 900, "guard": [0.45, 0.4, 1.0], "type": "fire", "dice": [6, 10], "mod": 25, "attacks": 1, "range": 2.4, "speed": 2.6, "xp": 1500, "boss": true, "powers": ["fire_storm_stomp"]},
@@ -186,7 +228,15 @@ const POWERS := {
 	"avatar": {"name": "Avatar of the Burning God", "short": "The Avatar", "needs": ["idol"], "every": 300.0, "r": 3.0, "lasts": 45.0, "super": true, "about": "Lands where you can see, burns everyone there and fights for you for 45 seconds."},
 	"frenzy": {"name": "Frenzy", "needs": ["batroost"], "every": 90.0, "r": 4.0, "lasts": 10.0, "about": "Your troops around the spot move and attack 40% faster for 10 seconds."},
 	"swarm": {"name": "Galra's Horde", "needs": ["tunnel"], "every": 300.0, "r": 2.6, "lasts": 60.0, "super": true, "about": "Tunnels open where you can see, and 12 skirmishers of level 8 pour out. They fight for you for 60 seconds."},
+	"repulse": {"name": "Repulse", "needs": ["scriptorium"], "every": 90.0, "r": 4.5, "lasts": 3.0, "about": "Throws all foes away from the spot and slows them for 3 seconds. You have to see it."},
+	"armada": {"name": "Sky Armada", "needs": ["skymast"], "every": 300.0, "r": 3.0, "lasts": 45.0, "super": true, "about": "Two Sky Marauders and four Falcons of Mark II arrive where you can see, and fight for you for 45 seconds."},
 }
+# How machines get better. A Mark comes once they have earned as much experience as they themselves are worth, times "after".
+# Experience is the share of the damage they did to someone, times what that one is worth; for a building a share of its price.
+const MARKS := {"after": [0.8, 2.5], "hp": 0.25, "power": 0.2, "mends": 0.02, "building": 0.25, "names": ["Mark I", "Mark II", "Mark III"]}
+# What cannons and spiders fire. It flies to a spot, not after anyone. r: everyone that near takes full damage, up to twice as far 60%.
+const ROCKET := {"hp": 55, "speed": 3.0, "r": 1.0, "again": 0.7}
+const ARMADA := {"marauder": 2, "falcon": 4}
 # Goblins get furious when one of their own falls: each death nearby adds this much speed, up to so many times.
 const FURY := {"each": 0.2, "most": 5, "r": 6.0, "lasts": 8.0}
 # Whoever attacks from this far away, or further, shows itself to everyone for so many seconds, even in fog and darkness.
@@ -284,6 +334,8 @@ static func stats(kind: String, level: int) -> Dictionary:
 	match kind:
 		"commoner":
 			return {"hp": 4, "guard": [0.0, 0.0, 0.0], "type": "crush", "dice": [1, 4], "mod": 0, "attacks": 1, "range": 1.3, "speed": 2.3, "xp": 10}
+	if kind == "skylance":
+		return {"hp": ROCKET.hp, "guard": [0.2, 0.2, 1.0], "type": "crush", "dice": [0, 0], "mod": 0, "attacks": 0, "range": 0.0, "speed": ROCKET.speed, "xp": 0, "flies": true}
 	if GATHERERS.has(kind):
 		var g: Dictionary = GATHERERS[kind].duplicate()
 		g.merge({"type": "crush", "dice": [0, 0], "mod": 0, "attacks": 0, "range": 0.0, "xp": 50})

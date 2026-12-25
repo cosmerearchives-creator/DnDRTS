@@ -11,7 +11,7 @@ const DUSK := Color(1.0, 0.8, 0.66)      # what the light looks like on the way 
 const NIGHT := Color(0.5, 0.58, 0.86)
 const HALF := Vector2(32, 16)
 static var TEAM := [Color("4a86ff"), Color("ff4a3d"), Color("a45cff"), Color("ffc93d")]  # you, the warchief, the rivals
-const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "witch": 48.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0, "avatar": 128.0, "gobhound": 32.0, "gobbat": 62.0}
+const TALL := {"goblin": 29.0, "ogre": 60.0, "wagon": 38.0, "orc": 50.0, "skeleton": 42.0, "shaman": 50.0, "lich": 58.0, "troll": 62.0, "giant": 96.0, "dragon": 128.0, "aurochs": 56.0, "hound": 28.0, "bear": 40.0, "griffin": 66.0, "mammoth": 78.0, "fiend": 52.0, "witch": 48.0, "hellhound": 34.0, "imp": 48.0, "wyvern": 72.0, "colossus": 88.0, "avatar": 128.0, "gobhound": 32.0, "gobbat": 62.0, "scarab": 32.0, "skyeye": 50.0, "falcon": 54.0, "rhino": 46.0, "mechanist": 60.0, "cannon": 46.0, "spider": 72.0, "marauder": 98.0, "skylance": 14.0}
 const FRAMES := 11  # stand, six of walking, four of attacking
 
 var main
@@ -82,7 +82,7 @@ func pick(p: Vector2):
 	var who = null
 	var best_d: float = 34.0 / main.camera.zoom.x if main.touch else 18.0
 	for u in main.sim.units:
-		if u.inside == null and sees(u):
+		if u.inside == null and sees(u) and not (u.rocket and u.team == Data.PLAYER):
 			var d: float = p.distance_to(to_screen(u.pos) - Vector2(0, lift(u) + maxf(11.0, TALL.get(u.kind, 0.0) * 0.4))) - (u.radius() - 0.28) * 45.0
 			if d < best_d:
 				best_d = d
@@ -254,7 +254,7 @@ func _draw_over() -> void:
 ## Your own darkness: you can see through it, so it is only a shade on the ground.
 func _gloom(at: Vector2, r: float) -> void:
 	var half := Vector2(HALF.x, HALF.y) * r * sqrt(2.0) * 1.25
-	draw_texture_rect_region(Art.SHEETS[0], Rect2(to_screen(at) - half, half * 2.0), Art.SPRITES.glow[0], Color(0.07, 0.02, 0.14, 0.8))
+	draw_texture_rect_region(Art.sheet(0), Rect2(to_screen(at) - half, half * 2.0), Art.SPRITES.glow[0], Color(0.07, 0.02, 0.14, 0.8))
 
 
 func _poly(points: Array, col: Color) -> void:
@@ -285,7 +285,7 @@ func _ore(c: Vector2i, amount: int, screen: Rect2) -> void:
 	var flip := -1.0 if h % 2 == 0 else 1.0
 	p += Vector2(floori(h / 8.0) % 15 - 7, floori(h / 128.0) % 9 - 4)
 	var grow: float = a[2] * (0.8 + (floori(h / 2048.0) % 5) * 0.08)
-	draw_texture_rect_region(Art.SHEETS[a[3]], Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
+	draw_texture_rect_region(Art.sheet(a[3]), Rect2(p - a[1] * grow * Vector2(flip, 1.0), a[0].size * grow * Vector2(flip, 1.0)), a[0], Color(0.8, 0.8, 0.84))
 
 
 ## Draws an atlas sprite with its anchor at p, in the current transform.
@@ -294,7 +294,7 @@ func _sprite(sprite: String, p: Vector2) -> void:
 
 
 func _draw_art(a: Array, p: Vector2, shade: Color = Color.WHITE) -> void:
-	draw_texture_rect_region(Art.SHEETS[a[3]], Rect2(p - a[1] * a[2], a[0].size * a[2]), a[0], shade)
+	draw_texture_rect_region(Art.sheet(a[3]), Rect2(p - a[1] * a[2], a[0].size * a[2]), a[0], shade)
 
 
 ## A little contact shadow plus a faint team colour, so both sides are easy to tell apart in the dark.
@@ -302,8 +302,8 @@ func _shadow(u) -> void:
 	var p := to_screen(u.pos)
 	var w: float = 30.0 if u.radius() < 0.4 else u.radius() * 120.0
 	var region: Rect2 = Art.SPRITES.glow[0]
-	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w * 0.5) * 0.75, Vector2(w, w * 0.5) * 1.5), region, Color(TEAM[u.team], 0.55))
-	draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), region, Color(0, 0, 0, 0.45))
+	draw_texture_rect_region(Art.sheet(0), Rect2(p - Vector2(w, w * 0.5) * 0.75, Vector2(w, w * 0.5) * 1.5), region, Color(TEAM[u.team], 0.55))
+	draw_texture_rect_region(Art.sheet(0), Rect2(p - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), region, Color(0, 0, 0, 0.45))
 
 
 func _bar(at: Vector2, w: float, frac: float, col: Color) -> void:
@@ -324,7 +324,7 @@ func _building(b) -> void:
 	var foe: bool = b.team != Data.PLAYER
 	if foe:
 		var w := 110.0 + 60.0 * s
-		draw_texture_rect_region(Art.SHEETS[0], Rect2(mid - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), Art.SPRITES.glow[0], Color(TEAM[b.team], 0.6))
+		draw_texture_rect_region(Art.sheet(0), Rect2(mid - Vector2(w, w * 0.5) * 0.5, Vector2(w, w * 0.5)), Art.SPRITES.glow[0], Color(TEAM[b.team], 0.6))
 	_draw_art(Art.SPRITES[b.look + "_snow" if snowy[b.id] else b.look], mid, Color(1.0, 0.8, 0.76) if foe else Color.WHITE)
 	var top := mid - Vector2(0, h + 24)
 	var frac: float = float(b.hp) / b.max_hp
@@ -346,10 +346,73 @@ func _building(b) -> void:
 
 ## How high borrowed wings hold someone, in world pixels.
 func lift(u) -> float:
+	if u.rocket:
+		return height(u.flown(), u.from.distance_to(u.dest))
+	if u.kind == "marauder" or (u.kind == "falcon" and u.expires < INF):
+		var coming: float = 1.0 - minf(1.0, (main.sim.time - u.wings_from) / 0.9) if u.expires < INF else 0.0
+		return 260.0 * coming * coming + 2.5 * sin(main.sim.time * 1.7 + u.id)
 	return 26.0 * clampf(minf(main.sim.time - u.wings_from, u.winged - main.sim.time) * 2.0, 0.0, 1.0) if u.winged > 0.0 else 0.0
 
 
+## How high a rocket is after this share of its way: up steeply, level for a while, and down on its nose.
+static func height(f: float, far: float) -> float:
+	return (34.0 + far * 7.0) * (1.0 - pow(2.0 * f - 1.0, 4.0)) + 26.0 * (1.0 - f)
+
+
+## Where on the screen it is then.
+static func aloft(from: Vector2, dest: Vector2, f: float) -> Vector2:
+	return to_screen(from.lerp(dest, f)) - Vector2(0, height(f, from.distance_to(dest)))
+
+
+## Puffs of smoke that stay where the rocket was and thin out.
+func _smoke(from: Vector2, dest: Vector2, f: float, fade: float = 1.0) -> void:
+	var far := maxf(0.5, from.distance_to(dest))
+	var last := floori(f * far / 0.16)
+	for i in range(maxi(0, last - 38), last + 1):
+		var age := (f * far / 0.16 - i) / 39.0
+		var sway := Vector2(sin(i * 2.7) * 3.0, cos(i * 1.9) * 2.0) * (0.4 + age * 2.0)
+		draw_circle(aloft(from, dest, i * 0.16 / far) + sway - Vector2(0, age * 9.0), 1.8 + 6.5 * sqrt(age), Color(0.72, 0.71, 0.7, 0.34 * (1.0 - age) * fade))
+
+
+## Where the fire comes out of a rocket, and which way it points.
+static func nozzle(u) -> Array:
+	var f: float = u.flown()
+	var way := (aloft(u.from, u.dest, minf(1.0, f + 0.02)) - aloft(u.from, u.dest, maxf(0.0, f - 0.02))).normalized()
+	return [aloft(u.from, u.dest, f) - way * 15.0, way]
+
+
+func _rocket(u) -> void:
+	var f: float = u.flown()
+	_smoke(u.from, u.dest, f)
+	var burn := nozzle(u)
+	var side: Vector2 = burn[1].orthogonal()
+	var flicker: float = 0.8 + 0.2 * sin(main.sim.time * 71.0 + u.id) + 0.18 * sin(main.sim.time * 47.0)
+	var boost := 1.7 - 0.7 * smoothstep(0.0, 0.3, f)   # it burns hardest on the way up
+	for ring in [[5.0, 25.0, Color(1, 0.36, 0.06, 0.75)], [3.4, 17.0, Color(1, 0.72, 0.2, 0.9)], [1.8, 9.0, Color(0.85, 0.95, 1, 1)]]:
+		_poly([burn[0] + side * ring[0], burn[0] + burn[1] * 3.0, burn[0] - side * ring[0], burn[0] - burn[1] * ring[1] * flicker * boost + side * sin(main.sim.time * 53.0) * 1.5], ring[2] * bright)
+	var art: Array = Art.UNITS.skylance[direction(u.facing) * 3 + (0 if f < 0.24 else 1 if f < 0.76 else 2)]
+	_draw_art(art, aloft(u.from, u.dest, f) + (art[1] - art[0].size * 0.5) * art[2])   # its middle, not the ground below it
+	if u.hp < u.max_hp:
+		_bar(aloft(u.from, u.dest, f) - Vector2(0, 20), 18.0, float(u.hp) / u.max_hp, _health_color(float(u.hp) / u.max_hp))
+
+
+## Cogs that fly out of whatever was hit, and fall again.
+func _cogs(at: Vector2, f: float, n: int, far: float, seed_: int) -> void:
+	for i in n:
+		var way := Vector2.from_angle(i * 2.4 + seed_)
+		var p := at + Vector2(way.x, way.y * 0.55) * far * f * (0.6 + 0.4 * sin(i * 5.0)) - Vector2(0, sin(PI * minf(1.0, f * 1.15)) * (24.0 + 9.0 * sin(i * 3.0)))
+		var r := 3.2 + sin(i * 4.0)
+		var col := Color(0.72, 0.5, 0.2, 1.0 - f * f)
+		for k in 3:
+			var spoke := Vector2.from_angle(k * PI / 3.0 + f * 14.0 + i) * r
+			draw_line(p - spoke, p + spoke, col, 1.8)
+		draw_circle(p, r * 0.45, Color(0.2, 0.14, 0.08, 1.0 - f * f))
+
+
 func _unit(u) -> void:
+	if u.rocket:
+		_rocket(u)
+		return
 	var p := to_screen(u.pos) - Vector2(0, lift(u))
 	var i := direction(u.facing)
 	var wings: Array = Art.UNITS.ashwings[i * 4 + int(main.sim.time * 9.0 + u.id * 1.7) % 4] if u.winged > main.sim.time else []
@@ -369,7 +432,7 @@ func _unit(u) -> void:
 			i = i * FRAMES + now
 	if u.gathers() and u.cargo > 0:
 		var w := 74.0 if u.kind != "witch" else 52.0
-		draw_texture_rect_region(Art.SHEETS[0], Rect2(p - Vector2(w, w) * 0.5 - Vector2(0, 16), Vector2(w, w)), Art.SPRITES.glow[0], Color(1.0, 0.75, 0.25, 0.5))
+		draw_texture_rect_region(Art.sheet(0), Rect2(p - Vector2(w, w) * 0.5 - Vector2(0, 16), Vector2(w, w)), Art.SPRITES.glow[0], Color(1.0, 0.75, 0.25, 0.5))
 	var art: Array = pictures[i]
 	if u.build.get("scale", 1.0) != 1.0:
 		art = [art[0], art[1], art[2] * u.build.scale, art[3]]
@@ -389,14 +452,23 @@ func _unit(u) -> void:
 	var frac: float = float(u.hp) / u.max_hp
 	if u in main.selected or frac < 1.0:
 		_bar(top, 20.0 + (u.radius() - 0.28) * 60.0, frac, _health_color(frac))
+	if u.mark > 1:
+		levels.append([top + Vector2(-9, -3), "II" if u.mark == 2 else "III", Color("ff8a78") if u.team != Data.PLAYER else Color("8fd4ff") if u.mark == 3 else Color.WHITE])
 	if u.level > 0:
 		levels.append([top + Vector2(-9, -3), str(u.level), Color("ff8a78") if u.team != Data.PLAYER else Color.GOLD if u.level >= 10 else Color.WHITE])
 
 
 ## Where a spell or arrow leaves the attacker, from its feet.
 static func tip(e: Dictionary) -> Vector2:
+	if e.get("tower", false):
+		return Vector2(0, -74)
 	var look: String = e.get("look", e.kind)
 	return Art.TIPS[look][direction(e.facing) * FRAMES + 9] if Art.TIPS.has(look) else Vector2(0, -24)
+
+
+## Where an attack arrives. Rockets are up in the air.
+func goal(e: Dictionary) -> Vector2:
+	return to_screen(e.to) - Vector2(0, 14 if not e.has("aloft") else lift(e.aloft))
 
 
 ## The jagged path of an Eldritch Blast. It flickers, but both layers must agree within a frame.
@@ -440,7 +512,7 @@ func _tunnels(e: Dictionary) -> void:
 
 func _effect(e: Dictionary) -> void:
 	var f: float = e.t / e.dur
-	var to := to_screen(e.to) - Vector2(0, 14)
+	var to := goal(e)
 	match e.type:
 		"eldritch":
 			var pts := beam_points(e)
@@ -469,6 +541,72 @@ func _effect(e: Dictionary) -> void:
 				for i in 8:
 					var way := Vector2.from_angle(i * TAU / 8.0 + 0.3)
 					draw_circle(to + Vector2(way.x, way.y * 0.6) * (6.0 + 20.0 * k) - Vector2(0, sin(PI * k) * 10.0), 2.4 * (1 - k) + 0.6, Color(0.2, 0.15, 0.1, 1 - k))
+		"bullet":
+			# A streak of light, a flash at the muzzle and dust where it lands.
+			var from := to_screen(e.from) + tip(e)
+			var head := from.lerp(to, minf(1.0, f * 1.6))
+			var way := (to - from).normalized()
+			if f < 0.62:
+				draw_line(head - way * minf(26.0, from.distance_to(head)), head, Color(1, 0.86, 0.5, 0.9) * bright, 1.8)
+				if f < 0.3:
+					_star(from, 7.0 * (1.0 - f * 2.0), Color(1, 0.85, 0.45, 0.95) * bright)
+			else:
+				_star(to, 5.0 * (1.0 - f) + 1.5, Color(1, 0.8, 0.4, 2.0 - f * 2.0) * bright)
+		"shell":
+			var from := to_screen(e.from) + tip(e)
+			var fly := minf(1.0, f / 0.55)
+			if fly < 1.0:
+				var head := from.lerp(to + Vector2(0, 8), fly)
+				draw_line(head, head - (to - from).normalized() * 12.0, Color(1, 0.55, 0.2, 0.7) * bright, 3.0)
+				draw_circle(head, 3.2, Color("1b1d22"))
+			else:
+				var k := (f - 0.55) / 0.45
+				_disc(e.to, 0.4 + 1.3 * k, Color(1, 0.55, 0.15, 0.7 * (1 - k)))
+				_cogs(to, k, 5, 24.0, 1)
+		"launch":
+			# Steam and sparks out of the back, and a flash in front.
+			var back: Vector2 = to_screen(e.from) - Vector2(0, 16) - to_screen(e.facing) * 0.35
+			var out: Vector2 = -to_screen(e.facing).normalized()
+			for i in 16:
+				var way := out.rotated(sin(i * 7.3) * 0.75) * (8.0 + 46.0 * sqrt(f)) * (0.35 + 0.65 * fmod(i * 0.37, 1.0))
+				draw_circle(back + way - Vector2(0, f * 16.0), 3.0 + 10.0 * f, Color(0.9, 0.9, 0.92, 0.5 * (1.0 - f)))
+			if f < 0.35:
+				for i in 9:
+					var way := out.rotated(sin(i * 4.1) * 0.6) * (14.0 + 110.0 * f + i * 2.0)
+					draw_line(back + way * 0.8, back + way, Color(1, 0.7, 0.25, 1.0 - f * 2.8) * bright, 1.6)
+				_star(to_screen(e.from + e.facing * 0.5) - Vector2(0, 26), 20.0 * (1.0 - f * 2.8), Color(1, 0.85, 0.5, 1.0 - f * 2.6) * bright)
+		"impact":
+			var ground := to_screen(e.to)
+			_smoke(e.start, e.to, 1.0, 1.0 - f)
+			_disc(e.to, e.r * minf(1.0, 0.4 + f * 3.0), Color(1, 0.55, 0.16, 0.85 * maxf(0.0, 1.0 - f * 1.6)) * bright)
+			# A ring of dust that runs outward along the ground, and a column of smoke.
+			for i in 20:
+				var way := Vector2.from_angle(i * TAU / 20.0 + sin(i * 3.0) * 0.1)
+				draw_circle(to_screen(e.to + way * e.r * (0.35 + 0.95 * sqrt(f))) - Vector2(0, 7.0 * f), 4.0 + 8.0 * f, Color(0.52, 0.45, 0.36, 0.42 * (1.0 - f)))
+			for i in 9:
+				draw_circle(ground + Vector2(sin(i * 2.3) * 9.0, -10.0 - i * 8.0 * sqrt(f)), (7.0 + i * 0.8) * (0.6 + 0.7 * f), Color(0.17, 0.15, 0.14, 0.55 * (1.0 - f)))
+			if f < 0.3:
+				_star(ground - Vector2(0, 12), 46.0 * (1.0 - f * 2.5), Color(1, 0.95, 0.75, 1.0 - f * 3.0) * bright)
+			_cogs(ground - Vector2(0, 8), f, 9, 62.0, 3)
+		"airburst":
+			var at := to_screen(e.to) - Vector2(0, height(e.up, e.far))
+			_smoke(e.start, e.dest, e.up, 1.0 - f)
+			draw_circle(at, 8.0 + 26.0 * sqrt(f), Color(1, 0.6, 0.2, 0.75 * maxf(0.0, 1.0 - f * 2.0)) * bright)
+			for i in 10:
+				var way := Vector2.from_angle(i * TAU / 10.0) * (6.0 + 24.0 * sqrt(f))
+				draw_circle(at + way + Vector2(0, f * 8.0), 5.0 + 5.0 * f, Color(0.3, 0.28, 0.27, 0.5 * (1.0 - f)))
+			_cogs(at + Vector2(0, 46.0 * f * f), f, 7, 44.0, 5)
+		"repulse":
+			for k in 3:
+				var out := clampf(f * 1.8 - k * 0.16, 0.0, 1.0)
+				if out > 0.0:
+					_ring(e.to, e.r * sqrt(out), Color(0.55, 0.85, 1, 1.0 - out) * bright)
+			_disc(e.to, e.r * minf(1.0, f * 2.5), Color(0.2, 0.6, 1, 0.5 * (1.0 - f)) * bright)
+			for i in 12:
+				var way := Vector2.from_angle(i * TAU / 12.0)
+				draw_line(to_screen(e.to + way * e.r * sqrt(f) * 0.75), to_screen(e.to + way * e.r * sqrt(f)), Color(0.8, 0.95, 1, 1.0 - f) * bright, 2.0)
+		"arrival":
+			_ring(e.to, 0.4 + 1.4 * f, Color(0.55, 0.85, 1, 1.0 - f) * bright)
 		"shot":
 			var from := to_screen(e.from) + tip(e)
 			var head := from.lerp(to, f)
@@ -583,7 +721,7 @@ func _effect(e: Dictionary) -> void:
 		"gold":
 			_label(to - Vector2(0, 40 + f * 20), e.text, Color.GOLD, 1 - f, 15)
 		"levelup":
-			_label(to - Vector2(0, 24 + f * 20), "LEVEL UP", Color.GOLD, 1 - f, 13)
+			_label(to - Vector2(0, 24 + f * 20), e.get("text", "LEVEL UP"), Color.GOLD, 1 - f, 13)
 			draw_arc(to, 8 + f * 22, 0, TAU, 20, Color(1, 0.85, 0.3, 1 - f), 2)
 		"death":
 			draw_circle(to + Vector2(0, 10), 5 + f * 8, Color(0.4, 0.05, 0.05, 0.6 * (1 - f)))

@@ -143,6 +143,15 @@ func _choose_page() -> void:
 	choose(all.chosen)
 	set_level(all.level)
 	set_rivals(all.rivals)
+	_show_chosen()
+
+
+## Brings the chosen one into view, once everything has its place.
+func _show_chosen() -> void:
+	for i in 2:
+		await get_tree().process_frame
+	if is_instance_valid(list) and is_instance_valid(cards.get(all.chosen)) and list.is_ancestor_of(cards[all.chosen]):
+		list.ensure_control_visible(cards[all.chosen])
 
 
 func _word(row: HBoxContainer, text: String) -> void:
@@ -227,7 +236,7 @@ func _card(parent: Control, f: Dictionary) -> void:
 func _realm_card(parent: Control, id: String) -> void:
 	var realm: Dictionary = Realms.ALL[id]
 	var b := _button("", choose.bind(id), 0)
-	b.custom_minimum_size.y = 150
+	b.custom_minimum_size.y = 101   # four of them fit on a phone
 	b.mouse_filter = MOUSE_FILTER_PASS
 	parent.add_child(b)
 	cards[id] = b
@@ -247,13 +256,14 @@ func _realm_card(parent: Control, id: String) -> void:
 	words.custom_minimum_size.x = 380
 	words.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(words)
-	for line in [[realm.name, 26, GOLD], [realm.about, 16, Color.WHITE], [realm.twist, 14, Color("b9bdc6")]]:
+	for line in [[realm.name, 23, GOLD], [realm.about, 15, Color.WHITE], [realm.twist, 13, Color("b9bdc6")]]:
 		var l := _label(line[0], line[1], line[2])
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.add_child(l)
-	for pic in [Realms.building(realm.last)] + realm.menu.monstrous.map(func(k): return Realms.face(k)):
-		var p: TextureRect = main.hud._picture(pic, 92)
-		p.custom_minimum_size.x = 100
+	words.add_theme_constant_override("separation", 0)
+	for pic in [Realms.building(realm.last)] + realm.get("shows", realm.menu.monstrous).map(func(k): return Realms.face(k)):
+		var p: TextureRect = main.hud._picture(pic, 80)
+		p.custom_minimum_size.x = 84
 		row.add_child(p)
 
 

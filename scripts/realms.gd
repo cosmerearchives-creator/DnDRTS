@@ -82,6 +82,27 @@ const ALL := {
 			"terazora": {"name": "Terazora, Assassin of Galra", "many": "Terazora", "class": "monk", "look": "terazora", "cost": 2500, "needs": ["warcamp", "throne"], "gear": ["iron_knuckles", "", "hide_jerkin"], "weapon": ["Four Kicks", 9, 1.3, "crush"], "kicks": 4, "blink": 6.0, "perks": {"hp": 1.6, "phys": 0.1, "power": 0.35, "speed": 0.2, "quick": 0.2}, "spells": [[1, "rts_whirling_kick"], [15, "rts_flying_kick"]], "starts": 10, "most": 1, "scale": 1.12, "about": "Hero, one at a time. The queen's own assassin: teleports to whoever comes within a caster's reach, and kicks whole groups off their feet."},
 		},
 	},
+	"rune": {
+		"name": "The Runeforged", "colour": 2,
+		"about": "Riflemen, rockets and machines that learn. They reach farther than anyone, and hate company.",
+		"twist": "The Skydock opens with the first housing, and machines get better by fighting, up to Mark III.",
+		"needs": {},
+		"shows": ["mechanist", "rhino", "cannon", "spider", "marauder"],
+		"last": "grandworks", "homes": ["boilerhouse", "gearhouse"], "hall": ["coghall", "Cog Hall"],
+		"plan": ["foundry", "drillhall", "skydock", "boltcaster", "works", "foundry", "scriptorium", "boltcaster", "searchlight", "lensworks", "grandworks", "boltcaster", "thunder", "skymast", "thunder"],
+		"powers": ["repulse", "armada"],
+		"menu": {"operational": ["boilerhouse", "drillhall", "foundry", "skydock", "works", "scriptorium", "lensworks", "grandworks", "gearhouse"],
+			"tactical": ["ironwall", "boltcaster", "searchlight", "thunder", "skymast"], "intelligent": [], "monstrous": ["scarab", "skyeye", "falcon", "rhino", "mechanist", "cannon", "spider", "marauder"]},
+		"start": ["rifleman", "rifleman", "rifleman", "rifleman", "rifleman"],
+		# fixes: how much more they mend on machines.
+		"people": {
+			"rifleman": {"name": "Rifleman", "class": "ranger", "look": "rifleman", "cost": 130, "needs": ["drillhall"], "gear": ["longbow", "", "hide_jerkin"], "weapon": ["Long Rifle", 8, 8.5, "pierce"], "throws": "bullet", "perks": {"quick": -0.12}, "about": "Outranges every bow. Keep someone sturdy in front."},
+			"tinker": {"name": "Runewright", "class": "cleric", "look": "tinker", "cost": 220, "needs": ["scriptorium"], "gear": ["mender_staff", "", "healer_vestments"], "weapon": ["Spark Wrench", 3, 4.5, "storm"], "throws": "shot", "fixes": 1.0, "perks": {"mend": 1, "phys": 0.1}, "sense": "lantern", "about": "Mends people, and machines twice as well. Carries a light at night."},
+			"scribe": {"name": "Rune Scribe", "class": "wizard", "look": "scribe", "cost": 240, "needs": ["scriptorium"], "gear": ["oak_staff", "", "padded_robe"], "perks": {"hp": 0.2, "phys": 0.05}, "spells": [[1, "spell_magic_missile"], [5, "spell_lightning_bolt"], [12, "spell_chain_lightning"]], "about": "Writes with lightning. Learns the Storm Lance at level 5 and the Leaping Arc at level 12."},
+			"longeye": {"name": "Longeye", "class": "ranger", "look": "longeye", "cost": 520, "needs": ["drillhall", "grandworks"], "gear": ["longbow", "", "studded_leather"], "weapon": ["Longeye Rifle", 16, 10.5, "pierce"], "throws": "bullet", "perks": {"quick": -0.3, "hone": 0.4, "giants": 0.3}, "starts": 5, "about": "Elite. One careful shot at a time, through armor, from farther than anyone on foot."},
+			"artificer": {"name": "Grand Artificer", "class": "fighter", "look": "artificer", "cost": 2200, "needs": ["drillhall", "grandworks"], "gear": ["morning_mace", "tower_shield", "rune_plate"], "weapon": ["Storm Hammer", 12, 1.5, "storm"], "fixes": 2.0, "perks": {"hp": 1.2, "power": 0.3, "splash": 0.5, "ward": 0.12, "mend": 1}, "starts": 10, "most": 1, "scale": 1.24, "about": "Hero, one at a time. Everyone nearby takes less, and machines are as good as new in moments. The hammer's lightning jumps."},
+		},
+	},
 }
 
 
@@ -101,22 +122,41 @@ static func people(realm: Dictionary) -> Dictionary:
 			"die": die, "average": floori(die / 2.0) + 1, "hp_level": 2.0, "guard": Data.CLASSES[kind].nature.duplicate(), "mod": 3, "speed": 30.0,
 			"weapon": p.get("weapon", [row[0], row[7], row[8], row[6]]), "gear": gear, "plan": p.get("spells", []).map(func(s): return {"level": s[0], "skill": s[1]}), "unknown": [],
 			"look": p.get("look", kind), "portrait": face(p.get("look", kind)), "cost": p.cost, "needs": p.needs, "starts": p.get("starts", 0), "most": p.get("most", 0), "scale": p.get("scale", 1.0), "gloom": p.get("gloom", 0.0), "sense": p.get("sense", ""), "about": p.about,
-			"many": p.get("many", p.name), "count": p.get("count", 1), "throws": p.get("throws", ""), "kicks": p.get("kicks", 0), "blink": p.get("blink", 0.0), "fury": realm.get("fury", false)}
+			"many": p.get("many", p.name), "count": p.get("count", 1), "throws": p.get("throws", ""), "kicks": p.get("kicks", 0), "blink": p.get("blink", 0.0), "fury": realm.get("fury", false), "fixes": p.get("fixes", 0.0)}
 	return out
 
 
 ## A picture of a unit for a button, cut out of the sprites.
 static func face(kind: String) -> AtlasTexture:
-	return _cut(Art.UNITS[kind][4 if kind in Data.GATHERERS else 0 if kind in Data.BEASTS else 11])
+	return _cut(kind + "1" if Data.BEASTS.get(kind, {}).has("marks") else kind)
 
 
 static func building(kind: String) -> AtlasTexture:
-	return _cut(Art.SPRITES[kind])
+	return _cut(kind)
 
 
-static func _cut(row: Array) -> AtlasTexture:
+static func _cut(what: String) -> AtlasTexture:
 	var t := AtlasTexture.new()
-	t.atlas = Art.SHEETS[row[3]]
-	t.region = row[0]
+	t.atlas = Art.FACE_SHEET
+	t.region = Art.FACES[what]
 	t.filter_clip = true
 	return t
+
+
+## The big pictures a match between these realms draws with. The rest need not be in memory.
+static func sheets(ids: Array) -> Array:
+	var out := {}
+	for i in Art.EVERYONE:
+		out[i] = true
+	for id in ids:
+		if not ALL.has(id):
+			continue
+		var realm: Dictionary = ALL[id]
+		for kind in realm.menu.operational + realm.menu.tactical + [realm.hall[0]]:
+			out[Art.SPRITES[kind][3]] = true
+			out[Art.SPRITES[kind + "_snow"][3]] = true
+		for look in realm.menu.monstrous + realm.people.keys().map(func(k): return realm.people[k].get("look", realm.people[k].class)):
+			for name in [look, look + "1", look + "2", look + "3"]:
+				for row in Art.UNITS.get(name, []):
+					out[row[3]] = true
+	return out.keys()

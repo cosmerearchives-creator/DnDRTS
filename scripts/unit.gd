@@ -4,7 +4,7 @@ const Data = preload("res://scripts/data.gd")
 const Builds = preload("res://scripts/builds.gd")
 const Gear = preload("res://scripts/gear.gd")
 
-const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "witch": 0.32, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6, "avatar": 0.9, "gobhound": 0.32, "gobbat": 0.36}  # radius, in cells
+const SIZES := {"wagon": 0.45, "ogre": 0.45, "troll": 0.42, "giant": 0.6, "dragon": 0.9, "aurochs": 0.5, "bear": 0.42, "griffin": 0.45, "mammoth": 0.7, "fiend": 0.45, "witch": 0.32, "imp": 0.26, "wyvern": 0.45, "colossus": 0.6, "avatar": 0.9, "gobhound": 0.32, "gobbat": 0.36, "scarab": 0.42, "skyeye": 0.26, "falcon": 0.36, "rhino": 0.5, "mechanist": 0.4, "cannon": 0.48, "spider": 0.6, "marauder": 0.7}  # radius, in cells
 
 var is_building := false
 var id := 0
@@ -13,6 +13,8 @@ var kind := ""
 var look := ""                 # which pictures it is drawn with
 var level := 0
 var xp := 0
+var mark := 1                  # how good a machine is by now, 1 to 3; see MARKS in data.gd
+var earned := 0.0              # and what it has learned
 var pos := Vector2.ZERO       # in map cells
 var facing := Vector2(1, 0)
 var hp := 1
@@ -95,6 +97,14 @@ var size := 0.28
 var flying := false
 var burned := -9.0             # when fire or acid last hurt it; trolls stop healing
 var regrown := 0.0
+var climbs := false            # rocks and trees are no obstacle
+var salvo := 0                 # rockets it has fired of this round
+# Only for a rocket, which is a unit that nobody commands.
+var rocket := false
+var by = null                  # who fired it
+var from := Vector2.ZERO
+var blind := false             # fired at a spot on purpose: hurts friends as well
+var claimed := 0               # how many already shoot at it
 var siege := 0.0               # until then it keeps at the wall that is in its way
 var grip := 1.0                # how much of its time a hold still lasts; halves when repeated
 var gripped := 0.0             # until then a new hold counts as a repeat
@@ -119,6 +129,8 @@ func setup(new_kind: String, new_level: int) -> void:
 	size = SIZES.get(kind, 0.28)
 	refresh(true)
 	flying = stats.has("flies")
+	climbs = stats.has("climbs")
+	rocket = kind == "skylance"
 
 
 ## What helps it see at night: "night" for eyes that need no light, "sonar", "lantern", or nothing. See sight.gd.
@@ -129,8 +141,12 @@ func sense() -> String:
 func refresh(full_heal: bool) -> void:
 	var missing := max_hp - hp
 	stats = Builds.stats(build, level) if not build.is_empty() and level > 0 else Data.stats(kind, level)
+	if stats.has("marks"):
+		stats.hp = roundi(stats.hp * (1.0 + Data.MARKS.hp * (mark - 1)))
+		if mark == 3:
+			stats["regrows"] = stats.hp * Data.MARKS.mends * Data.ROUND
 	max_hp = stats.hp
-	look = build.get("look", kind) if level > 0 else kind
+	look = build.get("look", kind) if level > 0 else kind + str(mark) if stats.has("marks") else kind
 	hp = max_hp if full_heal else maxi(1, max_hp - missing)
 
 
@@ -162,6 +178,21 @@ func tenacity() -> float:
 	return stats.guard[2]
 
 
+## How much more damage it does for its Mark.
+func force() -> float:
+	return 1.0 + Data.MARKS.power * (mark - 1)
+
+
+## What it has to have earned for the next Mark, 0 when there is none.
+func next_mark() -> float:
+	return stats.xp * Data.MARKS.after[mark - 1] if stats.has("marks") and mark < 3 else 0.0
+
+
+## How far along its way a rocket is, 0 to 1.
+func flown() -> float:
+	return clampf(from.distance_to(pos) / maxf(0.1, from.distance_to(dest)), 0.0, 1.0)
+
+
 ## The highest level this unit can ever reach.
 func cap() -> int:
 	return build.max_level if not build.is_empty() else Data.MAX_LEVEL
@@ -171,5 +202,7 @@ func title() -> String:
 	if not build.is_empty():
 		return "%s  Lv %d" % [build.name, level]
 	if Data.BEASTS.has(kind):
-		return Data.BEASTS[kind].get("one", Data.BEASTS[kind].name)
+		return Data.BEASTS[kind].get("one", Data.BEASTS[kind].name) + ("  " + Data.MARKS.names[mark - 1] if stats.has("marks") else "")
+	if rocket:
+		return "Skylance"
 	return "%s  Lv %d" % [kind.capitalize(), level] if level > 0 else kind.capitalize()
